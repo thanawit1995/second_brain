@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-11-29 19:31:02",
+    "last_updated": "2026-11-30 12:30:28",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -8407,7 +8407,7 @@
       "ot_volume": "ไม่มี (0)",
       "total": "23",
       "issue_action": "N / Y (IPD + เยี่ยมบ้าน Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-24",
@@ -8421,7 +8421,7 @@
       "ot_volume": "-",
       "total": "15",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-25",
@@ -8435,7 +8435,7 @@
       "ot_volume": "-",
       "total": "45",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-26",
@@ -8449,7 +8449,7 @@
       "ot_volume": "ไม่มี (0)",
       "total": "42",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-27",
@@ -8463,7 +8463,7 @@
       "ot_volume": "-",
       "total": "45",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-28",
@@ -8477,7 +8477,7 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-29",
@@ -8491,7 +8491,7 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     }
   ],
   "email_digest": [
@@ -8794,17 +8794,17 @@
     }
   ],
   "weekly_meta": {
-    "week_code": "W48",
-    "week_num": "W48",
-    "doc_id": "1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o",
-    "doc_title": "2026-11-27_SYS_Weekly-Work-W48",
-    "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit",
+    "week_code": "W49",
+    "week_num": "W49",
+    "doc_id": "14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o",
+    "doc_title": "2026-12-04_SYS_Weekly-Work-W49",
+    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
     "date_range": "",
     "date_range_short": "",
-    "header_title": "สัปดาห์นี้ (W48)"
+    "header_title": "สัปดาห์นี้ (W49)"
   },
-  "weekly_doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit",
-  "w42_doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit",
+  "weekly_doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
+  "w42_doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
   "weekly_living_schedule": [
     {
       "date": "2026-11-23",
@@ -8818,7 +8818,7 @@
       "ot_volume": "ไม่มี (0)",
       "total": "23",
       "issue_action": "N / Y (IPD + เยี่ยมบ้าน Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-24",
@@ -8832,7 +8832,7 @@
       "ot_volume": "-",
       "total": "15",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-25",
@@ -8846,7 +8846,7 @@
       "ot_volume": "-",
       "total": "45",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-26",
@@ -8860,7 +8860,7 @@
       "ot_volume": "ไม่มี (0)",
       "total": "42",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-27",
@@ -8874,7 +8874,7 @@
       "ot_volume": "-",
       "total": "45",
       "issue_action": "N / Y (IPD Palliative)",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-28",
@@ -8888,7 +8888,7 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "date": "2026-11-29",
@@ -8902,14 +8902,14 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     }
   ],
   "weekly_summary_3x3": {
-    "week_code": "W48",
-    "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit",
+    "week_code": "W49",
+    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-11-27_SYS_Weekly-Work-W48 • สังเคราะห์จาก Living Weekly File",
+    "subtitle": "2026-12-04_SYS_Weekly-Work-W49 • สังเคราะห์จาก Living Weekly File",
     "bottlenecks": [
       "ภาระงานตรวจช่วงเช้าหนาแน่นสูงในช่วงกลางและปลายสัปดาห์ โดยเฉพาะวันพุธที่ รพ.สต.บ้านคลองด่าน (45 ราย) วันพฤหัสบดีที่ PCU รพ.สท. (39 ราย) และวันศุกร์ที่ รพ.สต.บ้านสวน (45 ราย)",
       "ต้องบริหารเวลาควบคู่ระหว่างงานตรวจคลินิกช่วงเช้ากับภารกิจรับ Consult IPD Palliative ตลอดสัปดาห์ (23–27 พ.ย.) และการเตรียมข้อมูลรับนิเทศ สสจ. คปสอ.เมือง",
@@ -8927,10 +8927,10 @@
     ]
   },
   "w42_summary_3x3": {
-    "week_code": "W48",
-    "doc_url": "https://docs.google.com/document/d/1XYFYPcoENJhc02YSocfAUomCBzf0N6X6uI5sB8op1-o/edit",
+    "week_code": "W49",
+    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-11-27_SYS_Weekly-Work-W48 • สังเคราะห์จาก Living Weekly File",
+    "subtitle": "2026-12-04_SYS_Weekly-Work-W49 • สังเคราะห์จาก Living Weekly File",
     "bottlenecks": [
       "ภาระงานตรวจช่วงเช้าหนาแน่นสูงในช่วงกลางและปลายสัปดาห์ โดยเฉพาะวันพุธที่ รพ.สต.บ้านคลองด่าน (45 ราย) วันพฤหัสบดีที่ PCU รพ.สท. (39 ราย) และวันศุกร์ที่ รพ.สต.บ้านสวน (45 ราย)",
       "ต้องบริหารเวลาควบคู่ระหว่างงานตรวจคลินิกช่วงเช้ากับภารกิจรับ Consult IPD Palliative ตลอดสัปดาห์ (23–27 พ.ย.) และการเตรียมข้อมูลรับนิเทศ สสจ. คปสอ.เมือง",
