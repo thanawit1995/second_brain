@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-01 17:12:41",
+    "last_updated": "2026-12-01 17:40:31",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -1065,14 +1065,14 @@
       "proj_id": "HA-001",
       "name": "จัดทำ SAR PCT NCD & ระบบบริการปฐมภูมิตามมาตรฐาน HA ฉบับที่ 6 และ SPA ฉบับที่ 5",
       "domain": "others",
-      "phase": "done",
+      "phase": "in-progress",
       "stakeholder": "นพ.ธนวิชญ์, พยาบาล PCT NCD, ทีมเวชกรรมสังคม, ทีมคุณภาพ (พี่จา) รพ.สุโขทัย",
       "blocker": "-",
-      "next_action": "ส่งต่อให้พี่นิก (เวชกรรมสังคม) รับช่วงต่อเรียบร้อยแล้ว ติดตามการทบทวนภาพรวม รพ.",
+      "next_action": "รอแต่ละฝ่ายเขียน Scope งานของตัวเอง แล้วนำมารวมกับพี่นิก (เวชกรรมสังคม) เป็นหมวด II-8 และ II-9",
       "due": "2026-11-20",
-      "last_update": "2026-11-17",
+      "last_update": "2026-12-01",
       "impact": "High",
-      "doc_url": "https://docs.google.com/document/d/1tsVWzlSCTxZbEvF8xOe5r1AUCzpDiW_seh66xzeJQo4/edit"
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
     {
       "proj_id": "COC-001",
@@ -1099,6 +1099,19 @@
       "last_update": "2026-11-17",
       "impact": "High",
       "doc_url": "https://docs.google.com/document/d/1tsVWzlSCTxZbEvF8xOe5r1AUCzpDiW_seh66xzeJQo4/edit"
+    },
+    {
+      "proj_id": "EDU-001",
+      "name": "พัฒนาโปรแกรมให้สุขศึกษาผู้ป่วยขณะทำการตรวจ (Google AI Studio Prototype)",
+      "domain": "pcu-service",
+      "phase": "in-progress",
+      "stakeholder": "นพ.ธนวิชญ์, ทีมแพทย์เวชศาสตร์ครอบครัว",
+      "blocker": "ยังไม่เข้าใจกระบวนการทำงานและโครงสร้างการเก็บข้อมูล รวมถึงค่าใช้จ่ายที่อาจเพิ่มขึ้นเมื่อใช้งานจำนวนมาก",
+      "next_action": "ออกแบบ Workflow การใช้งานหน้างานและวางโครงสร้างเก็บข้อมูลแบบประหยัดค่าใช้จ่ายเพื่อต่อยอดจาก Prototype",
+      "due": "-",
+      "last_update": "2026-12-01",
+      "impact": "High",
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     }
   ],
   "stock_master": [
