@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-03 19:30:31",
+    "last_updated": "2026-12-04 12:50:30",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -8546,12 +8546,12 @@
       "day_label": "ศุกร์ 4 ธ.ค. 2569 (2026-12-04)",
       "short_day": "ศ. 4 ธ.ค.",
       "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "(รออัปเดต)",
+      "am_volume": "30",
       "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
       "pm_volume": "(รออัปเดต)",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "(รออัปเดต)",
+      "total": "30",
       "issue_action": "N / N",
       "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
@@ -8880,12 +8880,12 @@
       "day_label": "ศุกร์ 4 ธ.ค. 2569 (2026-12-04)",
       "short_day": "ศ. 4 ธ.ค.",
       "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "(รออัปเดต)",
+      "am_volume": "30",
       "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
       "pm_volume": "(รออัปเดต)",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "(รออัปเดต)",
+      "total": "30",
       "issue_action": "N / N",
       "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
     },
