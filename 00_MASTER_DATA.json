@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-05 09:20:32",
+    "last_updated": "2026-12-05 09:40:31",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -1443,6 +1443,25 @@
       "status": "active",
       "doc_url": "https://docs.google.com/document/d/1x7yUfG9765qSsm_MfQkXI7v0BX4FzsUQqsp_TBD-NMo/edit",
       "tags": "US,NYSE,Healthcare,Pharma,Biotech,Immunology,Skyrizi,Rinvoq,Botox,Dividend Aristocrat,Wide Moat"
+    },
+    {
+      "date_reviewed": "2026-12-05",
+      "ticker": "NVDA",
+      "name": "NVIDIA Corporation (NASDAQ:NVDA)",
+      "market": "US",
+      "sector": "Semiconductors / AI Infrastructure",
+      "verdict": "watch",
+      "conviction": "medium",
+      "thesis_1line": "งบ Q3 FY27 พุ่ง $115.84B (+103% YoY) เป้า Q4 $130B แต่เกิดวิกฤตธรรมาภิบาลหลังคืนตำแหน่งให้ Huang, ให้การวุฒิสภาสั่นคลอน และเลื่อนยื่น 10-Q พร้อม Material Weaknesses ใน ICFR จึงปรับลดเป็น WATCH",
+      "price_then": "138.81",
+      "fair_value": "160.00-200.00",
+      "entry_zone": "115.00-130.00",
+      "catalyst": "ยื่น Q3 FY27 10-Q สำเร็จ (~9 ธ.ค.) โดยไม่ปรับงบย้อนหลัง, สรุปผลสอบสวนคณะกรรมการอิสระ, ส่งมอบ Vera Rubin NVL72 ใน Q4",
+      "key_risk": "Material Weaknesses ใน ICFR และสอบสวน SEC, ขยายสอบสวนละเมิดกฎส่งออก (Taiwan/Megaspeed) กับตำแหน่ง CEO, ภาระผูกพัน ~$492B + ลูกหนี้ $81.03B",
+      "review_next": "2026-12-15",
+      "status": "active",
+      "doc_url": "https://docs.google.com/document/d/1igF5W4brwLpeeJCuvJA__2-YgYUZtAZmWdV-oEOJTnY/edit",
+      "tags": "US,NASDAQ,NVDA,Semiconductors,AI,GPU,CUDA,Governance Risk,ICFR,Wide Moat,Watch"
     }
   ],
   "watchlist": [
