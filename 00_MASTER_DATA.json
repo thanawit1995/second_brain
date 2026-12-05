@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-04 19:50:29",
+    "last_updated": "2026-12-05 09:20:32",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -1424,6 +1424,25 @@
       "status": "active",
       "doc_url": "https://docs.google.com/document/d/1cRDRnzxzrcc1e-fqREa-B0B7ieuPWvxGDlbhqp-s8vQ/edit",
       "tags": "US,NASDAQ,NVDA,Semiconductors,AI,GPU,CUDA,CEO Transition,Wide Moat,Buy"
+    },
+    {
+      "date_reviewed": "2026-12-05",
+      "ticker": "ABBV",
+      "name": "AbbVie Inc. (NYSE:ABBV)",
+      "market": "US",
+      "sector": "Healthcare / Biopharmaceuticals",
+      "verdict": "watch",
+      "conviction": "medium",
+      "thesis_1line": "งบ Q3 2026 ทำ Beat & Raise นำโดย Skyrizi+Rinvoq (48.7% ของรายได้) และ Neuroscience (+19.4%) พร้อมขึ้นปันผล 5.2% แต่หนี้รวมพุ่งเป็น $80.9B หลังดีล Apogee และ Epkinly ล่าช้า จึงรอสะสมโซนปลอดภัย",
+      "price_then": "289.55",
+      "fair_value": "285.00-315.00",
+      "entry_zone": "250.00-270.00",
+      "catalyst": "Skyrizi SC Induction ใน Crohn's (1H27), FDA อนุมัติ Rinvoq ด่างขาว/ผมร่วง (ต้นปี 2027), Etentamig RRMM (กลางปี 2027), Juvmo พาร์กินสัน",
+      "key_risk": "รายได้กระจุกตัวใน Skyrizi+Rinvoq แข่งขันยารับประทาน IL-23 ของ JNJ, หหนี้สินรวม $80.9B บนส่วนผู้ถือหุ้นติดลบ, IRA (Vraylar 2027/อุทธรณ์ Botox) และเลื่อนยื่น Epkinly",
+      "review_next": "2027-02-15",
+      "status": "active",
+      "doc_url": "https://docs.google.com/document/d/1x7yUfG9765qSsm_MfQkXI7v0BX4FzsUQqsp_TBD-NMo/edit",
+      "tags": "US,NYSE,Healthcare,Pharma,Biotech,Immunology,Skyrizi,Rinvoq,Botox,Dividend Aristocrat,Wide Moat"
     }
   ],
   "watchlist": [
