@@ -2,7 +2,7 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-06 19:40:30",
+    "last_updated": "2026-12-06 19:51:04",
     "schema_version": "5.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge"
   },
@@ -1462,6 +1462,25 @@
       "status": "active",
       "doc_url": "https://docs.google.com/document/d/1igF5W4brwLpeeJCuvJA__2-YgYUZtAZmWdV-oEOJTnY/edit",
       "tags": "US,NASDAQ,NVDA,Semiconductors,AI,GPU,CUDA,Governance Risk,ICFR,Wide Moat,Watch"
+    },
+    {
+      "date_reviewed": "2026-12-06",
+      "ticker": "GOOGL",
+      "name": "Alphabet Inc. (NASDAQ:GOOGL)",
+      "market": "US",
+      "sector": "Communication Services / Interactive Media & AI Infrastructure",
+      "verdict": "watch",
+      "conviction": "high",
+      "thesis_1line": "Full-Stack AI (TPU + Gemini 4 + Cloud +103% Backlog $560.8B) แกร่งมากและชนะคดีไม่ถูกบังคับขาย AdX แต่ CapEx $195-205B ดัน FCF ติดลบ 2 ไตรมาส ระงับ Buyback เพิ่มทุนครั้งแรก และหนี้พุ่งเป็น $125.1B จึงแนะนำ WATCH บน Forward P/E 20.8x รอโซนปลอดภัย",
+      "price_then": "285.39",
+      "fair_value": "315.00-355.00",
+      "entry_zone": "255.00-275.00",
+      "catalyst": "งบ Q4 2026 และ CapEx Guidance ปี 2027 (3 ก.พ. 2027), ขยายยอดขาย TPU ภายนอก (ดีล Meta), โฆษณา AI Overviews/Gemini App (1B+ MAUs), ปลดล็อกมูลค่า Waymo",
+      "key_risk": "AI CapEx Overbuild ($195-205B) กดดัน FCF ติดลบ/ค่าเสื่อมพุ่งและ Dilution จาก ATM $40B/Preferred Stock, มาตรการ DOJ 6 ปี/ค่าปรับ EU DMA, การแข่งขัน AWS/Microsoft/OpenAI",
+      "review_next": "2027-02-05",
+      "status": "active",
+      "doc_url": "https://docs.google.com/document/d/1Xw3ZwgHFv6HdVvs-yM-ItDt4rYbNJa55EuDf3It9WfM/edit",
+      "tags": "US,NASDAQ,GOOGL,AI,Cloud,TPU,Search,YouTube,Waymo,Wide Moat,CapEx,Watch"
     }
   ],
   "watchlist": [
