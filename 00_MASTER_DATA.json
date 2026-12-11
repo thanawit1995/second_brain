@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 18:05:38",
+    "last_updated": "2026-12-11 21:25:36",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
       "trigger": "time",
-      "synced_at": "2026-12-11 18:05:38",
-      "build_ms": 13576,
+      "synced_at": "2026-12-11 21:25:36",
+      "build_ms": 11323,
       "email_source": "master_doc_fallback",
       "source": {
-        "master_doc_updated": "2026-12-11T11:04:54.505Z",
+        "master_doc_updated": "2026-12-11T14:19:22.463Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 783,
+        "note_inbox": 793,
         "email_digest": 18,
         "weekly_days": 7
       },
@@ -1730,6 +1730,96 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-11",
+      "source_file": "topic-HN-malignant neoplasm of oropharynx and HPV infection in head and neck-orapan.pdf",
+      "origin": "lecture",
+      "topic": "Malignant neoplasm of oropharynx and HPV infection in head and neck",
+      "processed": "Y",
+      "links_to": "ENT",
+      "doc_url": "https://drive.google.com/file/d/108yZHp4lOK0BjyW7qF_LknN8LkOMxX9I/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Benign thyroid tumor and thyroid dysfunction and parathyroid disease.pdf",
+      "origin": "lecture",
+      "topic": "Benign thyroid tumors (WHO 2022), thyroid dysfunction & parathyroid disease",
+      "processed": "Y",
+      "links_to": "ENT",
+      "doc_url": "https://drive.google.com/file/d/1KQLOVCOk1Ctyrbsqw675jIGuMWDsqwC8/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Tracheostomy.pdf",
+      "origin": "literature",
+      "topic": "Open surgical tracheostomy indications, preoperative evaluation & procedure",
+      "processed": "Y",
+      "links_to": "ENT",
+      "doc_url": "https://drive.google.com/file/d/1_iIN_Qt1aaf56V9s3oVA18uocxHFKr2s/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "HNC.pdf",
+      "origin": "lecture",
+      "topic": "Head and neck cancer anatomy, risk factors, oral cavity cancer & OPMDs",
+      "processed": "Y",
+      "links_to": "ENT",
+      "doc_url": "https://drive.google.com/file/d/1IKBHEfHJAHt1--2nuVutcYiE5C8NUge1/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Difficult pain.pdf",
+      "origin": "lecture",
+      "topic": "Management of difficult pain, opioid tolerance, opioid rotation, oxycodone & methadone",
+      "processed": "Y",
+      "links_to": "Palliative care",
+      "doc_url": "https://drive.google.com/file/d/1nheafyJNIn2luimYr6V-1GaCbzsmaDy_/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Cancer Pain Management.pdf",
+      "origin": "lecture",
+      "topic": "Cancer pain management principles & WHO analgesic ladder",
+      "processed": "Y",
+      "links_to": "Palliative care",
+      "doc_url": "https://drive.google.com/file/d/1xUIEBF-vPLP28NcukmUeZ7Qb92Ekzp1p/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "PO pain Mx 5Aug 2012.pdf",
+      "origin": "lecture",
+      "topic": "Postoperative pain management & physiological effects of acute pain",
+      "processed": "Y",
+      "links_to": "Surgery",
+      "doc_url": "https://drive.google.com/file/d/15frCKsrYIhRoYBrdC5zAO-1Vhbaz78Lq/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Nicotine dependence treatment.pdf",
+      "origin": "literature",
+      "topic": "Thai CPG for treatment of nicotine dependence (2021 revised edition)",
+      "processed": "Y",
+      "links_to": "Medical guideline",
+      "doc_url": "https://drive.google.com/file/d/1SRxr3JQiI5nLhtVgg1SzqZJJTfmQQvQ8/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Addiction assessment tool.pdf",
+      "origin": "lecture",
+      "topic": "Substance use & alcohol screening tools (AUDIT, ASSIST, ASI)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1HOJXTfGo6JfbyehWjaPkEfTWeou1TnQF/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Marginalized patient (Tatree) 2569 Update.pdf",
+      "origin": "lecture",
+      "topic": "Marginalized patient care, medical anthropology & Family Practice role for prisoners",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1NPS1XVzrBMW46JZhJccq8TfnoaTqm9SP/view?usp=drivesdk"
+    },
     {
       "captured": "2026-12-11",
       "source_file": "PrincipleandEthics.pdf",
