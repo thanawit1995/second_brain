@@ -216,6 +216,9 @@
     gap: 4px;
     white-space: nowrap;
   }
+  .hero-meta-pill.sync-fresh { color: #0f766e; font-weight: 700; }
+  .hero-meta-pill.sync-stale { color: #b45309; background: rgba(254,243,199,0.88); padding: 1px 8px; border-radius: 999px; font-weight: 700; }
+  .hero-meta-pill.sync-offline { color: #be123c; background: rgba(255,228,230,0.88); padding: 1px 8px; border-radius: 999px; font-weight: 700; }
 
   /* Mobile Sticky Tabs */
   .mobile-nav-wrap {
@@ -390,6 +393,7 @@
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
     background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 999px;
     font-size: 0.8rem; font-weight: 600; z-index: 100; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    max-width: calc(100vw - 24px); text-align: center;
   }
 
   /* Compact Mobile Overrides (< 768px) */
@@ -803,7 +807,7 @@
     </div>
 
     <div class="footer-tools">
-      <div>Second Brain v9.9.5 • Pastel Healthcare UI</div>
+      <div>Second Brain v9.9.6 • Pastel Healthcare UI</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <label class="btn-sm" style="cursor:pointer;">
           📤 นำเข้า JSON <input type="file" accept=".json" style="display:none" onchange="importJson(event)">
@@ -822,6 +826,7 @@ let DB = {};
 let activeTab = 'clinic';
 let viewMode = 'auto';
 let expandAllWeekly = false;
+let lastSyncSource = 'unknown';
 
 const state = {
   clinic: { chip: '', page: 1, pageSize: 15, sortKey: 'date', sortDir: 'desc' },
@@ -874,12 +879,61 @@ function format3x3Item(i) {
   return esc(i);
 }
   
-function showToast(msg) {
+function showToast(msg, durationMs = 2800) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2800);
+  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, durationMs);
+}
+
+function parseBangkokDate(str) {
+  const s = String(str || '').trim();
+  if (!s || s === '-') return null;
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/);
+  const iso = m ? (m[1] + 'T' + (m[2] || '00:00:00') + '+07:00') : s;
+  const dt = new Date(iso);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+function formatSyncAge(dt) {
+  if (!dt) return { label: '', hoursOld: null };
+  const diffMs = Date.now() - dt.getTime();
+  const mins = Math.max(0, Math.floor(diffMs / 60000));
+  const hoursOld = diffMs / 3600000;
+  if (mins < 2) return { label: 'ไม่กี่นาทีที่แล้ว', hoursOld };
+  if (mins < 60) return { label: `${mins} นาทีที่แล้ว`, hoursOld };
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return { label: `${hrs} ชม.ที่แล้ว`, hoursOld };
+  const days = Math.floor(hrs / 24);
+  return { label: `${days} วันที่แล้ว`, hoursOld };
+}
+
+function renderSyncStatus() {
+  const el = document.getElementById('header-sub');
+  if (!el) return;
+  const meta = DB.metadata || {};
+  const lastUpdated = meta.last_updated || '-';
+  const dt = parseBangkokDate(lastUpdated);
+  const age = formatSyncAge(dt);
+  el.classList.remove('sync-fresh', 'sync-stale', 'sync-offline');
+  if (lastSyncSource === 'cache') {
+    el.classList.add('sync-offline');
+    el.textContent = `📦 แคชออฟไลน์: ${lastUpdated}`;
+  } else if (age.hoursOld !== null && age.hoursOld >= 24) {
+    el.classList.add('sync-stale');
+    el.textContent = `⚠️ อัปเดต: ${lastUpdated} (ค้าง ${age.label})`;
+  } else {
+    el.classList.add('sync-fresh');
+    el.textContent = `🔄 อัปเดต: ${lastUpdated}${age.label ? ' (' + age.label + ')' : ''}`;
+  }
+  const parts = [`Schema: ${meta.schema_version || '-'}`];
+  if (meta.sync) {
+    parts.push(`Sync v${meta.sync.code_version || '-'} (${meta.sync.trigger || '-'}, ${meta.sync.build_ms ?? '-'} ms)`);
+    if (meta.sync.source?.weekly_doc) parts.push(`Weekly: ${meta.sync.source.weekly_doc}`);
+    if (meta.sync.source?.master_doc_updated) parts.push(`Master Doc: ${meta.sync.source.master_doc_updated}`);
+  }
+  el.title = parts.join(' • ');
 }
 
 function updateClock() {
@@ -889,6 +943,7 @@ function updateClock() {
   document.getElementById('live-date').textContent = `📅 ${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()+543}`;
   const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
   document.getElementById('live-time').textContent = `🕒 ${hh}:${mm} น. • สุโขทัย`;
+  if (DB.metadata) renderSyncStatus();
 }
 
 function applyViewMode() {
@@ -1063,12 +1118,14 @@ function findMailList() {
 }
 
 function findWeeklySchedule() {
+  if (Array.isArray(DB.weekly_living_schedule) && DB.weekly_living_schedule.length) return DB.weekly_living_schedule;
   if (Array.isArray(DB.weekly_schedule) && DB.weekly_schedule.length) return DB.weekly_schedule;
   const key = Object.keys(DB).find(k => /living_schedule|weekly_schedule|w\d+_living/i.test(k) && Array.isArray(DB[k]));
   return key ? DB[key] : [];
 }
 
 function findWeekly3x3() {
+  if (DB.weekly_summary_3x3 && typeof DB.weekly_summary_3x3 === 'object') return DB.weekly_summary_3x3;
   if (DB.weekly_3x3 && typeof DB.weekly_3x3 === 'object') return DB.weekly_3x3;
   const key = Object.keys(DB).find(k => /3x3/i.test(k) && DB[k] && typeof DB[k] === 'object');
   if (key) return DB[key];
@@ -1116,7 +1173,8 @@ function renderWeekly() {
     const pmVol = num(r.pm_volume ?? r.pm_vol ?? b.pm_volume ?? b.pm_vol);
     const otVol = num(r.ot_volume ?? r.ot_vol ?? b.ot_volume ?? b.ot_vol);
     const total = num(r.total) || (amVol + pmVol + otVol);
-    const note = r.issue_action || [b.issue, b.action].filter(Boolean).join(' • ') || '-';
+    const rawIssue = (r.issue_action && r.issue_action !== '-') ? r.issue_action : '';
+    const note = rawIssue || [b.issue, b.action].filter(Boolean).join(' • ') || '-';
     const accId = 'w-acc-' + idx;
 
     tHtml += `<tr>
@@ -1137,7 +1195,7 @@ function renderWeekly() {
       </div>
       <div class="m-row"><span>🌅 เช้า: <b>${esc(r.am_work || b.am_work || '-')}</b></span><span class="vol-badge">${amVol} ราย</span></div>
       <div class="m-row"><span>🌇 บ่าย: <b>${esc(r.pm_work || b.pm_work || '-')}</b></span><span class="vol-badge">${pmVol} ราย</span></div>
-      ${(otVol > 0 || (r.overtime && r.overtime !== 'ไม่มี')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(r.overtime || '-')}</b></span><span class="vol-badge">${otVol} ราย</span></div>` : ''}
+      ${(otVol > 0 || (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(r.overtime || '-')}</b></span><span class="vol-badge">${otVol} ราย</span></div>` : ''}
       <button class="acc-btn" onclick="toggleAcc('${accId}')"><span>💡 สรุปประเด็น & การดำเนินการ</span><span>▾</span></button>
       <div class="acc-body ${expandAllWeekly ? 'open' : ''}" id="${accId}">${esc(note)}</div>
     </div>`;
@@ -1556,7 +1614,7 @@ function renderTab(tab) {
 }
 
 function renderAll() {
-  document.getElementById('header-sub').textContent = `🔄 อัปเดต: ${DB.metadata?.last_updated || '-'}`;
+  renderSyncStatus();
   const counts = {
     clinic: (DB.brief_log || []).length,
     system: (DB.project_board || []).length,
@@ -1578,6 +1636,7 @@ function renderAll() {
 async function syncData(silent) {
   const btn = document.getElementById('sync-btn');
   btn.classList.add('syncing');
+  const prevUpdated = DB?.metadata?.last_updated || '';
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
@@ -1586,15 +1645,29 @@ async function syncData(silent) {
     const res = await fetch('./00_MASTER_DATA.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     DB = await res.json();
+    lastSyncSource = 'live';
     try { localStorage.setItem('sb_master_data_cache', JSON.stringify(DB)); } catch (e) {}
     renderAll();
-    if (!silent) showToast('✅ ซิงก์ข้อมูลล่าสุดเรียบร้อย');
+    if (!silent) {
+      const nextUpdated = DB?.metadata?.last_updated || '-';
+      const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));
+      if (prevUpdated && nextUpdated === prevUpdated && hoursOld !== null && hoursOld >= 24) {
+        showToast(`⚠️ โหลดจาก GitHub แล้ว แต่ข้อมูลยังค้างที่ ${nextUpdated} (ตรวจ Apps Script Sync)`, 4500);
+      } else if (prevUpdated && nextUpdated === prevUpdated) {
+        showToast(`ℹ️ ข้อมูลบน GitHub เป็นเวอร์ชันล่าสุดแล้ว (${nextUpdated})`, 3200);
+      } else if (hoursOld !== null && hoursOld >= 24) {
+        showToast(`⚠️ โหลดข้อมูลแล้ว แต่ไฟล์ยังเป็นวันที่ ${nextUpdated} (ค้างเกิน 24 ชม.)`, 4500);
+      } else {
+        showToast(`✅ อัปเดตข้อมูลล่าสุดแล้ว (${nextUpdated})`, 3200);
+      }
+    }
   } catch (err) {
+    lastSyncSource = 'cache';
     try {
       const cached = localStorage.getItem('sb_master_data_cache');
       if (cached) { DB = JSON.parse(cached); renderAll(); }
     } catch (e) {}
-    if (!silent) showToast('⚠️ โหลดจากแคชออฟไลน์ (ไม่พบ 00_MASTER_DATA.json)');
+    if (!silent) showToast(`📦 โหลดจากแคชออฟไลน์ (${DB.metadata?.last_updated || '-'})`, 3500);
   } finally {
     btn.classList.remove('syncing');
   }
@@ -1607,6 +1680,7 @@ function importJson(ev) {
   reader.onload = e => {
     try {
       DB = JSON.parse(e.target.result);
+      lastSyncSource = 'import';
       try { localStorage.setItem('sb_master_data_cache', JSON.stringify(DB)); } catch (err) {}
       renderAll();
       showToast('✅ นำเข้า JSON สำเร็จ');
