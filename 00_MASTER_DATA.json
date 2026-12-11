@@ -2,20 +2,20 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 16:52:23",
+    "last_updated": "2026-12-11 17:15:46",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
-      "trigger": "manual",
-      "synced_at": "2026-12-11 16:52:23",
-      "build_ms": 11191,
+      "trigger": "time",
+      "synced_at": "2026-12-11 17:15:46",
+      "build_ms": 20477,
       "email_source": "master_doc_fallback",
       "source": {
         "master_doc_updated": "2026-12-11T06:24:12.601Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
-        "weekly_doc_updated": "2026-12-11T06:21:51.051Z",
+        "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
       },
       "counts": {
@@ -8848,7 +8848,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "issue_action": "วันหยุดชดเชยวันพ่อแห่งชาติ (เดินทางเวียดนาม)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8864,7 +8864,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันลา)",
+      "issue_action": "วันลาพักผ่อน (เดินทางเวียดนาม)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8880,7 +8880,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันลา)",
+      "issue_action": "วันลาพักผ่อน (เดินทางกลับจากเวียดนาม DAD–BKK 18:10–19:10 น.)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8896,7 +8896,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "issue_action": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8908,11 +8908,11 @@
       "am_work": "รพ.สต.บ้านสวน",
       "am_volume": "50",
       "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
+      "pm_volume": "0",
+      "overtime": "0",
+      "ot_volume": "0",
       "total": "50",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย (รออัปเดตช่วงบ่าย / ปิดวัน)",
+      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย หลังกลับจากวันหยุดยาว (ความหนาแน่นผู้ป่วยสูงกว่าปกติ) | ช่วงบ่ายพัฒนางานระบบและเตรียมติดตามงานค้างสัปดาห์ถัดไป | ไม่มีเวรนอกเวลา",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8955,9 +8955,48 @@
     "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
     "subtitle": "2026-12-11_SYS_Weekly-Work-W50 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [],
-    "wins": [],
-    "actions": []
+    "bottlenecks": [
+      {
+        "title": "ความหนาแน่นผู้ป่วยหลังวันหยุดยาว",
+        "desc": "วันศุกร์ที่ 11 ธ.ค. ที่ รพ.สต.บ้านสวน มีผู้ป่วยช่วงเช้าสูงถึง 50 ราย จากการเปิดบริการวันแรกหลังหยุดยาว 4 วัน"
+      },
+      {
+        "title": "ความต่อเนื่องของโครงการพัฒนาระบบ",
+        "desc": "ช่วงวันหยุดและวันลา 7–10 ธ.ค. ทำให้การติดตามงาน SAR HA (HA-001) และ Smart COC (COC-001) ชะลอลงชั่วคราว"
+      },
+      {
+        "title": "สื่อประกอบ MedEdu Display (EDU-001)",
+        "desc": "ยังต้องเร่งผลิตสื่อคลิปสั้น / .gif เพิ่มเติมเพื่อให้ครอบคลุมโรคเรื้อรังและท่าออกกำลังกายผู้สูงอายุ"
+      }
+    ],
+    "wins": [
+      {
+        "title": "รับมือปริมาณผู้ป่วยสูงได้ครบถ้วน",
+        "desc": "สามารถให้บริการตรวจผู้ป่วย รพ.สต.บ้านสวน 50 ราย ในช่วงเช้าวันเดียวได้อย่างเรียบร้อย"
+      },
+      {
+        "title": "ฐานข้อมูลโครงการพร้อมติดตามต่อ",
+        "desc": "โครงการหลักทั้ง 8 รายการใน 3. PROJECT_BOARD และไฟล์ระบบ SMC-001 ถูกจัดหมวดหมู่และอัปเดตสถานะพร้อมเดินหน้าต่อทันที"
+      },
+      {
+        "title": "การสร้างสมดุลการทำงานและการพักผ่อน",
+        "desc": "บริหารจัดการตารางเวรและวันลาพักผ่อน 7–10 ธ.ค. ได้อย่างลงตัวโดยไม่มีเวรตกค้าง"
+      }
+    ],
+    "actions": [
+      {
+        "title": "ติดตามและร่าง SAR HA หมวด II-9 (HA-001)",
+        "desc": "รวบรวม Scope งานที่แต่ละฝ่ายส่งกลับมาแล้วร่วมกับพี่นิกจัดทำหมวด II-9 ให้แล้วเสร็จ"
+      },
+      {
+        "title": "ผลิตสื่อคลิปสั้นสำหรับ MedEdu Display (EDU-001)",
+        "desc": "จัดทำสื่อวิดีโอสั้น / .gif และออกแบบระบบเก็บข้อมูลแบบประหยัดค่าใช้จ่าย"
+      },
+      {
+        "title": "ติดตามโครงการ Smart COC และ Telemedicine",
+        "desc": "ประสานทีม IT เรื่องทดสอบ KPI Smart COC (COC-001) และทดสอบ Flow ส่งยา Telemedicine (TM-001)"
+      }
+    ]
   },
   "w42_doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
   "w42_living_schedule": [
@@ -8972,7 +9011,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "issue_action": "วันหยุดชดเชยวันพ่อแห่งชาติ (เดินทางเวียดนาม)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -8988,7 +9027,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันลา)",
+      "issue_action": "วันลาพักผ่อน (เดินทางเวียดนาม)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -9004,7 +9043,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันลา)",
+      "issue_action": "วันลาพักผ่อน (เดินทางกลับจากเวียดนาม DAD–BKK 18:10–19:10 น.)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -9020,7 +9059,7 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "issue_action": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -9032,11 +9071,11 @@
       "am_work": "รพ.สต.บ้านสวน",
       "am_volume": "50",
       "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
+      "pm_volume": "0",
+      "overtime": "0",
+      "ot_volume": "0",
       "total": "50",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย (รออัปเดตช่วงบ่าย / ปิดวัน)",
+      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย หลังกลับจากวันหยุดยาว (ความหนาแน่นผู้ป่วยสูงกว่าปกติ) | ช่วงบ่ายพัฒนางานระบบและเตรียมติดตามงานค้างสัปดาห์ถัดไป | ไม่มีเวรนอกเวลา",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
       "home_ward": "N",
       "palliative": "N"
@@ -9079,8 +9118,47 @@
     "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
     "subtitle": "2026-12-11_SYS_Weekly-Work-W50 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [],
-    "wins": [],
-    "actions": []
+    "bottlenecks": [
+      {
+        "title": "ความหนาแน่นผู้ป่วยหลังวันหยุดยาว",
+        "desc": "วันศุกร์ที่ 11 ธ.ค. ที่ รพ.สต.บ้านสวน มีผู้ป่วยช่วงเช้าสูงถึง 50 ราย จากการเปิดบริการวันแรกหลังหยุดยาว 4 วัน"
+      },
+      {
+        "title": "ความต่อเนื่องของโครงการพัฒนาระบบ",
+        "desc": "ช่วงวันหยุดและวันลา 7–10 ธ.ค. ทำให้การติดตามงาน SAR HA (HA-001) และ Smart COC (COC-001) ชะลอลงชั่วคราว"
+      },
+      {
+        "title": "สื่อประกอบ MedEdu Display (EDU-001)",
+        "desc": "ยังต้องเร่งผลิตสื่อคลิปสั้น / .gif เพิ่มเติมเพื่อให้ครอบคลุมโรคเรื้อรังและท่าออกกำลังกายผู้สูงอายุ"
+      }
+    ],
+    "wins": [
+      {
+        "title": "รับมือปริมาณผู้ป่วยสูงได้ครบถ้วน",
+        "desc": "สามารถให้บริการตรวจผู้ป่วย รพ.สต.บ้านสวน 50 ราย ในช่วงเช้าวันเดียวได้อย่างเรียบร้อย"
+      },
+      {
+        "title": "ฐานข้อมูลโครงการพร้อมติดตามต่อ",
+        "desc": "โครงการหลักทั้ง 8 รายการใน 3. PROJECT_BOARD และไฟล์ระบบ SMC-001 ถูกจัดหมวดหมู่และอัปเดตสถานะพร้อมเดินหน้าต่อทันที"
+      },
+      {
+        "title": "การสร้างสมดุลการทำงานและการพักผ่อน",
+        "desc": "บริหารจัดการตารางเวรและวันลาพักผ่อน 7–10 ธ.ค. ได้อย่างลงตัวโดยไม่มีเวรตกค้าง"
+      }
+    ],
+    "actions": [
+      {
+        "title": "ติดตามและร่าง SAR HA หมวด II-9 (HA-001)",
+        "desc": "รวบรวม Scope งานที่แต่ละฝ่ายส่งกลับมาแล้วร่วมกับพี่นิกจัดทำหมวด II-9 ให้แล้วเสร็จ"
+      },
+      {
+        "title": "ผลิตสื่อคลิปสั้นสำหรับ MedEdu Display (EDU-001)",
+        "desc": "จัดทำสื่อวิดีโอสั้น / .gif และออกแบบระบบเก็บข้อมูลแบบประหยัดค่าใช้จ่าย"
+      },
+      {
+        "title": "ติดตามโครงการ Smart COC และ Telemedicine",
+        "desc": "ประสานทีม IT เรื่องทดสอบ KPI Smart COC (COC-001) และทดสอบ Flow ส่งยา Telemedicine (TM-001)"
+      }
+    ]
   }
 }
