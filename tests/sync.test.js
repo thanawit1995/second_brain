@@ -120,6 +120,7 @@ function makeEnv({
   docs = {},
   base,
   weeklyFile,
+  extraWeeklyFiles = [],
   emailFile,
   calendarEvents = {},
   sheets = [],
@@ -171,6 +172,9 @@ function makeEnv({
     files['older'] = makeFile('older', '2026-12-04_SYS_Weekly-Work-W49', '2026-12-05T00:00:00Z', '', WEEKLY_FOLDER);
     files[weeklyFile.id] = makeFile(weeklyFile.id, weeklyFile.name, weeklyFile.updated, '', WEEKLY_FOLDER);
   }
+  extraWeeklyFiles.forEach(wf => {
+    files[wf.id] = makeFile(wf.id, wf.name, wf.updated, '', WEEKLY_FOLDER);
+  });
   if (emailFile) {
     files[emailFile.id] = makeFile(emailFile.id, emailFile.name, emailFile.updated, '', INDEX_ID);
   }
@@ -379,7 +383,7 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.1|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -546,11 +550,11 @@ test('Level 1A: smart merge of duplicate same-date live BRIEF_LOG rows preserves
 });
 
 test('Level 1A: Thai-only 3x3 headings parse cleanly', () => {
-  const thaiWeekly = doc('2026-12-18_SYS_Weekly-Work-W51', [
-    para('รายงานประจำสัปดาห์ที่ 51 (14 – 20 ธันวาคม 2569)\n'),
+  const thaiWeekly = doc('2026-12-11_SYS_Weekly-Work-W50', [
+    para('รายงานประจำสัปดาห์ที่ 50 (7 – 13 ธันวาคม 2569)\n'),
     table([
       ['วัน / วันที่', 'งานเช้า', 'ยอดเช้า', 'งานบ่าย', 'ยอดบ่าย', 'นอกเวลา', 'รวม', 'Home Ward / Palliative', 'ปัญหาคอขวด & การดำเนินการ'],
-      ['จันทร์ 14 ธ.ค. 2569 (2026-12-14)', 'รพ.สต.', '20', 'OPD GP', '10', '-', '30', 'N / N', 'ok']
+      ['ศุกร์ 11 ธ.ค. 2569 (2026-12-11)', 'รพ.สต.', '20', 'OPD GP', '10', '-', '30', 'N / N', 'ok']
     ]),
     para('3 ปัญหาคอขวดหน้างาน\n'),
     para('1. คิวยาว: ผู้ป่วยรอนานช่วงเช้า\n'),
@@ -560,9 +564,9 @@ test('Level 1A: Thai-only 3x3 headings parse cleanly', () => {
     para('1. ติดตามผล: ประชุมประเมินสัปดาห์หน้า\n')
   ]);
   const env = makeEnv({
-    docs: { [MASTER_ID]: syntheticMaster(), 'w51-id': thaiWeekly },
+    docs: { [MASTER_ID]: syntheticMaster(), 'w50-thai': thaiWeekly },
     base: syntheticBase(),
-    weeklyFile: { id: 'w51-id', name: '2026-12-18_SYS_Weekly-Work-W51', updated: '2026-12-14T00:00:00Z' }
+    weeklyFile: { id: 'w50-thai', name: '2026-12-11_SYS_Weekly-Work-W50', updated: '2026-12-11T00:00:00Z' }
   });
   const status = env.sandbox.checkAndSyncToGitHub();
   assert.strictEqual(status.status, 'ok');
@@ -757,6 +761,23 @@ test('Level 2B: createWeeklyWorkDoc_ merges Calendar (P1) + Schedule Sheet (P2),
   assert.strictEqual(parsed.schedule[5].am_work, 'Home ward');
   // Sun 20: IPD palliative from sheet -> palliative='Y'
   assert.strictEqual(parsed.schedule[6].palliative, 'Y');
+});
+
+test('Level 2B: getLatestWeeklyFile_ prefers current week over pre-created future-week doc and switches on Monday', () => {
+  const env = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    weeklyFile: { id: 'w50-id', name: '2026-12-11_SYS_Weekly-Work-W50', updated: '2026-12-11T06:00:00Z' },
+    extraWeeklyFiles: [
+      { id: 'w51-id', name: '2026-12-18_SYS_Weekly-Work-W51', updated: '2026-12-11T08:00:00Z' }
+    ]
+  });
+  // Friday W50 (2026-12-11) -> must pick W50, not pre-created W51
+  assert.strictEqual(env.sandbox.getLatestWeeklyFile_(new Date('2026-12-11T17:00:00+07:00')).getName(), '2026-12-11_SYS_Weekly-Work-W50');
+  // Sunday W50 night (2026-12-13 23:30 ICT) -> still W50
+  assert.strictEqual(env.sandbox.getLatestWeeklyFile_(new Date('2026-12-13T23:30:00+07:00')).getName(), '2026-12-11_SYS_Weekly-Work-W50');
+  // Monday W51 morning (2026-12-14 00:10 ICT) -> switches to W51 automatically
+  assert.strictEqual(env.sandbox.getLatestWeeklyFile_(new Date('2026-12-14T00:10:00+07:00')).getName(), '2026-12-18_SYS_Weekly-Work-W51');
 });
 
 if (process.env.FIXTURE_DIR) {

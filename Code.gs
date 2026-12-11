@@ -22,7 +22,7 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.1.0';
+const SYNC_VERSION = '6.1.1';
 const SCHEMA_VERSION = '6.1-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
@@ -641,21 +641,36 @@ function resolveEmailDigestFile_(props) {
  * WEEKLY FILE PARSER
  * ========================================================================== */
 
-function getLatestWeeklyFile_() {
+/** เลือกไฟล์ Living Weekly ของสัปดาห์ปัจจุบัน (ไม่ข้ามไปไฟล์สัปดาห์อนาคตที่สร้างล่วงหน้าไว้) */
+function getLatestWeeklyFile_(referenceDate) {
   const q = "'" + WEEKLY_FOLDER_ID + "' in parents and trashed = false and " +
     "mimeType = 'application/vnd.google-apps.document' and title contains 'Weekly-Work'";
   const it = DriveApp.searchFiles(q);
-  let latest = null;
-  let latestName = '';
+
+  const todayUtc = parseUtcYmd_(Utilities.formatDate(referenceDate || new Date(), TZ, 'yyyy-MM-dd'));
+  const currentSundayIso = formatUtcYmd_(addUtcDays_(getMondayOfWeek_(todayUtc), 6));
+
+  let currentBest = null;
+  let currentBestName = '';
+  let fallbackBest = null;
+  let fallbackBestName = '';
+
   while (it.hasNext()) {
     const f = it.next();
     const name = f.getName();
-    if (/^\d{4}-\d{2}-\d{2}.*Weekly-Work/i.test(name) && name > latestName) {
-      latestName = name;
-      latest = f;
+    if (!/^\d{4}-\d{2}-\d{2}.*Weekly-Work/i.test(name)) continue;
+
+    const fileDate = name.substring(0, 10);
+    if (fileDate <= currentSundayIso && name > currentBestName) {
+      currentBestName = name;
+      currentBest = f;
+    }
+    if (name > fallbackBestName) {
+      fallbackBestName = name;
+      fallbackBest = f;
     }
   }
-  return latest;
+  return currentBest || fallbackBest;
 }
 
 function cleanDocValue_(str) {
