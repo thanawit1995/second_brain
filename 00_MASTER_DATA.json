@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 17:55:41",
+    "last_updated": "2026-12-11 18:05:38",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
       "trigger": "time",
-      "synced_at": "2026-12-11 17:55:41",
-      "build_ms": 16633,
+      "synced_at": "2026-12-11 18:05:38",
+      "build_ms": 13576,
       "email_source": "master_doc_fallback",
       "source": {
-        "master_doc_updated": "2026-12-11T10:45:21.464Z",
+        "master_doc_updated": "2026-12-11T11:04:54.505Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 766,
+        "note_inbox": 783,
         "email_digest": 18,
         "weekly_days": 7
       },
@@ -1730,6 +1730,159 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-11",
+      "source_file": "PrincipleandEthics.pdf",
+      "origin": "notability",
+      "topic": "Decision making and medical ethics in palliative care full lecture slides",
+      "processed": "Y",
+      "links_to": "Palliative care",
+      "doc_url": "https://drive.google.com/file/d/1eEzMDR-nRzXZwE1aoAxKGhxFSzJ-5x5C/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "4thyear2017_PrincipleandEthics.pdf",
+      "origin": "notability",
+      "topic": "4th-year medical student slides on palliative care ethics (duplicate of full version)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1OBE25fGHYRPu_j8L0lta7nDuI0dgdLom/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Advanced Neurological diseases Nursing 16_9_2565 PC.pdf",
+      "origin": "notability",
+      "topic": "Nursing care and Suandok Stroke Palliative Care Model slides",
+      "processed": "Y",
+      "links_to": "Palliative care",
+      "doc_url": "https://drive.google.com/file/d/1e1esGu8Ak5rCkVgwl6_o0l_fqeZvzNgO/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Highlight in Geriatrics.pdf",
+      "origin": "notability",
+      "topic": "Highlight in Geriatrics holistic elderly care textbook (Lerdsin Hospital)",
+      "processed": "Y",
+      "links_to": "Geriatric Care",
+      "doc_url": "https://drive.google.com/file/d/1n3x2svWqkYQU3-jNkGNE5Ny3wkPEkTU8/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "EBM_V.pdf",
+      "origin": "notability",
+      "topic": "Critical appraisal of RCT lecture slides (elastic stockings and DVT)",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1cMKfOTAazN4Azpv2E9OhgJXPGiHutOis/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "สรุปชาร์ต 2020.pdf",
+      "origin": "notability",
+      "topic": "Discharge summary PDx/SDx/CC and ICD/DRG coding slides (2020)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/14lQmHU7rCResQU9khSOaKeuJwsw6gkxn/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "การบันทึกเวชระเบียน2020.pdf",
+      "origin": "notability",
+      "topic": "Medical record documentation and diagnosis coding slides (2020)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1WXuZHJtJxs59LcPspou-Co0q9881nLf-/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "NEWเวชระเบียน2020print2.pdf",
+      "origin": "notability",
+      "topic": "Medical record quality improvement and CMI/audit slides (2020)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1_4aqqaI5RMKMwKFyBnsmfT4awDB7LUdQ/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Very basic STATA.pdf",
+      "origin": "notability",
+      "topic": "Beginner STATA commands summary slides",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1Lx5YD1MbNrTn2wvKs5OZvU-MvD_1Rhtg/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Essentials Medical Statistics (Second Edition) (Betty R. Kirkwood, Jonathan A.C. Sterne) (z-lib.org).pdf",
+      "origin": "notability",
+      "topic": "Essential Medical Statistics (2nd ed.) textbook",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1V_oaZzdgpdaw7Sfv2GRMco4wuWsRweKE/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "PHM102 Workbook 2022-2023 v8.pdf",
+      "origin": "notability",
+      "topic": "LSHTM PHM102 Basic Statistics for Public Health and Policy workbook with Stata",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1YlrR3T7h8PrYyXqkdbfBpwmva0R0xp8u/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Introductory Biostatistics Notes_ Diagrams & Illustrations _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on introductory biostatistics, data types, and probability",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/17bDYZtq5JsRgCPAu3iHFIBhum91CG1_h/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Chi-squared test_ Video, Anatomy, Definition & Function _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on Chi-squared test",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1kMGVtwhW2z9HHdcMn7xKQ5buK15gOtG_/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Parametric Tests Notes_ Diagrams & Illustrations _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on parametric tests, ANOVA, and Type I/II errors",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1usOMlJ8sqiQHJ-jrxjJR0FWrX4MMsH6c/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Statistical Probability Distributions Notes_ Diagrams & Illustrations _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on probability distributions and bell curve",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1w-DienKxAF2Yp-fjUy15Y6B_ymexKOIZ/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Epidemiology Measures Notes_ Diagrams & Illustrations _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on epidemiology measures, standardization, and 2x2 tables",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1AuknR19fYYDamSv87acTmD7JXN4jt4GU/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Causation and Validity Notes_ Diagrams & Illustrations _ Osmosis.pdf",
+      "origin": "notability",
+      "topic": "Osmosis notes on causation, validity, and biological interaction",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/1CNCr2m9hap6Hx0W9paLDwDR7S7S_cqmr/view?usp=drivesdk"
+    },
     {
       "captured": "2026-11-17",
       "source_file": "Arthrocentesis.pdf",
