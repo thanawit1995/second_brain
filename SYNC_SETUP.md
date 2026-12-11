@@ -1,63 +1,73 @@
-# คู่มือติดตั้งและแก้ไขระบบซิงก์ Second Brain (Apps Script v6)
+# คู่มือติดตั้งและดูแลระบบซิงก์ Second Brain (Apps Script v6.1)
 
-## 1. สาเหตุของปัญหาที่ผ่านมา และสิ่งที่ v6 แก้ไข
+## 1. ภาพรวมความสามารถ (v6.0 + v6.1)
 
-### จุดคอขวดเดิมที่ทำให้ชนเพดาน 6 นาที และหลุด `Address unavailable`
-1. **อ่าน Google Doc ทีละเซลล์ผ่าน `DocumentApp` (~1,500+ RPC calls ต่อรอบ)**  
-   ใน `00_MASTER_LOG_DB` มี 6 ตาราง (~130+ แถว / ~1,350+ เซลล์) และไฟล์ Weekly มีอีก ~70+ เซลล์  
-   โค้ดเดิมเรียก `table.getRow(r).getCell(c).getText()` และซ้ำด้วย `editAsText().getLinkUrl()` ทำให้ Apps Script ใช้เวลารันกว่า **5–6 นาที** จนชนเพดาน `Exceeded maximum execution time` หรือพอถึงขั้นตอน Push ขึ้น GitHub หลังผ่านไป ~5 นาที 10–20 วินาที ก็ถูกตัดการเชื่อมต่อจนขึ้น `Exception: Address unavailable`
-2. **ดึง SHA ด้วยการโหลด `00_MASTER_DATA.json` ทั้งก้อน (~514 KB)**  
-   แทนที่จะดึงเฉพาะรายการไฟล์ของโฟลเดอร์ (metadata เล็กมาก) และไม่มี Retry/Backoff เมื่อ GitHub API หรือเครือข่ายสะดุดชั่วคราว
-3. **ไม่มี `LockService` และ Time Budget**  
-   หาก Trigger ทำงานซ้อนกันหรือมีการเรียก Web App (`doGet`) พร้อมกัน จะเกิด race condition / SHA 409 conflict และแย่งเวลา Execution จนหมด
+### จุดคอขวดเดิมที่แก้ไขแล้วใน v6.0
+1. **Google Docs API (`Docs.Documents.get`)**: อ่าน `00_MASTER_LOG_DB` และไฟล์ Living Weekly เพียง **1 request ต่อเอกสาร** พร้อม `DOCS_FIELDS` mask และดึง Hyperlink/Smart Chip (`richLink`) ในรอบเดียว ลดเวลาจาก 5–6 นาทีเหลือเพียง **~5 วินาที**
+2. **Retry + Exponential Backoff**: รองรับทั้ง `Docs.Documents.get` และ `UrlFetchApp` (GitHub API) พร้อม auto-refresh SHA และ `LockService` + Time Budget
+3. **ตาราง Weekly 9 คอลัมน์ & ตารางแตกส่วน**: อ่านคอลัมน์ตามชื่อหัวตาราง (ไม่หลุด `N / N` อีก) และรวมตารางที่แตกเป็นหลายส่วนอัตโนมัติ
 
-### บั๊กแฝงเพิ่มเติมที่ตรวจพบและแก้ใน v6
-- **W49 / W50 มี 9 คอลัมน์ (เพิ่ม `Home Ward / Palliative`)** แต่โค้ดเดิมอ้าง index ตายตัว `row.getCell(7)` ทำให้ `issue_action` ดึงค่า `"N / N"` ไปแสดงแทนคอลัมน์ปัญหา/การดำเนินการ และ `date_range` ไม่จับรูปแบบหัวรายงานแบบ `(7 – 13 ธันวาคม 2569)`
-- **กรณีตารางถูกแตกเป็นหลายตารางใน Google Docs (เช่น `BRIEF_LOG`)**: โค้ดเดิมเขียนทับ (`briefLog = parsed`) ทำให้แถวที่แยกออกมาหายไป ตอนนี้เปลี่ยนเป็นต่อท้ายรวมกันอัตโนมัติ
-- **ฝั่ง `index.html` (v9.9.6)**: ให้ความสำคัญกับคีย์ `weekly_living_schedule` / `weekly_summary_3x3` ก่อนคีย์เก่า `w42_*` และแยกสถานะการซิงก์ชัดเจนระหว่าง `🔄 อัปเดต` (สด), `⚠️ ค้างเกิน 24 ชม.`, และ `📦 แคชออฟไลน์`
-
-### สิ่งที่ v6 ปรับปรุง
-- **Google Docs API (`Docs.Documents.get`)**: อ่าน `00_MASTER_LOG_DB` และไฟล์ Weekly เพียง **1 request ต่อเอกสาร** พร้อม `fields` mask และดึง Hyperlink/Smart Chip (`richLink`) มาในรอบเดียว ลดเวลาอ่านเหลือหลักไม่กี่วินาที
-- **Retry + Exponential Backoff**: รองรับทั้ง `Docs.Documents.get` (สำหรับ error ชั่วคราวเช่น `Service unavailable` โดยไม่ retry 401/403/404) และ `UrlFetchApp` ตอนเรียก GitHub API (รวมถึง auto-refresh SHA หากเจอ `409`/`422`)
-- **Time Budget & `LockService`**: กันการรันซ้อนและหยุดก่อนชนเพดาน 6 นาที บันทึก `LAST_SYNCED_SIGNATURE` เฉพาะเมื่อ Push สำเร็จ พร้อมเก็บสถานะล่าสุดใน `LAST_SYNC_STATUS` และ `metadata.sync`
-- **`doGet` เบาและเร็ว**: เรียกดูสถานะล่าสุดจาก `LAST_SYNC_STATUS` ได้ทันทีโดยไม่อ่านเอกสารซ้ำ (ใช้ `?force=1` เฉพาะเมื่อต้องการบังคับซิงก์)
+### เกราะป้องกันและระบบอัตโนมัติที่เพิ่มใน v6.1
+- **ระดับ 1 (Defensive Sync + Guardrail)**:
+  - Normalize ค่าอัตโนมัติเมื่อ LLM เขียนผิดรูป: `"30 ราย"` / `"~25"` → `"30"` / `"25"`, วันที่ พ.ศ./`DD/MM/YYYY` → ISO `YYYY-MM-DD`, `"ใช่"`/`"ไม่มี"` → `Y`/`N`
+  - Smart Field-Level Merge เมื่อวันเดียวกันใน `BRIEF_LOG` มีแถวซ้ำ (ไม่ให้ช่อง `0`/`-` จากแถวช่วงบ่ายทับยอดเช้า)
+  - 3x3 Parser รองรับทั้งหัวข้ออังกฤษและไทย
+  - **Regression Guardrail**: ยกเลิกการ Push อัตโนมัติหากตารางหลักลดฮวบผิดปกติ (เช่น เหลือ `0` หรือหายเกิน 50%) พร้อมบันทึกคำเตือนใน `metadata.sync.warnings` แสดงบนหน้าเว็บ `index.html` v9.9.7
+- **ระดับ 2 (แยก Email Doc + สร้าง Weekly Doc อัตโนมัติ)**:
+  - แยกตารางอีเมลรายวันไปเก็บในไฟล์ **`00_EMAIL_DIGEST_LATEST`** ในโฟลเดอร์ `00_Index` เพื่อไม่ให้การลบ-เขียนทับรายวันไปกระทบ `00_MASTER_LOG_DB` (หากยังไม่มีจะ fallback กลับไปอ่าน Section 7 ตามเดิม)
+  - สร้างไฟล์ **`YYYY-MM-DD_SYS_Weekly-Work-Wxx`** อัตโนมัติทุกเช้าวันจันทร์เวลา 06:00 น. จาก Google Calendar (`JOB`, `Pealpeal-JOB`) และสเปรดชีต `ตารางงาน FM Sukhothai 2569`
 
 ---
 
-## 2. ขั้นตอนอัปเดตโปรเจกต์ Google Apps Script (`Second_brain`)
+## 2. ขั้นตอนอัปเกรด Google Apps Script (`Second_brain` → v6.1)
 
 เปิดโปรเจกต์ Apps Script:  
 `https://script.google.com/d/1FaPqFyamTXQeBYQhbfSr3xcgOygP--lJr0wUnowzNFChBjb5em16reZ-/edit`
 
-1. **วางโค้ด `Code.gs`**
-   - คัดลอกเนื้อหาทั้งหมดจากไฟล์ `Code.gs` ใน repo นี้ไปวางแทนที่ `Code.gs` เดิมใน Apps Script แล้วกด Save (`Ctrl+S` / `Cmd+S`)
+1. **วางโค้ด `Code.gs` และอัปเดต `appsscript.json` (สำคัญ — เพิ่มสิทธิ์ Calendar/Sheets/Docs Write)**
+   - ก๊อปปี้เนื้อหาจาก [Code.gs](Code.gs) ไปวางทับไฟล์ `Code.gs` ใน Apps Script แล้วกด Save
+   - ไปที่ **Project Settings (⚙️)** → ติ๊ก **Show "appsscript.json" manifest file in editor**
+   - กลับไปที่ Editor → เปิดไฟล์ `appsscript.json` → ก๊อปปี้เนื้อหาจาก [appsscript.json](appsscript.json) ไปวางทับแล้วกด Save  
+     *(หรือตรวจสอบใน **Services (+)** ว่ามี **Google Docs API** identifier `Docs` เปิดอยู่แล้ว)*
 
-2. **เปิด Advanced Service: Google Docs API (จำเป็น)**
-   - วิธีที่ A (แนะนำ): ในแถบซ้ายหัวข้อ **Services (+)** → เลือก **Google Docs API** → ตรวจสอบว่า **Identifier** เป็น `Docs` → กด **Add**
-   - วิธีที่ B: ไปที่ **Project Settings (⚙️)** → ติ๊ก **Show "appsscript.json" manifest file in editor** → กลับไปที่ Editor แล้วนำเนื้อหาจาก `appsscript.json` ใน repo นี้ไปวางใน `appsscript.json`
+2. **สร้างไฟล์ `00_EMAIL_DIGEST_LATEST` (ทำครั้งเดียว)**
+   - เลือกฟังก์ชัน **`initEmailDigestDoc`** → กด **▶ Run**
+   - ระบบจะขออนุญาต OAuth เพิ่ม (Docs/Drive write, Calendar read, Sheets read) → กด **Review permissions → Allow**
+   - ดู **Execution log**: คัดลอกค่า `id` ของเอกสารใหม่ที่ได้ (เช่น `1abc...`) เตรียมไว้ใส่ใน Prompt สรุปอีเมล
 
-3. **ตรวจสอบ `GITHUB_TOKEN`**
-   - ไปที่ **Project Settings (⚙️) → Script Properties** ยืนยันว่ามี `GITHUB_TOKEN` (Fine-grained PAT ที่มีสิทธิ์ **Contents: Read and write** เฉพาะ repo `thanawit1995/second_brain`)
-   - ใน Editor เลือกฟังก์ชัน **`testGitHubToken`** แล้วกด **Run** (ระบบอาจขออนุญาตสิทธิ์ OAuth ครั้งแรกสำหรับ Google Docs API ให้กด Allow)  
-   - ตรวจสอบ Execution Log ว่าขึ้น `HTTP 200`, `"push": true` และดูวันหมดอายุของ Token
+3. **ทดสอบสร้างไฟล์ Weekly ล่วงหน้า (ไม่บังคับ แต่แนะนำ)**
+   - เลือกฟังก์ชัน **`createNextWeekDoc`** → กด **▶ Run** เพื่อลองสร้างไฟล์สัปดาห์ถัดไปล่วงหน้าในโฟลเดอร์ `weekly_work` และเปิดเช็คความถูกต้องของตาราง 9 คอลัมน์ *(หากมีไฟล์อยู่แล้วฟังก์ชันจะไม่สร้างซ้ำ)*
 
-4. **ทดสอบจับเวลา (Dry Run — ยังไม่ Push)**
-   - เลือกฟังก์ชัน **`diagnoseSync`** แล้วกด **Run**
-   - ตรวจสอบใน Log ว่าเวลารวมลดลงจาก 5–6 นาทีเหลือเพียง **ไม่กี่วินาที**, พบตารางครบ, และเห็นข้อมูล `W50` + `brief_log` ครบถ้วน
+4. **ติดตั้ง Trigger อัตโนมัติทั้งหมด**
+   - เลือกฟังก์ชัน **`installAllTriggers`** → กด **▶ Run**
+   - จะตั้ง Trigger ให้ครบ 2 ตัวแบบไม่ซ้ำซ้อน (ตรวจดูด้วย **`listSyncTriggers`**):
+     1. `checkAndSyncToGitHub` ทุก **10 นาที**
+     2. `createCurrentWeekDoc` ทุก **วันจันทร์ เวลา 06:00–07:00 น.**
 
-5. **ล้าง Trigger ซ้ำซ้อนและตั้งใหม่**
-   - เลือกฟังก์ชัน **`installSyncTrigger`** แล้วกด **Run** 1 ครั้ง (จะลบ Trigger เก่าของ `checkAndSyncToGitHub` ทั้งหมดแล้วสร้างใหม่ 1 ตัวทุก 10 นาที)
-   - สามารถเลือก **`listSyncTriggers`** เพื่อตรวจซ้ำว่าเหลือ Trigger ที่ต้องการเพียงตัวเดียว
+5. **ซ้อมจับเวลาและสั่ง Push**
+   - รัน **`diagnoseSync`** เพื่อเช็คเวลารัน, `warnings`, และแหล่งอีเมล
+   - รัน **`forceSyncNow`** เพื่อ Push เวอร์ชัน `6.1-AutoSync-PWA` ขึ้น GitHub
 
-6. **สั่ง Push ข้อมูล W50 ขึ้น GitHub ทันที**
-   - เลือกฟังก์ชัน **`forceSyncNow`** แล้วกด **Run** 1 ครั้ง
-   - รอสัก ~30–60 วินาทีให้ GitHub Pages rebuild จากนั้นเปิด `https://thanawit1995.github.io/second_brain/` แล้วกดปุ่ม **🔄 ซิงก์** เพื่อตรวจดูข้อมูล W50, แถว `2026-12-02`–`2026-12-04`, และ `EMAIL_DIGEST_LOG` รอบล่าสุด 18 รายการ
+> **หมายเหตุกรณีตั้งใจลบข้อมูลจำนวนมากจริง:** หาก Guardrail บล็อกการ Push เพราะจำนวนแถวลดลงเกิน 50% และคุณตรวจสอบแล้วว่าตั้งใจลบเอง ให้เลือกฟังก์ชัน **`forceSyncBypassGuardrail`** แล้วกด Run 1 ครั้ง
 
 ---
 
-## 3. ทดสอบ Offline บนเครื่อง (ทางเลือก)
+## 3. อัปเดต Gemini Scheduled Prompts (6 ไฟล์)
 
-สามารถรันชุดทดสอบ Unit Test ของ `Code.gs` ได้โดยไม่ต้องเชื่อมต่อ Google/GitHub:
+ชุด Prompt ฉบับปรับปรุง (Schema-Locked) อยู่ในโฟลเดอร์ [`prompts/`](prompts/):
+
+| ไฟล์ Prompt | Schedule ใน Gemini | หมายเหตุสำคัญ |
+|---|---|---|
+| [`01_weekly_init_reminder.txt`](prompts/01_weekly_init_reminder.txt) | เช้าวันจันทร์ | ตรวจไฟล์ที่ Apps Script สร้างไว้ก่อน ไม่สร้างซ้ำ |
+| [`02_check_morning_patient_volume.txt`](prompts/02_check_morning_patient_volume.txt) | จบตรวจเช้า (~12:00) | ล็อก Update-in-Place, ตัวเลขล้วน, ISO `YYYY-MM-DD`, `Y`/`N` |
+| [`03_conduct_daily_work_debrief.txt`](prompts/03_conduct_daily_work_debrief.txt) | ปิดวันช่วงบ่าย (~16:30) | ล็อก Update-in-Place ห้ามทับยอดเช้า |
+| [`04_check_overtime_patient_volume.txt`](prompts/04_check_overtime_patient_volume.txt) | ออกเวรนอกเวลา (~20:30) | ล็อก Update-in-Place คงค่าเช้า/บ่ายเดิม |
+| [`05_deliver_weekly_work_report.txt`](prompts/05_deliver_weekly_work_report.txt) | ปิดสัปดาห์ (ศุกร์ ~17:00) | ล็อกหัวข้อ `3 Bottlenecks` / `3 Systems Wins` / `3 Next Actions` |
+| [`06_daily_email_digest.txt`](prompts/06_daily_email_digest.txt) | สรุปอีเมลประจำวัน | **เปลี่ยน `<EMAIL_DIGEST_DOC_ID>` เป็น ID จาก `initEmailDigestDoc()`** ก่อนวาง |
+
+---
+
+## 4. ทดสอบ Offline บนเครื่อง
 
 ```bash
 node tests/sync.test.js

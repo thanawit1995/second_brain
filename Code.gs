@@ -1,35 +1,38 @@
 /**
  * ============================================================================
- * SECOND BRAIN AUTO-SYNC & GITHUB PUSH PIPELINE (v6.0 - Fast Docs API + Resilient Push)
- * อ่าน 00_MASTER_LOG_DB + ไฟล์ Living Weekly ล่าสุด → รวมกับประวัติใน 00_MASTER_DATA_BASE.json
- * → Push ขึ้น GitHub (00_MASTER_DATA.json) เพื่อให้ GitHub Pages แสดงผล
+ * SECOND BRAIN AUTO-SYNC & WORKFLOW AUTOMATION (v6.1 - Defensive Sync + Auto Docs)
+ * อ่าน 00_MASTER_LOG_DB + 00_EMAIL_DIGEST_LATEST (หรือ fallback Section 7)
+ * + ไฟล์ Living Weekly ล่าสุด → Normalize & ตรวจ Guardrail → รวมกับประวัติ Base
+ * → Push ขึ้น GitHub (00_MASTER_DATA.json)
  *
- * สิ่งที่เปลี่ยนจาก v4.x / v5.x:
- *  1) อ่าน Google Docs ด้วย Docs API เพียง 1 request ต่อเอกสาร (เดิมเรียก DocumentApp ทีละเซลล์
- *     หลายพันครั้ง ซึ่งเป็นสาเหตุหลักของ "Exceeded maximum execution time")
- *  2) ลิงก์ในเซลล์ (doc_url ฯลฯ) ได้มาพร้อม response เดียวกัน ไม่ต้องเรียก getLinkUrl() ทีละตัว
- *  3) Retry + Exponential Backoff สำหรับ GitHub API (แก้ "Address unavailable" / 5xx ชั่วคราว)
- *  4) ดึง SHA จาก directory listing (เล็กมาก) แทนการ GET ไฟล์ JSON ทั้งก้อน ~500KB
- *  5) LockService กันการรันซ้อน (Trigger ซ้ำ / กดซิงก์จากหน้าเว็บพร้อมกัน)
- *  6) Time budget: หยุดก่อนชนเพดาน 6 นาที และบันทึกสาเหตุ
- *  7) บันทึก LAST_SYNCED_SIGNATURE เฉพาะเมื่อ Push สำเร็จ + เก็บ LAST_SYNC_STATUS ไว้ตรวจสอบ
- *  8) ตารางที่ถูกแตกเป็นหลายตาราง (เช่น BRIEF_LOG) จะถูกรวมกันอัตโนมัติ ไม่เขียนทับกัน
- *  9) ตาราง Weekly อ่านคอลัมน์ตามชื่อหัวตาราง (เดิมใช้ index ตายตัว ทำให้ issue_action ได้ค่า "N / N")
+ * สิ่งที่เพิ่มใน v6.1:
+ *  [ระดับ 1 - Defensive Sync]
+ *   1) Normalize ค่าที่ LLM อาจเขียนผิดรูป: "30 ราย"/"~25" → "30"/"25", วันที่ พ.ศ./DD-MM-YYYY → ISO,
+ *      "ใช่"/"ไม่มี" → Y/N
+ *   2) Smart Field-Level Merge สำหรับวันที่ซ้ำใน BRIEF_LOG (ไม่ให้แถวช่วงบ่ายที่มีช่อง 0/- ทับยอดเช้า)
+ *   3) 3x3 Parser รองรับทั้งหัวข้ออังกฤษและไทย
+ *   4) Regression Guardrail: ยกเลิกการ Push อัตโนมัติหากตารางหลักลดฮวบผิดปกติ + บันทึก warnings
+ *  [ระดับ 2 - แยก Email Doc & สร้าง Weekly Doc อัตโนมัติ]
+ *   5) รองรับเอกสารเฉพาะทาง `00_EMAIL_DIGEST_LATEST` (สร้างด้วย initEmailDigestDoc())
+ *      แยกจาก `00_MASTER_LOG_DB` และ fallback กลับ Section 7 อัตโนมัติ
+ *   6) สร้างไฟล์ `YYYY-MM-DD_SYS_Weekly-Work-Wxx` ล่วงหน้าทุกเช้าวันจันทร์อัตโนมัติ
+ *      จาก Google Calendar + ชีต "ตารางงาน FM Sukhothai 2569" (รัน createCurrentWeekDoc / createNextWeekDoc)
  *
- * การติดตั้ง (ทำครั้งเดียว) — ดูรายละเอียดใน SYNC_SETUP.md
- *  - Services (+) → เพิ่ม "Google Docs API" (identifier: Docs)  หรือใช้ appsscript.json ใน repo
- *  - Script Properties: GITHUB_TOKEN (Fine-grained PAT, Contents: Read and write เฉพาะ repo นี้)
- *  - รัน installSyncTrigger() 1 ครั้ง เพื่อล้าง Trigger ซ้ำและตั้ง Trigger ใหม่ทุก 10 นาที
- *  - รัน diagnoseSync() เพื่อดูเวลาที่ใช้ในแต่ละขั้น (ไม่ Push)
+ * ดูคู่มืออัปเกรดและใช้งานใน SYNC_SETUP.md
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.0.0';
-const SCHEMA_VERSION = '6.0-AutoSync-PWA';
+const SYNC_VERSION = '6.1.0';
+const SCHEMA_VERSION = '6.1-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
+const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
 const WEEKLY_FOLDER_ID = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';          // โฟลเดอร์ weekly_work
-const BASE_JSON_FILE_ID = '1fpujdTavBLtKX3zHFTVKi7xWLxlAs9B4';         // 00_MASTER_DATA_BASE.json (ประวัติ ก.ย.–ต.ค. + โน้ต 726 รายการ)
+const BASE_JSON_FILE_ID = '1fpujdTavBLtKX3zHFTVKi7xWLxlAs9B4';         // 00_MASTER_DATA_BASE.json
+const SCHEDULE_SHEET_ID = '1RaR4JBKmPKo4ga9eV1FVLxng34YQOr8ICvWXJnNqCw4'; // ตารางงาน FM Sukhothai 2569
+const EMAIL_DIGEST_DOC_NAME = '00_EMAIL_DIGEST_LATEST';
+const DOCTOR_NAME_MATCH = 'ธนวิชญ์';
+const CALENDAR_NAMES = ['JOB', 'Pealpeal-JOB'];
 
 const GITHUB_OWNER = 'thanawit1995';
 const GITHUB_REPO = 'second_brain';
@@ -46,10 +49,16 @@ const TZ = 'Asia/Bangkok';
 const PROP_SIGNATURE = 'LAST_SYNCED_SIGNATURE';
 const PROP_STATUS = 'LAST_SYNC_STATUS';
 const PROP_TOKEN = 'GITHUB_TOKEN';
+const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
 
 const DOCS_CELL_FIELDS = 'paragraph/elements(textRun(content,textStyle/link/url),richLink/richLinkProperties(title,uri))';
 const DOCS_FIELDS = 'title,body/content(' + DOCS_CELL_FIELDS + ',table/tableRows/tableCells/content(' +
   DOCS_CELL_FIELDS + ',table/tableRows/tableCells/content(' + DOCS_CELL_FIELDS + ')))';
+
+const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const THAI_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const THAI_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
 
 /* ============================================================================
  * ENTRY POINTS
@@ -65,6 +74,11 @@ function forceSyncNow() {
   return runSync_({ force: true, trigger: 'manual' });
 }
 
+/** รันเองจาก Editor เท่านั้น: ข้าม Regression Guardrail เมื่อตั้งใจลบข้อมูลจำนวนมากจริง */
+function forceSyncBypassGuardrail() {
+  return runSync_({ force: true, trigger: 'manual_bypass', skipGuardrail: true });
+}
+
 /** ชื่อเดิม (เผื่อมี Trigger/ปุ่มที่ยังอ้างอิงอยู่) */
 function pushUpdatedJsonToGitHub() {
   return forceSyncNow();
@@ -74,7 +88,6 @@ function pushUpdatedJsonToGitHub() {
  * Web App endpoint (ถ้า Deploy เป็น Web App)
  *  - GET ?action=status (ค่าเริ่มต้น) → สถานะการซิงก์ล่าสุด (เร็ว ไม่อ่านเอกสาร)
  *  - GET ?force=1                    → สั่งซิงก์ทันที แล้วคืนสถานะ
- * หมายเหตุ: เวอร์ชันเดิมสร้าง payload ทั้งก้อนทุกครั้งที่มีคนเรียก ซึ่งช้าและไปแย่งเวลา/โควตากับ Trigger
  */
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -108,6 +121,7 @@ function getSyncStatus() {
 function runSync_(opts) {
   const started = Date.now();
   const timings = {};
+  const warnings = [];
   const mark = function (name, t0) { timings[name] = Date.now() - t0; };
 
   const lock = LockService.getScriptLock();
@@ -117,18 +131,21 @@ function runSync_(opts) {
   }
 
   const props = PropertiesService.getScriptProperties();
+  const prevStatus = getSyncStatus();
   let signature = '';
   try {
     let t = Date.now();
     const masterFile = DriveApp.getFileById(MASTER_DB_DOC_ID);
     const masterUpdated = masterFile.getLastUpdated().toISOString();
     const weeklyFile = getLatestWeeklyFile_();
+    const emailFile = resolveEmailDigestFile_(props);
     mark('drive_lookup_ms', t);
 
     signature = [
       SYNC_VERSION,
       masterUpdated,
-      weeklyFile ? weeklyFile.getName() + ':' + weeklyFile.getLastUpdated().toISOString() : 'no-weekly'
+      weeklyFile ? weeklyFile.getName() + ':' + weeklyFile.getLastUpdated().toISOString() : 'no-weekly',
+      emailFile ? emailFile.getId() + ':' + emailFile.getLastUpdated().toISOString() : 'email-in-master'
     ].join('|');
 
     if (!opts.force && props.getProperty(PROP_SIGNATURE) === signature) {
@@ -144,29 +161,54 @@ function runSync_(opts) {
     const weeklyDoc = weeklyFile ? readDocument_(weeklyFile.getId(), started + HARD_DEADLINE_MS) : null;
     mark('read_weekly_doc_ms', t);
 
+    let emailDoc = null;
+    if (emailFile) {
+      t = Date.now();
+      try {
+        emailDoc = readDocument_(emailFile.getId(), started + HARD_DEADLINE_MS);
+      } catch (e) {
+        warnings.push('อ่าน ' + EMAIL_DIGEST_DOC_NAME + ' ไม่สำเร็จ (' + truncate_(e.message || e, 80) + ') — ใช้ข้อมูลจาก 00_MASTER_LOG_DB แทน');
+      }
+      mark('read_email_doc_ms', t);
+    }
+
     t = Date.now();
     const base = readBaseJson_();
     mark('read_base_json_ms', t);
 
     t = Date.now();
-    const live = extractMasterData_(masterDoc);
-    const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile) : { meta: null, schedule: [], summary3x3: null };
-    const payload = buildPayload_(base, live, weekly);
-    validatePayload_(payload, live);
+    const live = extractMasterData_(masterDoc, warnings);
+    let emailSource = 'master_doc';
+    if (emailDoc) {
+      const dedicatedEmails = extractEmailDigestFromDoc_(emailDoc, warnings);
+      if (dedicatedEmails.length) {
+        live.email_digest = dedicatedEmails;
+        emailSource = 'dedicated_doc';
+      } else {
+        emailSource = 'master_doc_fallback';
+      }
+    }
+    const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
+    const payload = buildPayload_(base, live, weekly, warnings);
+    validatePayload_(payload, live, opts, prevStatus, warnings);
     mark('parse_merge_ms', t);
 
+    const uniqueWarnings = uniqueStrings_(warnings).slice(0, 20);
     payload.metadata.sync = {
       status: 'ok',
       code_version: SYNC_VERSION,
       trigger: opts.trigger,
       synced_at: nowBangkok_(),
       build_ms: Date.now() - started,
+      email_source: emailSource,
       source: {
         master_doc_updated: masterUpdated,
         weekly_doc: weeklyFile ? weeklyFile.getName() : '',
-        weekly_doc_updated: weeklyFile ? weeklyFile.getLastUpdated().toISOString() : ''
+        weekly_doc_updated: weeklyFile ? weeklyFile.getLastUpdated().toISOString() : '',
+        email_doc_updated: emailFile ? emailFile.getLastUpdated().toISOString() : ''
       },
-      counts: countsOf_(payload)
+      counts: countsOf_(payload),
+      warnings: uniqueWarnings
     };
 
     assertTimeBudget_(started, SOFT_TIME_LIMIT_MS, 'ก่อน Push ขึ้น GitHub');
@@ -181,9 +223,11 @@ function runSync_(opts) {
       trigger: opts.trigger,
       duration_ms: Date.now() - started,
       timings: timings,
+      email_source: emailSource,
       commit: push.commit,
       bytes: push.bytes,
       counts: payload.metadata.sync.counts,
+      warnings: uniqueWarnings,
       signature: signature
     };
     props.setProperty(PROP_SIGNATURE, signature);
@@ -198,11 +242,12 @@ function runSync_(opts) {
       duration_ms: Date.now() - started,
       timings: timings,
       message: String(err && err.message || err),
+      warnings: uniqueStrings_(warnings).slice(0, 20),
       signature: signature
     };
     props.setProperty(PROP_STATUS, JSON.stringify(status));
     Logger.log('ซิงก์ล้มเหลว: ' + JSON.stringify(status));
-    throw err; // ให้ Apps Script ส่งอีเมลแจ้งเตือนความล้มเหลวตามปกติ
+    throw err;
   } finally {
     lock.releaseLock();
   }
@@ -238,7 +283,6 @@ function readDocument_(docId, deadlineMs) {
     }
     throw lastErr;
   }
-  // Fallback: เรียก Docs REST API ตรง (ต้องมี scope documents.readonly ใน appsscript.json)
   const url = 'https://docs.googleapis.com/v1/documents/' + encodeURIComponent(docId) + '?fields=' + encodeURIComponent(DOCS_FIELDS);
   const res = fetchWithRetry_(url, {
     method: 'get',
@@ -301,7 +345,150 @@ function documentFullText_(doc) {
 }
 
 /* ============================================================================
- * MASTER DB PARSER
+ * DEFENSIVE NORMALIZERS (ระดับ 1)
+ * ========================================================================== */
+
+function isPlaceholder_(val) {
+  const s = String(val === null || val === undefined ? '' : val).trim();
+  if (!s || s === '-' || s === 'ไม่มี') return true;
+  return /^\(.*รอ(อัปเดต|สรุป|ประมวลผล).*\)$/.test(s);
+}
+
+function pad2_(n) {
+  n = Number(n);
+  return n < 10 ? '0' + n : String(n);
+}
+
+/** แปลงวันที่ให้เป็น YYYY-MM-DD (ค.ศ.) รองรับ พ.ศ. 25xx, D/M/YYYY, และข้อความที่ครอบ ISO */
+function normalizeIsoDate_(raw, warnings, ctx) {
+  const s = cleanDocValue_(raw);
+  if (!s) return '';
+
+  const isoExact = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoExact) {
+    let y = Number(isoExact[1]);
+    const m = Number(isoExact[2]);
+    const d = Number(isoExact[3]);
+    if (y >= 2400) {
+      y -= 543;
+      const fixed = y + '-' + pad2_(m) + '-' + pad2_(d);
+      if (warnings) warnings.push((ctx || 'วันที่') + ': แปลงปี พ.ศ. "' + s + '" → "' + fixed + '"');
+      return fixed;
+    }
+    if (isoExact[2].length === 1 || isoExact[3].length === 1) {
+      const padded = y + '-' + pad2_(m) + '-' + pad2_(d);
+      if (warnings) warnings.push((ctx || 'วันที่') + ': เติม 0 หน้าวันที่ "' + s + '" → "' + padded + '"');
+      return padded;
+    }
+    return s;
+  }
+
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    let y = Number(dmy[3]);
+    if (y >= 2400) y -= 543;
+    const fixed = y + '-' + pad2_(dmy[2]) + '-' + pad2_(dmy[1]);
+    if (warnings) warnings.push((ctx || 'วันที่') + ': แปลงรูปแบบ "' + s + '" → "' + fixed + '"');
+    return fixed;
+  }
+
+  const embedded = s.match(/(\d{4}-\d{2}-\d{2})/);
+  if (embedded) {
+    const fixed = normalizeIsoDate_(embedded[1], warnings, ctx);
+    if (fixed !== s && warnings) warnings.push((ctx || 'วันที่') + ': ดึงวันที่จาก "' + s + '" → "' + fixed + '"');
+    return fixed;
+  }
+
+  if (warnings) warnings.push((ctx || 'วันที่') + ': รูปแบบวันที่ผิดปกติ "' + s + '"');
+  return s;
+}
+
+/** ดึงตัวเลขบริสุทธิ์ออกจากข้อความ เช่น "30 ราย" → "30", "~25" → "25", "(รออัปเดต)" → fallback */
+function normalizeVolume_(raw, emptyFallback, warnings, ctx) {
+  const s = cleanDocValue_(raw);
+  if (isPlaceholder_(s)) return emptyFallback;
+  const noComma = s.replace(/,/g, '');
+  if (/^\d+$/.test(noComma)) return noComma;
+  const m = noComma.match(/(\d+(?:\.\d+)?)/);
+  if (m) {
+    if (warnings) warnings.push((ctx || 'ยอดผู้ป่วย') + ': แปลง "' + s + '" → "' + m[1] + '"');
+    return m[1];
+  }
+  if (warnings) warnings.push((ctx || 'ยอดผู้ป่วย') + ': ไม่พบตัวเลขใน "' + s + '" (ใช้ "' + emptyFallback + '")');
+  return emptyFallback;
+}
+
+function normalizeYesNo_(raw, defaultVal) {
+  const s = cleanDocValue_(raw).toLowerCase();
+  if (/^(?:y|yes|true|1|ใช่|มี)(?:$|\s|[(.,:/-])/.test(s)) return 'Y';
+  if (/^(?:n|no|false|0|ไม่มี|ไม่|-|$)/.test(s)) return 'N';
+  return defaultVal || 'N';
+}
+
+function normalizeBriefRow_(row, warnings) {
+  const out = Object.assign({}, row);
+  out.date = normalizeIsoDate_(out.date, warnings, 'BRIEF_LOG.date');
+  const ctx = out.date ? ('BRIEF_LOG[' + out.date + ']') : 'BRIEF_LOG';
+  out.am_volume = normalizeVolume_(out.am_volume !== undefined ? out.am_volume : out.am_vol, '0', warnings, ctx + '.am_volume');
+  out.pm_volume = normalizeVolume_(out.pm_volume !== undefined ? out.pm_volume : out.pm_vol, '0', warnings, ctx + '.pm_volume');
+  out.ot_volume = normalizeVolume_(out.ot_volume !== undefined ? out.ot_volume : out.ot_vol, '0', warnings, ctx + '.ot_volume');
+  out.home_ward = normalizeYesNo_(out.home_ward, 'N');
+  out.palliative = normalizeYesNo_(out.palliative, 'N');
+  const ot = cleanDocValue_(out.overtime);
+  out.overtime = (!ot || ot === '-') ? 'ไม่มี' : ot;
+  return out;
+}
+
+/** รวมแถววันที่เดียวกันใน BRIEF_LOG แบบไม่ให้ค่า 0/-/รออัปเดต ไปทับค่าจริงที่มีอยู่แล้ว */
+function dedupeLiveBriefLog_(rows, warnings) {
+  const byDate = {};
+  const order = [];
+  const noDate = [];
+
+  (rows || []).forEach(function (r) {
+    if (!r.date) { noDate.push(r); return; }
+    if (!(r.date in byDate)) {
+      order.push(r.date);
+      byDate[r.date] = Object.assign({}, r);
+      return;
+    }
+    if (warnings) warnings.push('พบวันที่ซ้ำใน BRIEF_LOG: ' + r.date + ' (รวมข้อมูลให้อัตโนมัติ)');
+    const base = byDate[r.date];
+
+    ['am_volume', 'pm_volume', 'ot_volume'].forEach(function (k) {
+      const nb = Number(base[k]) || 0;
+      const nr = Number(r[k]) || 0;
+      if (nr > 0 || (nb === 0 && r[k] !== undefined && r[k] !== '')) {
+        base[k] = r[k];
+      }
+    });
+    ['home_ward', 'palliative'].forEach(function (k) {
+      if (base[k] === 'Y' || r[k] === 'Y') base[k] = 'Y';
+      else base[k] = r[k] || base[k] || 'N';
+    });
+    if (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-') {
+      base.overtime = r.overtime;
+    }
+    ['am_work', 'pm_work', 'link_proj', 'doc_url'].forEach(function (k) {
+      if (!isPlaceholder_(r[k])) base[k] = r[k];
+    });
+    ['issue', 'action'].forEach(function (k) {
+      const bVal = cleanDocValue_(base[k]);
+      const rVal = cleanDocValue_(r[k]);
+      if (isPlaceholder_(bVal)) {
+        if (!isPlaceholder_(rVal)) base[k] = r[k];
+      } else if (!isPlaceholder_(rVal) && bVal !== rVal) {
+        if (rVal.indexOf(bVal) !== -1) base[k] = r[k];
+        else if (bVal.indexOf(rVal) === -1) base[k] = bVal + ' | ' + rVal;
+      }
+    });
+  });
+
+  return order.map(function (d) { return byDate[d]; }).concat(noDate);
+}
+
+/* ============================================================================
+ * MASTER DB & EMAIL PARSERS
  * ========================================================================== */
 
 function cleanHeader_(h) {
@@ -361,7 +548,33 @@ function classifyTable_(sample) {
   return null;
 }
 
-function extractMasterData_(doc) {
+function normalizeEmailDigest_(rows, warnings) {
+  if (!rows || !rows.length) return [];
+  const norm = rows.map(function (e) {
+    const copy = Object.assign({}, e);
+    if (copy.date) copy.date = normalizeIsoDate_(copy.date, warnings, 'EMAIL_DIGEST.date');
+    if (copy.digest_batch) copy.digest_batch = normalizeIsoDate_(copy.digest_batch, warnings, 'EMAIL_DIGEST.digest_batch');
+    return copy;
+  });
+  const batches = norm.map(function (e) { return e.digest_batch || e.date || ''; }).filter(Boolean).sort();
+  const latest = batches.length ? batches[batches.length - 1] : '';
+  const filtered = latest ? norm.filter(function (e) { return (e.digest_batch || e.date) === latest; }) : norm;
+  return filtered.map(function (e) {
+    return {
+      thread_id: e.thread_id || '',
+      date: e.date || '',
+      time: e.time || '',
+      digest_batch: e.digest_batch || e.date || '',
+      category: e.category || 'ทั่วไป',
+      sender: e.sender || '-',
+      subject: e.subject || '-',
+      summary: e.summary || '-',
+      gmail_url: e.thread_id ? ('https://mail.google.com/mail/u/0/#all/' + e.thread_id) : (e.gmail_url || 'https://mail.google.com/mail/u/0/#inbox')
+    };
+  });
+}
+
+function extractMasterData_(doc, warnings) {
   const out = {
     brief_log: [], project_board: [], stock_master: [], watchlist: [],
     note_inbox_recent: [], email_digest: [], table_count: 0
@@ -372,34 +585,60 @@ function extractMasterData_(doc) {
     const kind = classifyTable_(parsed[0]);
     if (!kind) return;
     out.table_count++;
-    // ต่อท้ายแทนการเขียนทับ — รองรับกรณีตารางถูกแตกเป็นหลายส่วนใน Google Docs
     out[kind] = out[kind].concat(parsed);
   });
 
+  if (out.brief_log.length) {
+    out.brief_log = dedupeLiveBriefLog_(out.brief_log.map(function (r) {
+      return normalizeBriefRow_(r, warnings);
+    }), warnings);
+  }
+  out.note_inbox_recent = (out.note_inbox_recent || []).map(function (n) {
+    if (!n.captured) return n;
+    const copy = Object.assign({}, n);
+    copy.captured = normalizeIsoDate_(copy.captured, warnings, 'NOTE_INBOX.captured');
+    return copy;
+  });
   if (out.email_digest.length) {
-    const batches = out.email_digest.map(function (e) { return e.digest_batch || e.date || ''; }).filter(Boolean).sort();
-    const latest = batches.length ? batches[batches.length - 1] : '';
-    let digest = out.email_digest;
-    if (latest) digest = digest.filter(function (e) { return (e.digest_batch || e.date) === latest; });
-    out.email_digest = digest.map(function (e) {
-      return {
-        thread_id: e.thread_id || '',
-        date: e.date || '',
-        time: e.time || '',
-        digest_batch: e.digest_batch || e.date || '',
-        category: e.category || 'ทั่วไป',
-        sender: e.sender || '-',
-        subject: e.subject || '-',
-        summary: e.summary || '-',
-        gmail_url: e.thread_id ? ('https://mail.google.com/mail/u/0/#all/' + e.thread_id) : (e.gmail_url || 'https://mail.google.com/mail/u/0/#inbox')
-      };
-    });
+    out.email_digest = normalizeEmailDigest_(out.email_digest, warnings);
   }
   return out;
 }
 
+function extractEmailDigestFromDoc_(doc, warnings) {
+  let rows = [];
+  documentTables_(doc).forEach(function (matrix) {
+    const parsed = parseTable_(matrix);
+    if (!parsed.length) return;
+    if (classifyTable_(parsed[0]) === 'email_digest') rows = rows.concat(parsed);
+  });
+  return normalizeEmailDigest_(rows, warnings);
+}
+
+function resolveEmailDigestFile_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cachedId = props.getProperty(PROP_EMAIL_DOC_ID);
+  if (cachedId) {
+    try {
+      const f = DriveApp.getFileById(cachedId);
+      if (f && (!f.isTrashed || !f.isTrashed())) return f;
+    } catch (e) {}
+  }
+  try {
+    const q = "'" + INDEX_FOLDER_ID + "' in parents and trashed = false and " +
+      "mimeType = 'application/vnd.google-apps.document' and title = '" + EMAIL_DIGEST_DOC_NAME + "'";
+    const it = DriveApp.searchFiles(q);
+    if (it.hasNext()) {
+      const f = it.next();
+      props.setProperty(PROP_EMAIL_DOC_ID, f.getId());
+      return f;
+    }
+  } catch (e) {}
+  return null;
+}
+
 /* ============================================================================
- * WEEKLY FILE
+ * WEEKLY FILE PARSER
  * ========================================================================== */
 
 function getLatestWeeklyFile_() {
@@ -420,29 +659,26 @@ function getLatestWeeklyFile_() {
 }
 
 function cleanDocValue_(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str).replace(/\*\*/g, '').replace(/\\-/g, '-').replace(/\\_/g, '_').trim();
 }
 
 function formatShortThaiDay_(label, isoDate) {
-  const dayNames = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-  const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   if (isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
     const p = isoDate.split('-').map(Number);
-    const dt = new Date(p[0], p[1] - 1, p[2]);
-    return dayNames[dt.getDay()] + ' ' + p[2] + ' ' + monthNames[p[1] - 1];
+    const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return THAI_DAYS_SHORT[dt.getUTCDay()] + ' ' + p[2] + ' ' + THAI_MONTHS_SHORT[p[1] - 1];
   }
   return label;
 }
 
 function toShortThaiDateRange_(rangeStr) {
   if (!rangeStr) return '';
-  return rangeStr.replace(/^ระหว่างวันที่\s*/, '')
-    .replace(/มกราคม/g, 'ม.ค.').replace(/กุมภาพันธ์/g, 'ก.พ.').replace(/มีนาคม/g, 'มี.ค.')
-    .replace(/เมษายน/g, 'เม.ย.').replace(/พฤษภาคม/g, 'พ.ค.').replace(/มิถุนายน/g, 'มิ.ย.')
-    .replace(/กรกฎาคม/g, 'ก.ค.').replace(/สิงหาคม/g, 'ส.ค.').replace(/กันยายน/g, 'ก.ย.')
-    .replace(/ตุลาคม/g, 'ต.ค.').replace(/พฤศจิกายน/g, 'พ.ย.').replace(/ธันวาคม/g, 'ธ.ค.')
-    .replace(/\s*25\d\d/g, '').replace(/\\/g, '').trim();
+  let out = rangeStr.replace(/^ระหว่างวันที่\s*/, '');
+  for (let i = 0; i < THAI_MONTHS_FULL.length; i++) {
+    out = out.replace(new RegExp(THAI_MONTHS_FULL[i], 'g'), THAI_MONTHS_SHORT[i]);
+  }
+  return out.replace(/\s*25\d\d/g, '').replace(/\\/g, '').trim();
 }
 
 /** หา index ของคอลัมน์จากหัวตาราง (ทนต่อการสลับ/เพิ่มคอลัมน์) */
@@ -465,7 +701,7 @@ function mapWeeklyColumns_(headerTexts) {
   };
 }
 
-function extractWeeklyData_(doc, file) {
+function extractWeeklyData_(doc, file, warnings) {
   const title = (file && file.getName()) || doc.title || '';
   const docId = (file && file.getId()) || doc.documentId || '';
   const docUrl = docId ? 'https://docs.google.com/document/d/' + docId + '/edit' : '';
@@ -497,37 +733,49 @@ function extractWeeklyData_(doc, file) {
       if (row.length < 8) continue;
       const dayLabel = cellAt(row, col.day);
       const dm = dayLabel.match(/(\d{4}-\d{2}-\d{2})/);
-      const iso = dm ? dm[1] : '';
+      const iso = dm ? normalizeIsoDate_(dm[1], warnings, weekCode + '.date') : '';
       const isWeekend = dayLabel.indexOf('วันหยุด') !== -1 || dayLabel.indexOf('เสาร์') !== -1 || dayLabel.indexOf('อาทิตย์') !== -1 || r >= 6;
 
       let amWork = cellAt(row, col.am_work);
       if (!amWork || amWork === '-') amWork = isWeekend ? 'วันหยุดสุดสัปดาห์' : '-';
       let pmWork = cellAt(row, col.pm_work);
       if (!pmWork || pmWork === '-') pmWork = isWeekend ? 'วันหยุดสุดสัปดาห์' : '-';
+
       const otText = cellAt(row, col.overtime) || 'ไม่มี';
+      let otVol = '-';
+      if (otText !== 'ไม่มี' && otText !== '-') {
+        const om = otText.match(/(\d+)\s*(?:ราย|เคส)?/);
+        otVol = om ? om[1] : otText;
+      }
+
       const hwPal = cellAt(row, col.hw_pal);
       const hwParts = hwPal ? hwPal.split('/').map(function (s) { return s.trim(); }) : [];
+      const ctx = weekCode + '[' + (iso || r) + ']';
 
       const item = {
         date: iso,
         day_label: dayLabel,
         short_day: formatShortThaiDay_(dayLabel, iso),
         am_work: amWork,
-        am_volume: cellAt(row, col.am_vol) || '-',
+        am_volume: normalizeVolume_(cellAt(row, col.am_vol), '-', warnings, ctx + '.am_volume'),
         pm_work: pmWork,
-        pm_volume: cellAt(row, col.pm_vol) || '-',
+        pm_volume: normalizeVolume_(cellAt(row, col.pm_vol), '-', warnings, ctx + '.pm_volume'),
         overtime: otText,
-        ot_volume: (otText === 'ไม่มี' || otText === '-') ? '-' : otText,
-        total: cellAt(row, col.total) || '-',
+        ot_volume: otVol,
+        total: normalizeVolume_(cellAt(row, col.total), '-', warnings, ctx + '.total'),
         issue_action: cellAt(row, col.issue) || '-',
         doc_url: docUrl
       };
       if (hwParts.length) {
-        item.home_ward = hwParts[0] || '';
-        item.palliative = hwParts[1] || '';
+        item.home_ward = normalizeYesNo_(hwParts[0], 'N');
+        item.palliative = normalizeYesNo_(hwParts[1], 'N');
       }
       schedule.push(item);
     }
+  }
+
+  if (!schedule.length && warnings) {
+    warnings.push('ไม่พบตารางรายวันในไฟล์ Weekly: ' + title);
   }
 
   let rangeShort = '';
@@ -546,24 +794,35 @@ function extractWeeklyData_(doc, file) {
   };
 
   let summary3x3 = null;
-  if (fullText.indexOf('3 Bottlenecks') !== -1 && fullText.indexOf('3 Systems Wins') !== -1) {
+  if (/3\s*(?:Bottlenecks|ปัญหาคอขวด)/i.test(fullText) && /3\s*(?:Systems?\s*Wins|ผลงานการพัฒนาระบบ|ความก้าวหน้า)/i.test(fullText)) {
     summary3x3 = parse3x3FromText_(fullText, title, meta);
   }
   return { meta: meta, schedule: schedule, summary3x3: summary3x3 };
 }
 
 function parse3x3FromText_(text, docTitle, meta) {
-  const parseSection = function (startKeyword, endKeyword) {
-    const startIdx = text.indexOf(startKeyword);
-    if (startIdx === -1) return [];
-    const endIdx = endKeyword ? text.indexOf(endKeyword, startIdx) : text.length;
-    const firstNewline = text.indexOf('\n', startIdx);
-    if (firstNewline === -1 || (endIdx !== -1 && firstNewline >= endIdx)) return [];
-    const sub = endIdx !== -1 ? text.substring(firstNewline + 1, endIdx) : text.substring(firstNewline + 1);
+  const findHeading = function (re, fromIdx) {
+    const slice = text.substring(fromIdx || 0);
+    const m = slice.match(re);
+    if (!m) return null;
+    const absStart = (fromIdx || 0) + m.index;
+    return { start: absStart, bodyStart: absStart + m[0].length };
+  };
+
+  const bHead = findHeading(/^#{0,3}\s*3\s*(?:Bottlenecks|ปัญหาคอขวด)[^\n]*$/im, 0);
+  const wHead = findHeading(/^#{0,3}\s*3\s*(?:Systems?\s*Wins|ผลงานการพัฒนาระบบ|ความก้าวหน้า)[^\n]*$/im, bHead ? bHead.bodyStart : 0);
+  const aHead = findHeading(/^#{0,3}\s*3\s*(?:Next\s*Actions|สิ่งที่ต้องดำเนินการ|ก้าวถัดไป)[^\n]*$/im, wHead ? wHead.bodyStart : 0);
+  const endHead = findHeading(/^เอกสารนี้จัดทำ/m, aHead ? aHead.bodyStart : 0);
+
+  const parseRange = function (startObj, endObj) {
+    if (!startObj) return [];
+    const endIdx = endObj ? endObj.start : text.length;
+    if (startObj.bodyStart >= endIdx) return [];
+    const sub = text.substring(startObj.bodyStart, endIdx);
     const items = [];
     sub.split('\n').forEach(function (rawLine) {
       const line = rawLine.trim();
-      if (!line || line.indexOf('3 Bottlenecks') !== -1 || line.indexOf('3 Systems Wins') !== -1 || line.indexOf('3 Next Actions') !== -1) return;
+      if (!line || /^(?:#{1,3}\s*)?3\s*(?:Bottlenecks|Systems?\s*Wins|Next\s*Actions|ปัญหาคอขวด|ผลงาน|ความก้าวหน้า|สิ่งที่ต้องดำเนินการ|ก้าวถัดไป)/i.test(line)) return;
       const raw = line.replace(/^(\d+[.)]\s*|[-•✦▸]\s*)+/, '').trim();
       if (raw.length < 8 || /^\(.*\)$/.test(raw) || raw.indexOf('รอประมวลผล') !== -1 || raw.indexOf('รอสรุป') !== -1) return;
       const colonIdx = raw.indexOf(':');
@@ -575,19 +834,20 @@ function parse3x3FromText_(text, docTitle, meta) {
     });
     return items.slice(0, 3);
   };
+
   return {
     week_code: meta ? meta.week_code : '',
     doc_url: meta ? meta.doc_url : '',
     title: 'สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)',
     subtitle: docTitle + ' • สังเคราะห์จาก Living Weekly File',
-    bottlenecks: parseSection('3 Bottlenecks', '3 Systems Wins'),
-    wins: parseSection('3 Systems Wins', '3 Next Actions'),
-    actions: parseSection('3 Next Actions', 'เอกสารนี้จัดทำ')
+    bottlenecks: parseRange(bHead, wHead),
+    wins: parseRange(wHead, aHead),
+    actions: parseRange(aHead, endHead)
   };
 }
 
 /* ============================================================================
- * MERGE WITH BASE HISTORY
+ * MERGE WITH BASE HISTORY & GUARDRAILS
  * ========================================================================== */
 
 function readBaseJson_() {
@@ -671,12 +931,29 @@ function buildPayload_(base, live, weekly) {
   return payload;
 }
 
-/** กัน Push ข้อมูลที่ผิดปกติ (เช่น parse ไม่เจอตาราง) ขึ้นไปทับข้อมูลดีบน GitHub */
-function validatePayload_(payload, live) {
+/** กัน Push ข้อมูลที่ผิดปกติ หรือตารางหลักลดฮวบผิดปกติ ขึ้นไปทับข้อมูลดีบน GitHub */
+function validatePayload_(payload, live, opts, prevStatus, warnings) {
   const problems = [];
   if (!live.brief_log.length) problems.push('ไม่พบตาราง BRIEF_LOG ใน 00_MASTER_LOG_DB');
   if (!payload.project_board.length) problems.push('ไม่พบ PROJECT_BOARD');
   if (live.table_count < 3) problems.push('พบตารางที่รู้จักเพียง ' + live.table_count + ' ตาราง');
+
+  if (!(opts && opts.skipGuardrail) && prevStatus && prevStatus.status === 'ok' && prevStatus.counts) {
+    ['brief_log', 'project_board', 'stock_master', 'watchlist', 'note_inbox'].forEach(function (k) {
+      const prevCount = Number(prevStatus.counts[k] || 0);
+      const curCount = (payload[k] || []).length;
+      if (prevCount >= 3 && curCount === 0) {
+        problems.push('พบความผิดปกติ: ' + k + ' ลดฮวบจาก ' + prevCount + ' เหลือ 0 — ยกเลิกการ Push เพื่อป้องกันข้อมูลเสียหาย (หากตั้งใจลบจริงให้รัน forceSyncBypassGuardrail)');
+      } else if (prevCount >= 10 && curCount < Math.floor(prevCount * 0.5)) {
+        problems.push('พบความผิดปกติ: ' + k + ' ลดฮวบจาก ' + prevCount + ' เหลือ ' + curCount + ' — ยกเลิกการ Push เพื่อป้องกันข้อมูลเสียหาย (หากตั้งใจลบจริงให้รัน forceSyncBypassGuardrail)');
+      }
+    });
+  }
+
+  if (!payload.email_digest.length && warnings) {
+    warnings.push('ไม่พบรายการอีเมลล่าสุดใน EMAIL_DIGEST (อาจยังไม่ได้รันสรุปอีเมลวันนี้)');
+  }
+
   if (problems.length) throw new Error('ข้อมูลไม่ผ่านการตรวจสอบ: ' + problems.join('; '));
 }
 
@@ -690,6 +967,396 @@ function countsOf_(p) {
     email_digest: p.email_digest.length,
     weekly_days: (p.weekly_living_schedule || []).length
   };
+}
+
+/* ============================================================================
+ * LEVEL 2A: DEDICATED EMAIL DIGEST DOC
+ * ========================================================================== */
+
+/** สร้างเอกสาร 00_EMAIL_DIGEST_LATEST ในโฟลเดอร์ 00_Index (รันซ้ำได้ ไม่สร้างซ้ำ) */
+function initEmailDigestDoc() {
+  const props = PropertiesService.getScriptProperties();
+  const existing = resolveEmailDigestFile_(props);
+  if (existing) {
+    const info = { created: false, id: existing.getId(), name: existing.getName(), url: existing.getUrl() };
+    Logger.log('พบเอกสาร Email Digest อยู่แล้ว: ' + JSON.stringify(info));
+    return info;
+  }
+
+  const doc = DocumentApp.create(EMAIL_DIGEST_DOC_NAME);
+  const body = doc.getBody();
+  body.clear();
+  body.appendParagraph(EMAIL_DIGEST_DOC_NAME + ' — บันทึกสรุปอีเมลประจำวัน (เฉพาะรอบล่าสุด)').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph('เอกสารนี้ใช้เก็บตาราง EMAIL_DIGEST_LOG แบบเขียนทับรายวัน แยกจาก 00_MASTER_LOG_DB เพื่อป้องกันการแก้ไขพลาดกระทบฐานข้อมูลหลัก');
+  body.appendTable([[
+    'thread_id', 'date', 'time', 'digest_batch', 'category', 'sender', 'subject', 'summary', 'gmail_url'
+  ]]);
+  doc.saveAndClose();
+
+  const file = DriveApp.getFileById(doc.getId());
+  file.moveTo(DriveApp.getFolderById(INDEX_FOLDER_ID));
+  props.setProperty(PROP_EMAIL_DOC_ID, doc.getId());
+
+  const out = { created: true, id: doc.getId(), name: EMAIL_DIGEST_DOC_NAME, url: doc.getUrl() };
+  Logger.log('สร้างเอกสาร Email Digest ใหม่สำเร็จ: ' + JSON.stringify(out));
+  Logger.log('นำ ID นี้ไปใส่ใน prompt สรุปอีเมลประจำวัน (prompts/06_daily_email_digest.txt): ' + out.id);
+  return out;
+}
+
+/* ============================================================================
+ * LEVEL 2B: AUTOMATIC MONDAY WEEKLY WORK DOC GENERATOR
+ * ========================================================================== */
+
+function parseUtcYmd_(ymd) {
+  const p = String(ymd).split('-').map(Number);
+  return new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+}
+
+function formatUtcYmd_(dt) {
+  return dt.getUTCFullYear() + '-' + pad2_(dt.getUTCMonth() + 1) + '-' + pad2_(dt.getUTCDate());
+}
+
+function addUtcDays_(dt, n) {
+  return new Date(dt.getTime() + n * 86400000);
+}
+
+function getMondayOfWeek_(utcDate) {
+  const day = utcDate.getUTCDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  return addUtcDays_(utcDate, diff);
+}
+
+function getIsoWeekInfo_(mondayUtc) {
+  const thu = addUtcDays_(mondayUtc, 3);
+  const isoYear = thu.getUTCFullYear();
+  const jan1 = new Date(Date.UTC(isoYear, 0, 1));
+  const dayOfYear = Math.floor((thu.getTime() - jan1.getTime()) / 86400000);
+  const weekNum = Math.floor(dayOfYear / 7) + 1;
+  const weekCode = 'W' + pad2_(weekNum);
+  const fri = addUtcDays_(mondayUtc, 4);
+  const sun = addUtcDays_(mondayUtc, 6);
+  const fridayIso = formatUtcYmd_(fri);
+
+  const d1 = mondayUtc.getUTCDate();
+  const m1 = mondayUtc.getUTCMonth();
+  const y1 = mondayUtc.getUTCFullYear() + 543;
+  const d2 = sun.getUTCDate();
+  const m2 = sun.getUTCMonth();
+  const y2 = sun.getUTCFullYear() + 543;
+
+  let rangeThai;
+  if (y1 === y2 && m1 === m2) {
+    rangeThai = d1 + ' – ' + d2 + ' ' + THAI_MONTHS_FULL[m2] + ' ' + y2;
+  } else if (y1 === y2) {
+    rangeThai = d1 + ' ' + THAI_MONTHS_FULL[m1] + ' – ' + d2 + ' ' + THAI_MONTHS_FULL[m2] + ' ' + y2;
+  } else {
+    rangeThai = d1 + ' ' + THAI_MONTHS_FULL[m1] + ' ' + y1 + ' – ' + d2 + ' ' + THAI_MONTHS_FULL[m2] + ' ' + y2;
+  }
+
+  return {
+    weekNum: weekNum,
+    weekCode: weekCode,
+    fridayIso: fridayIso,
+    sundayIso: formatUtcYmd_(sun),
+    fileName: fridayIso + '_SYS_Weekly-Work-' + weekCode,
+    rangeThai: rangeThai
+  };
+}
+
+function formatThaiFullDayLabel_(utcDate) {
+  const iso = formatUtcYmd_(utcDate);
+  const yBe = utcDate.getUTCFullYear() + 543;
+  return THAI_DAYS_FULL[utcDate.getUTCDay()] + ' ' + utcDate.getUTCDate() + ' ' +
+    THAI_MONTHS_SHORT[utcDate.getUTCMonth()] + ' ' + yBe + ' (' + iso + ')';
+}
+
+function readCalendarWeek_(mondayUtc) {
+  const byDate = {};
+  for (let i = 0; i < 7; i++) {
+    byDate[formatUtcYmd_(addUtcDays_(mondayUtc, i))] = {
+      holiday: '', leave: '', am: [], pm: [], ot: [], evening: [], home_ward: false, palliative: false
+    };
+  }
+  if (typeof CalendarApp === 'undefined') return byDate;
+
+  const monIso = formatUtcYmd_(mondayUtc);
+  const nextMonIso = formatUtcYmd_(addUtcDays_(mondayUtc, 7));
+  const start = new Date(monIso + 'T00:00:00+07:00');
+  const end = new Date(nextMonIso + 'T00:00:00+07:00');
+
+  CALENDAR_NAMES.forEach(function (calName) {
+    try {
+      const cals = CalendarApp.getCalendarsByName(calName);
+      if (!cals || !cals.length) return;
+      const events = cals[0].getEvents(start, end);
+      events.forEach(function (ev) {
+        const title = String(ev.getTitle() || '').trim();
+        if (!title) return;
+        if (ev.isAllDayEvent()) {
+          const sDate = Utilities.formatDate(ev.getAllDayStartDate(), TZ, 'yyyy-MM-dd');
+          const eDate = Utilities.formatDate(ev.getAllDayEndDate(), TZ, 'yyyy-MM-dd');
+          Object.keys(byDate).forEach(function (d) {
+            if (d >= sDate && d < eDate) {
+              const slot = byDate[d];
+              if (/หยุด|นักขัตฤกษ์|ชดเชย|รัฐธรรมนูญ|holiday/i.test(title)) slot.holiday = slot.holiday ? slot.holiday : title;
+              else if (/^ลา\b|ลาพัก|ลาป่วย|ลากิจ|เดินทาง|leave/i.test(title)) slot.leave = slot.leave ? slot.leave : title;
+              else if (/home\s*ward/i.test(title)) slot.home_ward = true;
+              else if (/palliative/i.test(title)) slot.palliative = true;
+              else slot.am.push(title);
+            }
+          });
+        } else {
+          const st = ev.getStartTime();
+          const en = ev.getEndTime();
+          const d = Utilities.formatDate(st, TZ, 'yyyy-MM-dd');
+          const slot = byDate[d];
+          if (!slot) return;
+          const hh = Number(Utilities.formatDate(st, TZ, 'HH'));
+          const hhmmStart = Utilities.formatDate(st, TZ, 'HH:mm');
+          const hhmmEnd = Utilities.formatDate(en, TZ, 'HH:mm');
+          if (/home\s*ward/i.test(title)) slot.home_ward = true;
+          if (/palliative/i.test(title)) slot.palliative = true;
+          if (/opd\s*นอกเวลา|เวรนอกเวลา|overtime/i.test(title) && hh >= 16) {
+            slot.ot.push(title);
+          } else if (hh < 12) {
+            slot.am.push(title);
+          } else if (hh < 17) {
+            slot.pm.push(title);
+          } else {
+            slot.evening.push(title + ' (' + hhmmStart + '–' + hhmmEnd + ')');
+          }
+        }
+      });
+    } catch (e) {
+      Logger.log('อ่าน Calendar "' + calName + '" ไม่สำเร็จ: ' + e);
+    }
+  });
+  return byDate;
+}
+
+function normalizeDutyTitle_(headerName) {
+  const h = String(headerName || '').trim();
+  if (/^ลง\s*รพ\.?สต\.?$/i.test(h)) return 'รพ.สต.';
+  if (/^PCU\s*รพ\.สท\.?$/i.test(h)) return 'PCU รพ.สท. (OPD Fammed)';
+  return h;
+}
+
+/** อ่านตารางงานจาก Google Sheet (Priority 2) — รองรับสัปดาห์ที่ข้ามเดือน */
+function readScheduleSheetWeek_(mondayUtc) {
+  const byDate = {};
+  for (let i = 0; i < 7; i++) {
+    byDate[formatUtcYmd_(addUtcDays_(mondayUtc, i))] = {
+      am: [], pm: [], leave: false, home_ward: false, palliative: false
+    };
+  }
+  if (typeof SpreadsheetApp === 'undefined') return byDate;
+
+  let ss;
+  try {
+    ss = SpreadsheetApp.openById(SCHEDULE_SHEET_ID);
+  } catch (e) {
+    Logger.log('เปิดชีตตารางงานไม่สำเร็จ: ' + e);
+    return byDate;
+  }
+
+  const sheetByKey = {};
+  ss.getSheets().forEach(function (sh) {
+    sheetByKey[sh.getName().replace(/\s+/g, '')] = sh;
+  });
+
+  const gridCache = {};
+  for (let i = 0; i < 7; i++) {
+    const dt = addUtcDays_(mondayUtc, i);
+    const iso = formatUtcYmd_(dt);
+    const key = THAI_MONTHS_SHORT[dt.getUTCMonth()] + String(dt.getUTCFullYear() + 543).slice(-2);
+    const sh = sheetByKey[key];
+    if (!sh) continue;
+
+    if (!gridCache[key]) gridCache[key] = parseScheduleGrid_(sh.getDataRange().getDisplayValues());
+    const parsed = gridCache[key];
+    const row = parsed.rowsByDay[dt.getUTCDate()];
+    if (!row) continue;
+
+    parsed.dutyCols.forEach(function (dc) {
+      const cell = String(row[dc.col] || '').trim();
+      if (!cell || cell.indexOf(DOCTOR_NAME_MATCH) === -1) return;
+      const slot = byDate[iso];
+      if (/ลา|เรียน/.test(dc.name)) { slot.leave = true; return; }
+      if (/home\s*ward/i.test(dc.name)) { slot.home_ward = true; return; }
+      if (/ipd\s*palliative/i.test(dc.name)) { slot.palliative = true; return; }
+      const label = normalizeDutyTitle_(dc.name);
+      if (dc.period === 'am') slot.am.push(label);
+      else if (dc.period === 'pm') slot.pm.push(label);
+      else slot.am.push(label);
+    });
+  }
+  return byDate;
+}
+
+function parseScheduleGrid_(values) {
+  let headerRow = -1;
+  let dayCol = 1;
+  for (let r = 0; r < Math.min(values.length, 10); r++) {
+    for (let c = 0; c < Math.min(values[r].length, 4); c++) {
+      if (String(values[r][c] || '').trim() === 'วัน') {
+        headerRow = r;
+        dayCol = c;
+        break;
+      }
+    }
+    if (headerRow !== -1) break;
+  }
+  if (headerRow === -1) return { dutyCols: [], rowsByDay: {} };
+
+  const periodRow = headerRow > 0 ? values[headerRow - 1] : [];
+  const headers = values[headerRow];
+  const dutyCols = [];
+  let curPeriod = 'am';
+  for (let c = dayCol + 2; c < headers.length; c++) {
+    const h = String(headers[c] || '').trim();
+    if (/รายชื่อแพทย์|รวมทั้งหมด|วัน/.test(h)) break;
+    const p = String(periodRow[c] || '').trim();
+    if (/เช้า/.test(p)) curPeriod = 'am';
+    else if (/บ่าย/.test(p)) curPeriod = 'pm';
+    else if (/all\s*day/i.test(p)) curPeriod = 'all';
+    if (!h) continue;
+    dutyCols.push({ col: c, name: h, period: curPeriod });
+  }
+
+  const rowsByDay = {};
+  for (let r = headerRow + 1; r < values.length; r++) {
+    const rawDay = String(values[r][dayCol] || '').trim();
+    if (!/^\d+(?:\.0+)?$/.test(rawDay)) continue;
+    const dayNum = Math.floor(Number(rawDay));
+    if (dayNum >= 1 && dayNum <= 31 && !(dayNum in rowsByDay)) rowsByDay[dayNum] = values[r];
+  }
+  return { dutyCols: dutyCols, rowsByDay: rowsByDay };
+}
+
+function buildWeeklyDocPlan_(mondayUtc, calWeek, sheetWeek) {
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = addUtcDays_(mondayUtc, i);
+    const iso = formatUtcYmd_(dt);
+    const isWeekend = (dt.getUTCDay() === 0 || dt.getUTCDay() === 6);
+    const cal = (calWeek && calWeek[iso]) || { holiday: '', leave: '', am: [], pm: [], ot: [], evening: [], home_ward: false, palliative: false };
+    const sh = (sheetWeek && sheetWeek[iso]) || { am: [], pm: [], leave: false, home_ward: false, palliative: false };
+
+    const hw = Boolean(cal.home_ward || sh.home_ward);
+    const pal = Boolean(cal.palliative || sh.palliative);
+    const isHoliday = Boolean(cal.holiday);
+    const isLeave = !isHoliday && Boolean(cal.leave || sh.leave);
+
+    const amList = uniqueStrings_(cal.am.length ? cal.am : sh.am);
+    const pmBase = uniqueStrings_(cal.pm.length ? cal.pm : sh.pm);
+    const pmAll = pmBase.length ? pmBase : (isWeekend || isHoliday || isLeave ? [] : ['พัฒนางานระบบ']);
+    const pmWithEve = uniqueStrings_(pmAll.concat(cal.evening || []));
+
+    let amWork, pmWork, amVol, pmVol, issueAction;
+    if (isHoliday) {
+      amWork = cal.holiday;
+      pmWork = cal.holiday;
+      amVol = '-'; pmVol = '-';
+      issueAction = '(รออัปเดต / วันหยุดนักขัตฤกษ์)';
+    } else if (isLeave) {
+      amWork = cal.leave || 'ลา';
+      pmWork = cal.leave || 'ลา';
+      amVol = '-'; pmVol = '-';
+      issueAction = '(รออัปเดต / วันลา)';
+    } else if (isWeekend && !amList.length && !hw && !pal) {
+      amWork = 'วันหยุดสุดสัปดาห์';
+      pmWork = 'วันหยุดสุดสัปดาห์';
+      amVol = '-'; pmVol = '-';
+      issueAction = '-';
+    } else {
+      amWork = amList.length ? amList.join(' / ') : (hw ? 'Home ward' : 'พัฒนางานระบบ');
+      pmWork = pmWithEve.join(' / ') || (isWeekend ? 'วันหยุดสุดสัปดาห์' : 'พัฒนางานระบบ');
+      amVol = '(รออัปเดต)';
+      pmVol = (pmBase.length || !isWeekend) ? '(รออัปเดต)' : '-';
+      issueAction = '(รออัปเดต)';
+    }
+
+    days.push({
+      date: iso,
+      day_label: formatThaiFullDayLabel_(dt),
+      am_work: amWork,
+      am_volume: amVol,
+      pm_work: pmWork,
+      pm_volume: pmVol,
+      overtime: (cal.ot && cal.ot.length) ? cal.ot.join(' / ') : '-',
+      total: '-',
+      hw_pal: (hw ? 'Y' : 'N') + ' / ' + (pal ? 'Y' : 'N'),
+      issue_action: issueAction
+    });
+  }
+  return days;
+}
+
+function createWeeklyWorkDoc_(mondayUtc) {
+  const info = getIsoWeekInfo_(mondayUtc);
+  const q = "'" + WEEKLY_FOLDER_ID + "' in parents and trashed = false and " +
+    "mimeType = 'application/vnd.google-apps.document' and title = '" + info.fileName + "'";
+  const it = DriveApp.searchFiles(q);
+  if (it.hasNext()) {
+    const existing = it.next();
+    const res = { created: false, id: existing.getId(), name: existing.getName(), url: existing.getUrl(), week_code: info.weekCode };
+    Logger.log('พบไฟล์ Living Weekly อยู่แล้ว: ' + JSON.stringify(res));
+    return res;
+  }
+
+  const calWeek = readCalendarWeek_(mondayUtc);
+  const sheetWeek = readScheduleSheetWeek_(mondayUtc);
+  const days = buildWeeklyDocPlan_(mondayUtc, calWeek, sheetWeek);
+
+  const doc = DocumentApp.create(info.fileName);
+  const body = doc.getBody();
+  body.clear();
+  body.appendParagraph(info.fileName).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph('รายงานสรุปผลการปฏิบัติงานและการพัฒนาระบบปฐมภูมิประจำสัปดาห์ที่ ' + info.weekNum + ' (' + info.rangeThai + ')');
+
+  body.appendParagraph('1. ข้อมูลภาระงานและสถิติผู้ป่วยประจำสัปดาห์ (Key Metrics)').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendListItem('ผู้ป่วยนอก / รพ.สต. ช่วงเช้า (am_volume สะสม): 0 ราย (รออัปเดต)');
+  body.appendListItem('คลินิกเฉพาะทาง / บริการช่วงบ่าย (pm_volume สะสม): 0 ราย (รออัปเดต)');
+  body.appendListItem('เวรตรวจนอกเวลา (ot_volume สะสม): 0 ราย (0.0%)');
+  body.appendListItem('ยอดรวมผู้ป่วยสัปดาห์นี้: 0 ราย (รออัปเดต)');
+  body.appendListItem('การดูแลผู้ป่วย Home Ward / Palliative: Home Ward: 0 เคส | Palliative: 0 เคส');
+  body.appendListItem('จุดบริการและภารกิจหลักสัปดาห์นี้: (รอสรุปปิดสัปดาห์ที่ ' + info.weekNum + ')');
+
+  body.appendParagraph('2. ตารางภาระงานและบันทึกประเด็นรายวัน (Daily Schedule & Clinical Log Table)').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  const tableData = [[
+    'วัน / วันที่', 'งานเช้า (am_work)', 'ยอดเช้า (am_vol)', 'งานบ่าย (pm_work)', 'ยอดบ่าย (pm_vol)',
+    'เวรนอกเวลา (overtime / ot_vol)', 'รวม (ราย)', 'Home Ward / Palliative', 'ปัญหาคอขวด (Issues) & การดำเนินการ (Actions)'
+  ]];
+  days.forEach(function (d) {
+    tableData.push([d.day_label, d.am_work, d.am_volume, d.pm_work, d.pm_volume, d.overtime, d.total, d.hw_pal, d.issue_action]);
+  });
+  body.appendTable(tableData);
+
+  body.appendParagraph('3. สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (สรุปปิดสัปดาห์ที่ ' + info.weekNum + ')').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph('3 Bottlenecks (ปัญหาคอขวดและอุปสรรคหน้างาน)').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('1. (รอสรุปปิดสัปดาห์ที่ ' + info.weekNum + ')');
+  body.appendParagraph('3 Systems Wins (ผลงานการพัฒนาระบบปฐมภูมิและความก้าวหน้า)').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('1. (รอสรุปปิดสัปดาห์ที่ ' + info.weekNum + ')');
+  body.appendParagraph('3 Next Actions (สิ่งที่ต้องดำเนินการต่อในสัปดาห์ถัดไป)').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('1. (รอสรุปปิดสัปดาห์ที่ ' + info.weekNum + ')');
+  doc.saveAndClose();
+
+  DriveApp.getFileById(doc.getId()).moveTo(DriveApp.getFolderById(WEEKLY_FOLDER_ID));
+  const out = { created: true, id: doc.getId(), name: info.fileName, url: doc.getUrl(), week_code: info.weekCode, days: days.length };
+  Logger.log('สร้างไฟล์ Living Weekly สำเร็จ: ' + JSON.stringify(out));
+  return out;
+}
+
+/** Trigger เช้าวันจันทร์: สร้างไฟล์ Living Weekly ของสัปดาห์ปัจจุบันล่วงหน้า (รันซ้ำได้ ไม่สร้างซ้ำ) */
+function createCurrentWeekDoc() {
+  const todayUtc = parseUtcYmd_(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+  return createWeeklyWorkDoc_(getMondayOfWeek_(todayUtc));
+}
+
+/** รันเอง: สร้างไฟล์ Living Weekly ของสัปดาห์ถัดไปล่วงหน้า (รันซ้ำได้ ไม่สร้างซ้ำ) */
+function createNextWeekDoc() {
+  const todayUtc = parseUtcYmd_(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+  return createWeeklyWorkDoc_(addUtcDays_(getMondayOfWeek_(todayUtc), 7));
 }
 
 /* ============================================================================
@@ -741,7 +1408,7 @@ function getRemoteSha_(headers, deadlineMs) {
   const list = JSON.parse(res.getContentText());
   if (!Array.isArray(list)) return null;
   for (let i = 0; i < list.length; i++) if (list[i].name === name) return list[i].sha;
-  return null; // ไฟล์ยังไม่มี → สร้างใหม่
+  return null;
 }
 
 function pushPayloadToGitHub_(payload, deadlineMs) {
@@ -789,14 +1456,30 @@ function pushPayloadToGitHub_(payload, deadlineMs) {
  * MAINTENANCE / DIAGNOSTICS (รันเองจาก Editor)
  * ========================================================================== */
 
-/** ลบ Trigger ของ checkAndSyncToGitHub ทั้งหมด (กันซ้ำซ้อน) แล้วสร้างใหม่ 1 ตัว */
+/** ลบ Trigger ของ checkAndSyncToGitHub ทั้งหมดแล้วสร้างใหม่ทุก 10 นาที */
 function installSyncTrigger() {
   let removed = 0;
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'checkAndSyncToGitHub') { ScriptApp.deleteTrigger(t); removed++; }
   });
   ScriptApp.newTrigger('checkAndSyncToGitHub').timeBased().everyMinutes(SYNC_INTERVAL_MINUTES).create();
-  Logger.log('ลบ Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุก ' + SYNC_INTERVAL_MINUTES + ' นาที');
+  Logger.log('ลบ Sync Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุก ' + SYNC_INTERVAL_MINUTES + ' นาที');
+}
+
+/** ลบ Trigger ของ createCurrentWeekDoc ทั้งหมดแล้วสร้างใหม่ทุกวันจันทร์ 06:00 น. */
+function installWeeklyInitTrigger() {
+  let removed = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'createCurrentWeekDoc') { ScriptApp.deleteTrigger(t); removed++; }
+  });
+  ScriptApp.newTrigger('createCurrentWeekDoc').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).create();
+  Logger.log('ลบ Weekly Init Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุกวันจันทร์ 06:00 น.');
+}
+
+/** ติดตั้ง Trigger ทั้งหมด (Sync ทุก 10 นาที + สร้างไฟล์ Weekly ทุกเช้าวันจันทร์) */
+function installAllTriggers() {
+  installSyncTrigger();
+  installWeeklyInitTrigger();
 }
 
 /** แสดง Trigger ทั้งหมดของโปรเจกต์ */
@@ -808,25 +1491,35 @@ function listSyncTriggers() {
   Logger.log('รวม ' + ts.length + ' Trigger');
 }
 
-/** จับเวลาทุกขั้นตอนโดยไม่ Push — ใช้ยืนยันว่าคอขวดหายไปแล้ว */
+/** จับเวลาทุกขั้นตอนโดยไม่ Push — ใช้ยืนยันว่าคอขวดหายไปแล้วและดู warnings */
 function diagnoseSync() {
   const t0 = Date.now();
+  const warnings = [];
   const lap = function (label, t) { Logger.log(label + ': ' + (Date.now() - t) + ' ms'); return Date.now(); };
   let t = Date.now();
   const weeklyFile = getLatestWeeklyFile_();
   t = lap('ค้นหาไฟล์ Weekly ล่าสุด (' + (weeklyFile ? weeklyFile.getName() : 'ไม่พบ') + ')', t);
+  const emailFile = resolveEmailDigestFile_();
+  t = lap('ค้นหาไฟล์ Email Digest (' + (emailFile ? emailFile.getName() : 'ใช้ Section 7 ใน Master DB') + ')', t);
   const masterDoc = readDocument_(MASTER_DB_DOC_ID, Date.now() + 60 * 1000);
   t = lap('อ่าน 00_MASTER_LOG_DB ด้วย Docs API', t);
   const weeklyDoc = weeklyFile ? readDocument_(weeklyFile.getId(), Date.now() + 60 * 1000) : null;
   t = lap('อ่านไฟล์ Weekly ด้วย Docs API', t);
+  const emailDoc = emailFile ? readDocument_(emailFile.getId(), Date.now() + 60 * 1000) : null;
+  if (emailDoc) t = lap('อ่านไฟล์ Email Digest ด้วย Docs API', t);
   const base = readBaseJson_();
   t = lap('อ่าน 00_MASTER_DATA_BASE.json', t);
-  const live = extractMasterData_(masterDoc);
-  const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile) : { meta: null, schedule: [], summary3x3: null };
+  const live = extractMasterData_(masterDoc, warnings);
+  if (emailDoc) {
+    const dedicated = extractEmailDigestFromDoc_(emailDoc, warnings);
+    if (dedicated.length) live.email_digest = dedicated;
+  }
+  const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
   const payload = buildPayload_(base, live, weekly);
   lap('Parse + Merge', t);
   Logger.log('ตารางที่รู้จัก: ' + live.table_count + ' | live brief_log: ' + live.brief_log.length + ' | counts: ' + JSON.stringify(countsOf_(payload)));
   Logger.log('สัปดาห์: ' + JSON.stringify(payload.weekly_meta || null));
+  if (warnings.length) Logger.log('Warnings: ' + JSON.stringify(uniqueStrings_(warnings)));
   Logger.log('ขนาด JSON: ' + JSON.stringify(payload, null, 2).length + ' ตัวอักษร | รวม ' + (Date.now() - t0) + ' ms');
 }
 
@@ -859,6 +1552,18 @@ function resetSyncSignature() {
 /* ============================================================================
  * UTILS
  * ========================================================================== */
+
+function uniqueStrings_(arr) {
+  const seen = {};
+  const out = [];
+  (arr || []).forEach(function (s) {
+    const k = String(s || '').trim();
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    out.push(k);
+  });
+  return out;
+}
 
 function nowBangkok_() {
   return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
