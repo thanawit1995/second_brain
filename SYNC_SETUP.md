@@ -59,6 +59,7 @@
 | ไฟล์ | ประเภท / Schedule ใน Gemini | หมายเหตุสำคัญ |
 |---|---|---|
 | [`skill_master_log_recorder.md`](prompts/skill_master_log_recorder.md) | Skill (`@master-log-recorder`) | เช็คไฟล์ Weekly ที่สร้างไว้ก่อน, ล็อก 9/13 คอลัมน์, Update-in-Place, ตรวจ 4 ข้อหลังเขียน |
+| [`skill_inbox_triage.md`](prompts/skill_inbox_triage.md) | Skill (`@inbox-triage`) | ย้ายไฟล์ตามตาราง 23 หมวดใน `05_Reference`, ผูกเข้า Gemini Notebook ชื่อเดียวกัน, ลง `6. NOTE_INBOX_LOG` |
 | [`01_weekly_init_reminder.txt`](prompts/01_weekly_init_reminder.txt) | Prompt เช้าวันจันทร์ | ตรวจไฟล์ที่ Apps Script สร้างไว้ก่อน ไม่สร้างซ้ำ |
 | [`02_check_morning_patient_volume.txt`](prompts/02_check_morning_patient_volume.txt) | Prompt จบตรวจเช้า (~12:00) | ล็อก Update-in-Place, ตัวเลขล้วน, ISO `YYYY-MM-DD`, `Y`/`N` |
 | [`03_conduct_daily_work_debrief.txt`](prompts/03_conduct_daily_work_debrief.txt) | Prompt ปิดวันช่วงบ่าย (~16:30) | ล็อก Update-in-Place ห้ามทับยอดเช้า |
