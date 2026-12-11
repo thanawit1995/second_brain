@@ -52,18 +52,19 @@
 
 ---
 
-## 3. อัปเดต Gemini Scheduled Prompts (6 ไฟล์)
+## 3. อัปเดต Gemini Scheduled Prompts (6 ไฟล์) และ Skill (`@master-log-recorder`)
 
-ชุด Prompt ฉบับปรับปรุง (Schema-Locked) อยู่ในโฟลเดอร์ [`prompts/`](prompts/):
+ชุด Prompt และ Skill ฉบับปรับปรุง (Schema-Locked) อยู่ในโฟลเดอร์ [`prompts/`](prompts/):
 
-| ไฟล์ Prompt | Schedule ใน Gemini | หมายเหตุสำคัญ |
+| ไฟล์ | ประเภท / Schedule ใน Gemini | หมายเหตุสำคัญ |
 |---|---|---|
-| [`01_weekly_init_reminder.txt`](prompts/01_weekly_init_reminder.txt) | เช้าวันจันทร์ | ตรวจไฟล์ที่ Apps Script สร้างไว้ก่อน ไม่สร้างซ้ำ |
-| [`02_check_morning_patient_volume.txt`](prompts/02_check_morning_patient_volume.txt) | จบตรวจเช้า (~12:00) | ล็อก Update-in-Place, ตัวเลขล้วน, ISO `YYYY-MM-DD`, `Y`/`N` |
-| [`03_conduct_daily_work_debrief.txt`](prompts/03_conduct_daily_work_debrief.txt) | ปิดวันช่วงบ่าย (~16:30) | ล็อก Update-in-Place ห้ามทับยอดเช้า |
-| [`04_check_overtime_patient_volume.txt`](prompts/04_check_overtime_patient_volume.txt) | ออกเวรนอกเวลา (~20:30) | ล็อก Update-in-Place คงค่าเช้า/บ่ายเดิม |
-| [`05_deliver_weekly_work_report.txt`](prompts/05_deliver_weekly_work_report.txt) | ปิดสัปดาห์ (ศุกร์ ~17:00) | ล็อกหัวข้อ `3 Bottlenecks` / `3 Systems Wins` / `3 Next Actions` |
-| [`06_daily_email_digest.txt`](prompts/06_daily_email_digest.txt) | สรุปอีเมลประจำวัน | **เปลี่ยน `<EMAIL_DIGEST_DOC_ID>` เป็น ID จาก `initEmailDigestDoc()`** ก่อนวาง |
+| [`skill_master_log_recorder.md`](prompts/skill_master_log_recorder.md) | Skill (`@master-log-recorder`) | เช็คไฟล์ Weekly ที่สร้างไว้ก่อน, ล็อก 9/13 คอลัมน์, Update-in-Place, ตรวจ 4 ข้อหลังเขียน |
+| [`01_weekly_init_reminder.txt`](prompts/01_weekly_init_reminder.txt) | Prompt เช้าวันจันทร์ | ตรวจไฟล์ที่ Apps Script สร้างไว้ก่อน ไม่สร้างซ้ำ |
+| [`02_check_morning_patient_volume.txt`](prompts/02_check_morning_patient_volume.txt) | Prompt จบตรวจเช้า (~12:00) | ล็อก Update-in-Place, ตัวเลขล้วน, ISO `YYYY-MM-DD`, `Y`/`N` |
+| [`03_conduct_daily_work_debrief.txt`](prompts/03_conduct_daily_work_debrief.txt) | Prompt ปิดวันช่วงบ่าย (~16:30) | ล็อก Update-in-Place ห้ามทับยอดเช้า |
+| [`04_check_overtime_patient_volume.txt`](prompts/04_check_overtime_patient_volume.txt) | Prompt ออกเวรนอกเวลา (~20:30) | ล็อก Update-in-Place คงค่าเช้า/บ่ายเดิม |
+| [`05_deliver_weekly_work_report.txt`](prompts/05_deliver_weekly_work_report.txt) | Prompt ปิดสัปดาห์ (ศุกร์ ~17:00) | ล็อกหัวข้อ `3 Bottlenecks` / `3 Systems Wins` / `3 Next Actions` |
+| [`06_daily_email_digest.txt`](prompts/06_daily_email_digest.txt) | Prompt สรุปอีเมลประจำวัน | ใส่ ID `1L-FhH55xfY2WrRCflcwxoLm60xa_HAJLzCJ4YMSVkuY` (`00_EMAIL_DIGEST_LATEST`) พร้อมใช้แล้ว |
 
 ---
 
