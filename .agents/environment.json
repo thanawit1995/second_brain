@@ -1,0 +1,9 @@
+{
+  "install": "[ -f ~/.bashrc ] && sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; command -v node >/dev/null && command -v python3 >/dev/null && node -e 'const fs=require(\"fs\"),vm=require(\"vm\"); JSON.parse(fs.readFileSync(\"manifest.json\",\"utf8\")); const db=JSON.parse(fs.readFileSync(\"00_MASTER_DATA.json\",\"utf8\")); for (const k of [\"metadata\",\"brief_log\",\"project_board\",\"stock_master\",\"watchlist\",\"note_inbox\"]) { if (!(k in db)) throw new Error(\"Missing key: \"+k); } const html=fs.readFileSync(\"index.html\",\"utf8\"); let count=0; for (const m of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) { if (!/\\bsrc\\s*=/i.test(m[1]) && m[2].trim()) { new vm.Script(m[2],{filename:\"index.html\"}); count++; } } if (!count) throw new Error(\"No inline scripts found in index.html\"); new vm.Script(fs.readFileSync(\"sw.js\",\"utf8\"),{filename:\"sw.js\"}); new vm.Script(fs.readFileSync(\"Code.gs\",\"utf8\"),{filename:\"Code.gs\"}); console.log(\"second_brain environment verified (\"+count+\" inline script(s), \"+db.brief_log.length+\" brief logs, \"+db.note_inbox.length+\" notes)\");'",
+  "terminals": [
+    {
+      "name": "dev-server",
+      "command": "python3 -m http.server 8000"
+    }
+  ]
+}
