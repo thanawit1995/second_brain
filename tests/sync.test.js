@@ -116,23 +116,64 @@ function syntheticBase() {
 
 /* ------------------------------------------------------------- GAS mocks */
 
-function makeEnv({ docs, base, weeklyFile, fetchPlan = [], docsPlan = [], lockFree = true, props = {} }) {
+function makeEnv({
+  docs = {},
+  base,
+  weeklyFile,
+  emailFile,
+  calendarEvents = {},
+  sheets = [],
+  fetchPlan = [],
+  docsPlan = [],
+  lockFree = true,
+  props = {}
+}) {
+  const INDEX_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';
+  const WEEKLY_FOLDER = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';
   const calls = { docsGet: [], fetch: [], sleeps: [], logs: [], puts: [] };
   const store = Object.assign({ GITHUB_TOKEN: 'test-token' }, props);
   let remoteSha = 'sha-1';
   let fetchCount = 0;
+  let createdSeq = 0;
 
-  const file = (id, name, updated, content) => ({
-    getId: () => id,
-    getName: () => name,
-    getLastUpdated: () => new Date(updated),
-    getBlob: () => ({ getDataAsString: () => content })
-  });
-  const files = {
-    [MASTER_ID]: file(MASTER_ID, '00_MASTER_LOG_DB', '2026-12-10T14:42:26Z', ''),
-    [BASE_ID]: file(BASE_ID, '00_MASTER_DATA_BASE.json', '2026-11-18T10:54:02Z', JSON.stringify(base))
+  const folders = { [INDEX_ID]: [], [WEEKLY_FOLDER]: [] };
+  const makeFile = (id, name, updated, content, parentId) => {
+    const f = {
+      _parent: parentId || null,
+      getId: () => id,
+      getName: () => name,
+      getUrl: () => 'https://docs.google.com/document/d/' + id + '/edit',
+      isTrashed: () => false,
+      getLastUpdated: () => new Date(updated),
+      getBlob: () => ({ getDataAsString: () => content }),
+      moveTo: targetFolder => {
+        if (f._parent && folders[f._parent]) {
+          folders[f._parent] = folders[f._parent].filter(x => x.getId() !== id);
+        }
+        const tid = targetFolder.getId();
+        folders[tid] = folders[tid] || [];
+        folders[tid].push(f);
+        f._parent = tid;
+      }
+    };
+    if (parentId) {
+      folders[parentId] = folders[parentId] || [];
+      folders[parentId].push(f);
+    }
+    return f;
   };
-  const weekly = weeklyFile ? file(weeklyFile.id, weeklyFile.name, weeklyFile.updated, '') : null;
+
+  const files = {
+    [MASTER_ID]: makeFile(MASTER_ID, '00_MASTER_LOG_DB', '2026-12-10T14:42:26Z', '', INDEX_ID),
+    [BASE_ID]: makeFile(BASE_ID, '00_MASTER_DATA_BASE.json', '2026-11-18T10:54:02Z', JSON.stringify(base), INDEX_ID)
+  };
+  if (weeklyFile) {
+    files['older'] = makeFile('older', '2026-12-04_SYS_Weekly-Work-W49', '2026-12-05T00:00:00Z', '', WEEKLY_FOLDER);
+    files[weeklyFile.id] = makeFile(weeklyFile.id, weeklyFile.name, weeklyFile.updated, '', WEEKLY_FOLDER);
+  }
+  if (emailFile) {
+    files[emailFile.id] = makeFile(emailFile.id, emailFile.name, emailFile.updated, '', INDEX_ID);
+  }
 
   const response = (code, body, headers = {}) => ({
     getResponseCode: () => code,
@@ -160,11 +201,77 @@ function makeEnv({ docs, base, weeklyFile, fetchPlan = [], docsPlan = [], lockFr
         if (!files[id]) throw new Error('Drive mock: unknown file ' + id);
         return files[id];
       },
-      searchFiles: () => {
-        const list = weekly ? [file('older', '2026-12-04_SYS_Weekly-Work-W49', '2026-12-05T00:00:00Z', ''), weekly] : [];
+      getFolderById: id => ({ getId: () => id }),
+      searchFiles: q => {
+        const pm = String(q || '').match(/'([^']+)'\s+in\s+parents/);
+        const folderId = pm ? pm[1] : null;
+        let list = folderId ? (folders[folderId] || []).slice() : Object.values(files);
+        const exact = String(q || '').match(/title\s*=\s*'([^']+)'/);
+        if (exact) list = list.filter(f => f.getName() === exact[1]);
+        const contains = String(q || '').match(/title\s+contains\s+'([^']+)'/);
+        if (contains) list = list.filter(f => f.getName().indexOf(contains[1]) !== -1);
         let i = 0;
         return { hasNext: () => i < list.length, next: () => list[i++] };
       }
+    },
+    DocumentApp: {
+      ParagraphHeading: { HEADING1: 'H1', HEADING2: 'H2' },
+      create: name => {
+        const id = 'created-doc-' + (++createdSeq);
+        const elements = [];
+        const docApi = doc(name, elements);
+        const body = {
+          clear: () => { elements.length = 0; },
+          appendParagraph: txt => {
+            elements.push(para(String(txt) + '\n'));
+            return { setHeading: () => {} };
+          },
+          appendListItem: txt => {
+            elements.push(para(String(txt) + '\n'));
+            return {};
+          },
+          appendTable: rows => {
+            elements.push(table(rows));
+            return {};
+          }
+        };
+        return {
+          getId: () => id,
+          getUrl: () => 'https://docs.google.com/document/d/' + id + '/edit',
+          getBody: () => body,
+          saveAndClose: () => {
+            docs[id] = docApi;
+            files[id] = makeFile(id, name, '2026-12-11T00:00:00Z', '', null);
+          }
+        };
+      }
+    },
+    CalendarApp: {
+      getCalendarsByName: name => {
+        const evs = calendarEvents[name];
+        if (!evs) return [];
+        return [{
+          getEvents: (start, end) => evs.filter(e => {
+            const st = e.isAllDay ? new Date(e.start + 'T00:00:00+07:00') : new Date(e.start);
+            return st >= start && st < end;
+          }).map(e => ({
+            getTitle: () => e.title,
+            isAllDayEvent: () => Boolean(e.isAllDay),
+            getAllDayStartDate: () => new Date(e.start + 'T00:00:00+07:00'),
+            getAllDayEndDate: () => new Date(e.end + 'T00:00:00+07:00'),
+            getStartTime: () => new Date(e.start),
+            getEndTime: () => new Date(e.end)
+          }))
+        }];
+      }
+    },
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheets: () => sheets.map(sh => ({
+          getName: () => sh.name,
+          getDataRange: () => ({ getDisplayValues: () => sh.values })
+        }))
+      })
     },
     UrlFetchApp: {
       fetch: (url, opts) => {
@@ -200,7 +307,15 @@ function makeEnv({ docs, base, weeklyFile, fetchPlan = [], docsPlan = [], lockFr
       base64Encode: s => Buffer.from(s, 'utf8').toString('base64'),
       newBlob: s => ({ getBytes: () => Buffer.from(s, 'utf8') }),
       sleep: ms => calls.sleeps.push(ms),
-      formatDate: () => '2026-12-10 22:00:00'
+      formatDate: (dt, tz, fmt) => {
+        if (fmt === 'yyyy-MM-dd HH:mm:ss') return '2026-12-10 22:00:00';
+        const bkk = new Date(dt.getTime() + 7 * 3600000);
+        const pad = n => (n < 10 ? '0' + n : String(n));
+        if (fmt === 'yyyy-MM-dd') return `${bkk.getUTCFullYear()}-${pad(bkk.getUTCMonth() + 1)}-${pad(bkk.getUTCDate())}`;
+        if (fmt === 'HH:mm') return `${pad(bkk.getUTCHours())}:${pad(bkk.getUTCMinutes())}`;
+        if (fmt === 'HH') return pad(bkk.getUTCHours());
+        return bkk.toISOString();
+      }
     },
     ContentService: {
       MimeType: { JSON: 'json' },
@@ -210,7 +325,7 @@ function makeEnv({ docs, base, weeklyFile, fetchPlan = [], docsPlan = [], lockFr
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(CODE_PATH, 'utf8'), sandbox, { filename: 'Code.gs' });
-  return { sandbox, calls, store, fetchCount: () => fetchCount };
+  return { sandbox, calls, store, docs, files, fetchCount: () => fetchCount };
 }
 
 const decodePut = put => JSON.parse(Buffer.from(put.content, 'base64').toString('utf8'));
@@ -259,12 +374,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.0-AutoSync-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.1-AutoSync-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.0.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -367,6 +482,281 @@ test('Docs.Documents.get permanent error (403 Forbidden) fails fast with 0 sleep
   assert.strictEqual(env.calls.docsGet.length, 1);
   assert.strictEqual(env.calls.sleeps.length, 0);
   assert.strictEqual(env.calls.puts.length, 0);
+});
+
+test('Level 1A: normalizers fix volume strings, Buddhist/slash dates, yes/no flags, and emit warnings', () => {
+  const master = syntheticMaster();
+  const briefHeader = ['date', 'am_work', 'am_volume', 'pm_work', 'pm_volume', 'overtime', 'ot_volume', 'home_ward', 'palliative', 'issue', 'action', 'link_proj', 'doc_url'];
+  master.body.content.push(table([
+    briefHeader,
+    ['2569-12-10', 'รพ.สต.ทดสอบ', '30 ราย', 'งานระบบ', '~25', '-', '(รออัปเดต)', 'ใช่', 'ไม่มี', 'i1', 'a1', '-', '-'],
+    ['11/12/2026', 'PCU', '15 คน', 'OPD', '0', 'ไม่มี', '0', 'Yes', 'ไม่', 'i2', 'a2', '-', '-']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+
+  const d10 = out.brief_log.find(r => r.date === '2026-12-10');
+  assert.ok(d10, 'BE year converted to 2026-12-10');
+  assert.strictEqual(d10.am_volume, '30');
+  assert.strictEqual(d10.pm_volume, '25');
+  assert.strictEqual(d10.ot_volume, '0');
+  assert.strictEqual(d10.overtime, 'ไม่มี');
+  assert.strictEqual(d10.home_ward, 'Y');
+  assert.strictEqual(d10.palliative, 'N');
+
+  const d11 = out.brief_log.find(r => r.date === '2026-12-11');
+  assert.ok(d11, 'DD/MM/YYYY converted to 2026-12-11');
+  assert.strictEqual(d11.am_volume, '15');
+  assert.strictEqual(d11.home_ward, 'Y');
+  assert.strictEqual(d11.palliative, 'N');
+
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('พ.ศ.')));
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('30 ราย')));
+});
+
+test('Level 1A: smart merge of duplicate same-date live BRIEF_LOG rows preserves morning values', () => {
+  const master = syntheticMaster();
+  const briefHeader = ['date', 'am_work', 'am_volume', 'pm_work', 'pm_volume', 'overtime', 'ot_volume', 'home_ward', 'palliative', 'issue', 'action', 'link_proj', 'doc_url'];
+  master.body.content.push(table([
+    briefHeader,
+    ['2026-12-12', 'รพ.สต.บ้านสวน', '30', '(รออัปเดต)', '0', 'ไม่มี', '0', 'Y', 'N', 'เช้าตรวจ 30 ราย', '-', 'HA-001', '-'],
+    ['2026-12-12', '-', '0', 'พัฒนางานระบบ', '12', 'OPD นอกเวลา', '5', 'N', 'Y', 'บ่ายติดคิว', 'ปรับระบบคิว', '-', 'https://docs.google.com/document/d/W50/edit']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+  const merged = out.brief_log.filter(r => r.date === '2026-12-12');
+  assert.strictEqual(merged.length, 1);
+  assert.strictEqual(merged[0].am_work, 'รพ.สต.บ้านสวน');
+  assert.strictEqual(merged[0].am_volume, '30', 'morning positive volume preserved');
+  assert.strictEqual(merged[0].pm_work, 'พัฒนางานระบบ');
+  assert.strictEqual(merged[0].pm_volume, '12');
+  assert.strictEqual(merged[0].overtime, 'OPD นอกเวลา');
+  assert.strictEqual(merged[0].ot_volume, '5');
+  assert.strictEqual(merged[0].home_ward, 'Y');
+  assert.strictEqual(merged[0].palliative, 'Y');
+  assert.strictEqual(merged[0].issue, 'เช้าตรวจ 30 ราย | บ่ายติดคิว');
+  assert.strictEqual(merged[0].action, 'ปรับระบบคิว');
+  assert.strictEqual(merged[0].link_proj, 'HA-001');
+  assert.strictEqual(merged[0].doc_url, 'https://docs.google.com/document/d/W50/edit');
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('พบวันที่ซ้ำใน BRIEF_LOG: 2026-12-12')));
+});
+
+test('Level 1A: Thai-only 3x3 headings parse cleanly', () => {
+  const thaiWeekly = doc('2026-12-18_SYS_Weekly-Work-W51', [
+    para('รายงานประจำสัปดาห์ที่ 51 (14 – 20 ธันวาคม 2569)\n'),
+    table([
+      ['วัน / วันที่', 'งานเช้า', 'ยอดเช้า', 'งานบ่าย', 'ยอดบ่าย', 'นอกเวลา', 'รวม', 'Home Ward / Palliative', 'ปัญหาคอขวด & การดำเนินการ'],
+      ['จันทร์ 14 ธ.ค. 2569 (2026-12-14)', 'รพ.สต.', '20', 'OPD GP', '10', '-', '30', 'N / N', 'ok']
+    ]),
+    para('3 ปัญหาคอขวดหน้างาน\n'),
+    para('1. คิวยาว: ผู้ป่วยรอนานช่วงเช้า\n'),
+    para('3 ความก้าวหน้าและผลงาน\n'),
+    para('1. ปรับระบบคัดกรอง: ลดเวลารอ 20%\n'),
+    para('3 ก้าวถัดไป\n'),
+    para('1. ติดตามผล: ประชุมประเมินสัปดาห์หน้า\n')
+  ]);
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), 'w51-id': thaiWeekly },
+    base: syntheticBase(),
+    weeklyFile: { id: 'w51-id', name: '2026-12-18_SYS_Weekly-Work-W51', updated: '2026-12-14T00:00:00Z' }
+  });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+  assert.strictEqual(out.weekly_summary_3x3.bottlenecks[0].title, 'คิวยาว');
+  assert.strictEqual(out.weekly_summary_3x3.wins[0].title, 'ปรับระบบคัดกรอง');
+  assert.strictEqual(out.weekly_summary_3x3.actions[0].title, 'ติดตามผล');
+});
+
+test('Level 1B: regression guardrail blocks cliff drop, bypass works, and email_digest allows drop with warning', () => {
+  const prevOk = JSON.stringify({
+    status: 'ok',
+    counts: { brief_log: 6, project_board: 2, stock_master: 20, watchlist: 1, note_inbox: 5, email_digest: 18 }
+  });
+  const master = syntheticMaster();
+  // Remove stock_master table and email_digest table; also empty base.stock_master so stock_master drops 20 -> 0
+  master.body.content = master.body.content.filter(el => {
+    if (!el.table) return true;
+    const h = el.table.tableRows[0].tableCells.map(c => c.content[0].paragraph.elements[0].textRun.content).join(',');
+    return !h.includes('verdict') && !h.includes('thread_id');
+  });
+  const baseNoStock = Object.assign({}, syntheticBase(), { stock_master: [] });
+
+  const envBlocked = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: baseNoStock,
+    weeklyFile,
+    props: { LAST_SYNC_STATUS: prevOk }
+  });
+  assert.throws(() => envBlocked.sandbox.checkAndSyncToGitHub(), /stock_master ลดฮวบจาก 20 เหลือ 0/);
+  assert.strictEqual(envBlocked.calls.puts.length, 0);
+
+  // Bypass works, and missing email_digest is a non-fatal warning
+  const bypassStatus = envBlocked.sandbox.forceSyncBypassGuardrail();
+  assert.strictEqual(bypassStatus.status, 'ok');
+  assert.strictEqual(envBlocked.calls.puts.length, 1);
+  assert.ok(bypassStatus.warnings.some(w => w.includes('EMAIL_DIGEST')));
+
+  // email_digest drop alone (without stock_master drop) does NOT block push
+  const prevEmailOk = JSON.stringify({
+    status: 'ok',
+    counts: { brief_log: 6, project_board: 2, stock_master: 1, watchlist: 1, note_inbox: 5, email_digest: 18 }
+  });
+  const masterNoEmail = syntheticMaster();
+  masterNoEmail.body.content = masterNoEmail.body.content.filter(el => {
+    if (!el.table) return true;
+    const h = el.table.tableRows[0].tableCells.map(c => c.content[0].paragraph.elements[0].textRun.content).join(',');
+    return !h.includes('thread_id');
+  });
+  const envEmailDrop = makeEnv({
+    docs: { [MASTER_ID]: masterNoEmail, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { LAST_SYNC_STATUS: prevEmailOk }
+  });
+  const okStatus = envEmailDrop.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(okStatus.status, 'ok');
+  assert.ok(okStatus.warnings.some(w => w.includes('EMAIL_DIGEST')));
+});
+
+test('Level 2A: dedicated 00_EMAIL_DIGEST_LATEST doc overrides Section 7 and falls back when empty', () => {
+  const emailDoc = doc('00_EMAIL_DIGEST_LATEST', [
+    table([
+      ['thread_id', 'date', 'time', 'digest_batch', 'category', 'sender', 'subject', 'summary', 'gmail_url'],
+      ['ded1', '2026-12-11', '07:30', '2026-12-11', 'Action items', 'Boss', 'Dedicated doc mail', 'summary', '-']
+    ])
+  ]);
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly(), 'email-doc-id': emailDoc },
+    base: syntheticBase(),
+    weeklyFile,
+    emailFile: { id: 'email-doc-id', name: '00_EMAIL_DIGEST_LATEST', updated: '2026-12-11T01:00:00Z' }
+  });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  assert.strictEqual(status.email_source, 'dedicated_doc');
+  const out = decodePut(env.calls.puts[0]);
+  assert.deepStrictEqual(out.email_digest.map(e => e.thread_id), ['ded1']);
+  assert.strictEqual(out.metadata.sync.email_source, 'dedicated_doc');
+
+  // Empty dedicated doc -> gracefully falls back to Section 7 in 00_MASTER_LOG_DB
+  const emptyEmailDoc = doc('00_EMAIL_DIGEST_LATEST', [
+    table([['thread_id', 'date', 'time', 'digest_batch', 'category', 'sender', 'subject', 'summary', 'gmail_url']])
+  ]);
+  const envFallback = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly(), 'email-doc-id': emptyEmailDoc },
+    base: syntheticBase(),
+    weeklyFile,
+    emailFile: { id: 'email-doc-id', name: '00_EMAIL_DIGEST_LATEST', updated: '2026-12-11T01:00:00Z' }
+  });
+  const fbStatus = envFallback.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(fbStatus.email_source, 'master_doc_fallback');
+  const fbOut = decodePut(envFallback.calls.puts[0]);
+  assert.deepStrictEqual(fbOut.email_digest.map(e => e.thread_id), ['bbb']);
+});
+
+test('Level 2A: initEmailDigestDoc creates 00_EMAIL_DIGEST_LATEST once and is idempotent', () => {
+  const env = makeEnv({ docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const first = env.sandbox.initEmailDigestDoc();
+  assert.strictEqual(first.created, true);
+  assert.strictEqual(first.name, '00_EMAIL_DIGEST_LATEST');
+  assert.strictEqual(env.store.EMAIL_DIGEST_DOC_ID, first.id);
+
+  const second = env.sandbox.initEmailDigestDoc();
+  assert.strictEqual(second.created, false);
+  assert.strictEqual(second.id, first.id);
+});
+
+test('Level 2B: ISO week math handles W50, W51, and cross-year W53/W01', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase() });
+  const w50 = env.sandbox.getIsoWeekInfo_(env.sandbox.parseUtcYmd_('2026-12-07'));
+  assert.strictEqual(w50.fileName, '2026-12-11_SYS_Weekly-Work-W50');
+  assert.strictEqual(w50.rangeThai, '7 – 13 ธันวาคม 2569');
+
+  const w51 = env.sandbox.getIsoWeekInfo_(env.sandbox.parseUtcYmd_('2026-12-14'));
+  assert.strictEqual(w51.fileName, '2026-12-18_SYS_Weekly-Work-W51');
+  assert.strictEqual(w51.rangeThai, '14 – 20 ธันวาคม 2569');
+
+  const w53 = env.sandbox.getIsoWeekInfo_(env.sandbox.parseUtcYmd_('2026-12-28'));
+  assert.strictEqual(w53.fileName, '2027-01-01_SYS_Weekly-Work-W53');
+  assert.strictEqual(w53.rangeThai, '28 ธันวาคม 2569 – 3 มกราคม 2570');
+
+  const w01 = env.sandbox.getIsoWeekInfo_(env.sandbox.parseUtcYmd_('2027-01-04'));
+  assert.strictEqual(w01.fileName, '2027-01-08_SYS_Weekly-Work-W01');
+  assert.strictEqual(w01.rangeThai, '4 – 10 มกราคม 2570');
+});
+
+test('Level 2B: createWeeklyWorkDoc_ merges Calendar (P1) + Schedule Sheet (P2), is idempotent, and round-trips through extractWeeklyData_', () => {
+  const decSheetValues = [
+    ['', 'ตารางงานแพทย์เวชศาสตร์ครอบครัว (ธันวาคม 2569)'],
+    [],
+    ['', '', '', 'เช้า 08.30-12.00 น.', '', '', '', '', '', 'บ่าย 13.00-16.30 น.', '', '', '', '', '', 'All day', '', '', '', 'รายชื่อแพทย์'],
+    ['', 'วัน', '', 'ลง รพ.สต.', 'PCU รพ.สท.', 'PCU ริมน้ำ 1', 'PCU ริมน้ำ 2', 'PCU ริมน้ำ 3', 'OPD palliative',
+      'OPD ตรวจสุขภาพ', 'Telemed', 'เรือนจำ', 'OPD LM', 'OPD geriatric', 'OPD GP', 'Home ward', 'IPD palliative', 'ลา / เรียน', '', 'นพ.วสุวัต'],
+    ['', '14', 'จ', 'วสุวัต, ธนวิชญ์', '', '', '', '', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '', '', '10'],
+    ['', '15', 'อ', 'วสุวัต, ธนวิชญ์', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '', '', '', '', '', '', '10'],
+    ['', '16', 'พ', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '10'],
+    ['', '17', 'พฤ', '', 'ธนวิชญ์', '', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '', '', '', '', '10'],
+    ['', '18', 'ศ', 'วสุวัต, จีริสุดา, ธนวิชญ์', '', '', '', '', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '', '', '10'],
+    ['', '19', 'ส', '', '', '', '', '', '', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '', '10'],
+    ['', '20', 'อา', '', '', '', '', '', '', '', '', '', '', '', '', '', 'ธนวิชญ์', '', '', '10']
+  ];
+  const calendarEvents = {
+    JOB: [
+      { title: 'รพ.สต.บ้านสวน', isAllDay: false, start: '2026-12-14T08:30:00+07:00', end: '2026-12-14T12:00:00+07:00' },
+      { title: 'OPD นอกเวลา', isAllDay: false, start: '2026-12-15T16:30:00+07:00', end: '2026-12-15T20:30:00+07:00' },
+      { title: 'วันหยุดชดเชยพิเศษ', isAllDay: true, start: '2026-12-16', end: '2026-12-17' }
+    ],
+    'Pealpeal-JOB': [
+      { title: 'Yoga', isAllDay: false, start: '2026-12-18T18:00:00+07:00', end: '2026-12-18T19:00:00+07:00' }
+    ]
+  };
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster() },
+    base: syntheticBase(),
+    calendarEvents,
+    sheets: [{ name: 'ธ.ค.69', values: decSheetValues }]
+  });
+
+  const monday = env.sandbox.parseUtcYmd_('2026-12-14');
+  const created = env.sandbox.createWeeklyWorkDoc_(monday);
+  assert.strictEqual(created.created, true);
+  assert.strictEqual(created.name, '2026-12-18_SYS_Weekly-Work-W51');
+  assert.strictEqual(created.days, 7);
+
+  // Idempotent on second call
+  const second = env.sandbox.createWeeklyWorkDoc_(monday);
+  assert.strictEqual(second.created, false);
+  assert.strictEqual(second.id, created.id);
+
+  // Round-trip: parse the generated Google Doc back via extractWeeklyData_
+  const parsed = env.sandbox.extractWeeklyData_(env.docs[created.id], env.files[created.id], []);
+  assert.strictEqual(parsed.meta.week_code, 'W51');
+  assert.strictEqual(parsed.meta.date_range_short, '14 – 20 ธ.ค.');
+  assert.strictEqual(parsed.schedule.length, 7);
+  // Mon 14: Calendar P1 (รพ.สต.บ้านสวน) + Sheet P2 PM (OPD GP)
+  assert.strictEqual(parsed.schedule[0].am_work, 'รพ.สต.บ้านสวน');
+  assert.strictEqual(parsed.schedule[0].pm_work, 'OPD GP');
+  // Tue 15: Sheet AM (รพ.สต.) + Sheet PM (Telemed) + Calendar OT (OPD นอกเวลา)
+  assert.strictEqual(parsed.schedule[1].am_work, 'รพ.สต.');
+  assert.strictEqual(parsed.schedule[1].pm_work, 'Telemed');
+  assert.strictEqual(parsed.schedule[1].overtime, 'OPD นอกเวลา');
+  // Wed 16: Calendar all-day holiday overrides defaults
+  assert.strictEqual(parsed.schedule[2].am_work, 'วันหยุดชดเชยพิเศษ');
+  // Thu 17: Sheet AM normalized 'PCU รพ.สท. (OPD Fammed)' + PM 'OPD LM'
+  assert.strictEqual(parsed.schedule[3].am_work, 'PCU รพ.สท. (OPD Fammed)');
+  assert.strictEqual(parsed.schedule[3].pm_work, 'OPD LM');
+  // Fri 18: Sheet PM 'OPD GP' + Calendar evening 'Yoga (18:00–19:00)'
+  assert.strictEqual(parsed.schedule[4].pm_work, 'OPD GP / Yoga (18:00–19:00)');
+  // Sat 19: Home ward from sheet -> home_ward='Y'
+  assert.strictEqual(parsed.schedule[5].home_ward, 'Y');
+  assert.strictEqual(parsed.schedule[5].am_work, 'Home ward');
+  // Sun 20: IPD palliative from sheet -> palliative='Y'
+  assert.strictEqual(parsed.schedule[6].palliative, 'Y');
 });
 
 if (process.env.FIXTURE_DIR) {
