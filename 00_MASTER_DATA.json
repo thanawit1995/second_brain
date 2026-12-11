@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 22:16:53",
+    "last_updated": "2026-12-11 22:36:00",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
       "trigger": "time",
-      "synced_at": "2026-12-11 22:16:53",
-      "build_ms": 85735,
+      "synced_at": "2026-12-11 22:36:00",
+      "build_ms": 34604,
       "email_source": "master_doc_fallback",
       "source": {
-        "master_doc_updated": "2026-12-11T15:06:41.915Z",
+        "master_doc_updated": "2026-12-11T15:30:41.360Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 813,
+        "note_inbox": 823,
         "email_digest": 18,
         "weekly_days": 7
       },
@@ -1730,6 +1730,96 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-11",
+      "source_file": "Diabetic dyslipidemia.pdf",
+      "origin": "lecture",
+      "topic": "Diabetic dyslipidemia management, LDL-C goals & high-intensity statin plus ezetimibe",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1KpmijcyK5jZEOrNGpvIqmAkF2OXJAlZz/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Risk management _ patient identification.pdf",
+      "origin": "lecture",
+      "topic": "Risk management case on patient misidentification during home visit & 2-identifier protocol",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1CeJhvlfq2G0UZLkSdc4ePQbsY3bzs6nc/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "DM II _ Tinna R1.pdf",
+      "origin": "lecture",
+      "topic": "Type 2 diabetes mellitus screening, diagnosis, glycemic targets & pharmacotherapy (Thai CPG 2023)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1fXNw2YEsl-tYWOvEE8haErb_OSUPqbKX/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "RM_Osteoporosis.pdf",
+      "origin": "lecture",
+      "topic": "Risk management case on delayed bisphosphonate initiation & continuity in osteoporosis",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1gtz3BgdvykkGTPvhIrSWIaenxt9dwZlX/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "HT ECHO 30 August 23.pdf",
+      "origin": "lecture",
+      "topic": "Hypertension diagnosis, HBPM, workup, lifestyle modification & treatment guidelines",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1fUSlb0Jadg0Qb1IGnCZ9Xp9csWJs01_Y/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Frailty_morningcon_Pasiri.pdf",
+      "origin": "lecture",
+      "topic": "Frailty prevention, CGA, FRAIL Scale & 5-step geriatric preventive care",
+      "processed": "Y",
+      "links_to": "Geriatric Care",
+      "doc_url": "https://drive.google.com/file/d/1fZ2xFb2Z8xIqBsjW0XMA5buKEjDUw6AH/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Triglyceride management  with the new SPPARM 051023 อ.ศุภวรรณ.pdf",
+      "origin": "lecture",
+      "topic": "Hypertriglyceridemia management (ACC/AACE) & SPPARM-alpha (pemafibrate) clinical trials",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1W_Wr-ijuW50n96vxe8Wm3M8kISc5rExw/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "cannabis for medical use.pdf",
+      "origin": "lecture",
+      "topic": "Medical cannabis pharmacology (THC/CBD), indications, contraindications & dosing",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1Rk5CZSDVkop7RLiXkX3VotLRvy_Ze-TO/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Dent Act_ Oct4th2024 Osteoporosis and Fracture Risk.pdf",
+      "origin": "lecture",
+      "topic": "High & very high fracture risk osteoporosis assessment & treatment (TOPF 2021)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/17sGzGZPhY8L_7jgA6Wa1PuGfnwJmF7Hd/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Doctor-Pt relationship 5 July 2023.pdf",
+      "origin": "lecture",
+      "topic": "Doctor-patient relationship, communication skills, Satir model & difficult patient management",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1orcAZkNb4lAxhQ7AwO9rm8qG41UnAVhr/view?usp=drivesdk"
+    },
     {
       "captured": "2026-12-11",
       "source_file": "PC _ Integrated care_wsh2 FM_67.pdf",
