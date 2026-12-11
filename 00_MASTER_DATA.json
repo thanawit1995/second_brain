@@ -2,9 +2,30 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-06 19:51:04",
-    "schema_version": "5.1-AutoSync-PWA",
-    "architecture": "GitHub-Native Static JSON + Base History Merge"
+    "last_updated": "2026-12-11 14:47:51",
+    "schema_version": "6.0-AutoSync-PWA",
+    "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
+    "sync": {
+      "status": "ok",
+      "code_version": "6.0.0",
+      "trigger": "manual",
+      "synced_at": "2026-12-11 14:47:51",
+      "build_ms": 5041,
+      "source": {
+        "master_doc_updated": "2026-12-11T06:24:12.601Z",
+        "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
+        "weekly_doc_updated": "2026-12-11T06:21:51.051Z"
+      },
+      "counts": {
+        "brief_log": 65,
+        "project_board": 8,
+        "stock_master": 20,
+        "watchlist": 16,
+        "note_inbox": 766,
+        "email_digest": 18,
+        "weekly_days": 7
+      }
+    }
   },
   "config": {
     "am_work": [
@@ -993,6 +1014,66 @@
       "action": "ช่วงบ่ายพัฒนางานระบบ: 1) สร้าง Prototype โปรแกรมสุขศึกษาด้วย Google AI Studio (ติดประเด็นกระบวนการทำงานและโครงสร้างเก็บข้อมูล/ค่าใช้จ่ายเมื่อใช้งานมาก) 2) SAR HA: ให้แต่ละฝ่ายเขียน Scope งานเพื่อมารวมกับพี่นิกเป็น II-8 และ II-9 สรุปปิดวันสมบูรณ์",
       "link_proj": "HA-001",
       "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+    },
+    {
+      "date": "2026-12-02",
+      "am_work": "รพ.สต.ตาลเตี้ย",
+      "am_volume": "25",
+      "pm_work": "พัฒนางานระบบ (SAR HA II-8/II-9, ทดลองใช้ MedEdu Display)",
+      "pm_volume": "0",
+      "overtime": "ไม่มี",
+      "ot_volume": "0",
+      "home_ward": "N",
+      "palliative": "N",
+      "issue": "ช่วงเช้าออกตรวจ รพ.สต.ตาลเตี้ย 25 ราย, ช่วงบ่ายไม่มีเคส (รวมทั้งวัน 25 ราย)",
+      "action": "1) ร่าง SAR II-8 เสร็จแล้ว ส่งให้บุคลากรในเวชกรรมสังคมเติมรายละเอียด และกำลังจะร่าง SAR II-9 ต่อ 2) แอปสุขศึกษา MedEdu Display ใช้ได้จริงแล้ว ทดลองสอนคนไข้ไป 1 ราย ทำได้ดีไม่มีปัญหา แผนต่อไปพัฒนาสื่อเป็นคลิปสั้น / .gif สรุปปิดวันสมบูรณ์",
+      "link_proj": "HA-001, EDU-001",
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+    },
+    {
+      "date": "2026-12-03",
+      "am_work": "PCU รพ.สท. (OPD Fammed)",
+      "am_volume": "15",
+      "pm_work": "OPD LM / Tennis (18:00–19:00)",
+      "pm_volume": "1",
+      "overtime": "ไม่มี",
+      "ot_volume": "0",
+      "home_ward": "N",
+      "palliative": "N",
+      "issue": "ช่วงเช้าออกตรวจ PCU รพ.สท. 15 ราย, ช่วงบ่ายออกตรวจ OPD LM 1 ราย (รวมทั้งวัน 16 ราย)",
+      "action": "สรุปปิดวันสมบูรณ์ ไม่มีเวรนอกเวลา",
+      "link_proj": "-",
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+    },
+    {
+      "date": "2026-12-04",
+      "am_work": "รพ.สต.บ้านสวน",
+      "am_volume": "30",
+      "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
+      "pm_volume": "0",
+      "overtime": "ไม่มี",
+      "ot_volume": "0",
+      "home_ward": "N",
+      "palliative": "N",
+      "issue": "(รอสรุปปิดวัน)",
+      "action": "(รอสรุปปิดวัน)",
+      "link_proj": "-",
+      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+    },
+    {
+      "date": "2026-12-11",
+      "am_work": "รพ.สต.บ้านสวน",
+      "am_volume": "50",
+      "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
+      "pm_volume": "0",
+      "overtime": "ไม่มี",
+      "ot_volume": "0",
+      "home_ward": "N",
+      "palliative": "N",
+      "issue": "(รอสรุปปิดวัน)",
+      "action": "(รอสรุปปิดวัน)",
+      "link_proj": "-",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit"
     }
   ],
   "project_board": [
@@ -1647,186 +1728,6 @@
   ],
   "note_inbox": [
     {
-      "captured": "2026-11-15",
-      "source_file": "เฉลยข้อสอบข้าราชการที่ดี.pdf",
-      "origin": "notability",
-      "topic": "Civil servant e-learning assessment answer key",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/1TI7ca_U6RAhb9Ou0_Sqy1SkM76KWfgF_/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "หลักประกันสุขภาพ intern.pdf",
-      "origin": "notability",
-      "topic": "Overview of Thailand's 3 health insurance schemes and NHSO budget",
-      "processed": "Y",
-      "links_to": "others",
-      "doc_url": "https://drive.google.com/file/d/1RLt8L3wTkrEBE_LjwWRt3xI6t1cINHgO/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Basic course 2565.pdf",
-      "origin": "notability",
-      "topic": "Basic Course of Family Medicine for Primary Care Doctor curriculum (2565)",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1YmyLcEKJrX6EeXrZWq3J_dKPjCJEPsbb/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Plan PCU Hankha.pdf",
-      "origin": "notability",
-      "topic": "PCU operational planning notes for Hankha",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/19jBHorDJvWQ5Qxsic0cVVBNCKrKsr-Ew/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "การดูแลผู้ป่วยเรื้อรังชากังราว.pdf",
-      "origin": "notability",
-      "topic": "Chronic care and Primary Care Cluster (PCC) model slides (PCU Chakangrao)",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1uICVYvkb1wW-rkrOvNyEk-4s8x2BBCe6/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "แจ้งแพทย์ใช้ทุน2563คลังยา.pdf",
-      "origin": "notability",
-      "topic": "Pharmacy orientation slides for 2563 interns (Chainat Narenthorn Hospital)",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/1mjcbsAxNHctpaasVAHrNj3kF-Cw1sfTO/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Patient Safety.pdf",
-      "origin": "notability",
-      "topic": "Presentation on Patient Safety, Human Factors, and Swiss Cheese Model",
-      "processed": "Y",
-      "links_to": "others",
-      "doc_url": "https://drive.google.com/file/d/1TG4RE_QBgqDArXcKMfSiTkvy0toySTHv/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "ICD Coding For Summary Discharge.pdf",
-      "origin": "notability",
-      "topic": "NHSO ICD-10 coding audit guidelines (SIRS, Sepsis, Septic Shock, Diarrhea)",
-      "processed": "Y",
-      "links_to": "others",
-      "doc_url": "https://drive.google.com/file/d/1BUPWoHklWX2P0H1zI65colmgfwhWImyF/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "บัญชียาโรงพยาบาลชัยนาทนเรนทร ปีงบประมาณ 2563.pdf",
-      "origin": "notability",
-      "topic": "Chainat Narenthorn Hospital drug formulary for FY 2563",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/12a2NDPo3pnEMY3sYe9-a5I0CE8-Vap-W/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "52_Hospital accreditation for Hankha V2_221031_130032.pdf",
-      "origin": "notability",
-      "topic": "HA Accreditation 5th Edition overview slides (Hankha Hospital, 2022)",
-      "processed": "Y",
-      "links_to": "others",
-      "doc_url": "https://drive.google.com/file/d/1z6cYEFualz9FvgtA3rPYE8AGZ1uwrBr9/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "FM's Tools.pdf",
-      "origin": "notability",
-      "topic": "Essential Family Practice tools (Genogram, Home Visit, INHOMESSS, BADL/IADL)",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1A33vuNyZXCCmr1F3cMl0mE04zwYBDuPs/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Consultation_Referral.pdf",
-      "origin": "notability",
-      "topic": "Lecture slides on consultation and referral principles in Family Medicine",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1v8O4WbDEax4G3AiV2aXC_A0hFLUJW24p/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "NG tube feeding.pdf",
-      "origin": "notability",
-      "topic": "Teaching handout on home NG tube feeding care (CMU Family Medicine)",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1Ed9XUETHRanRa-ZwuRQOFF7oWgl9D7bc/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Basic course of Family medicine for Primary care doctor.pdf",
-      "origin": "notability",
-      "topic": "Comprehensive primary care notes covering holistic care, home visits, and geriatrics",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1FWS_fW_eBO06Gw8La0X4NBTZUSzdy9BE/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "The principles of health promotion.pdf",
-      "origin": "notability",
-      "topic": "Lecture notes on health promotion, disease prevention, and Stages of Change",
-      "processed": "Y",
-      "links_to": "Fammed knowledge",
-      "doc_url": "https://drive.google.com/file/d/1_BQo_pgOv8caILJ5ee_FgpJ31F31moy1/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Yr6_Advice__Cut_Down_2014.pdf",
-      "origin": "notability",
-      "topic": "Venous cut-down procedure advice and consent form (Lampang Hospital, 2014)",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/12Wvcq6zS9e6bzobwn9ohDLFs7-Qkyd7w/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "A ก4 IV FINAL V 1.0.pdf",
-      "origin": "notability",
-      "topic": "Medical student workplace-based assessment form for peripheral IV access",
-      "processed": "Y",
-      "links_to": "99_Archive",
-      "doc_url": "https://drive.google.com/file/d/1_iHqzfysgB4ScIl8fieYuNRVWSefiLbi/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "lumbar CSF 4th year.pdf",
-      "origin": "notability",
-      "topic": "Lecture slides on lumbar puncture and CSF analysis (CMU)",
-      "processed": "Y",
-      "links_to": "Internal medicine",
-      "doc_url": "https://drive.google.com/file/d/1Cy-JmRDHm6eCCuRp5LS6h0xTdTnWF_Ap/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Knot handing.pdf",
-      "origin": "notability",
-      "topic": "Guide on surgical knot tying and suturing techniques",
-      "processed": "Y",
-      "links_to": "Surgery",
-      "doc_url": "https://drive.google.com/file/d/1xGN4ChWoh1yWN51d0OXAYiEZJIdHJhR4/view?usp=drivesdk"
-    },
-    {
-      "captured": "2026-11-15",
-      "source_file": "Yr6_Advice__Diarrhea_2014.pdf",
-      "origin": "notability",
-      "topic": "Patient education sheet on acute diarrhea (CMU ER, 2014)",
-      "processed": "Y",
-      "links_to": "others",
-      "doc_url": "https://drive.google.com/file/d/1huxBxEi4lquDZNFSQ68Sb_1Gb10r50xb/view?usp=drivesdk"
-    },
-    {
       "captured": "2026-11-17",
       "source_file": "Arthrocentesis.pdf",
       "origin": "notability",
@@ -2005,6 +1906,186 @@
       "processed": "Y",
       "links_to": "99_Archive",
       "doc_url": "https://drive.google.com/file/d/1nPqkKW7Ja6kewuteLdE4jAxzr5aIm2Va/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "เฉลยข้อสอบข้าราชการที่ดี.pdf",
+      "origin": "notability",
+      "topic": "Civil servant e-learning assessment answer key",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1TI7ca_U6RAhb9Ou0_Sqy1SkM76KWfgF_/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "หลักประกันสุขภาพ intern.pdf",
+      "origin": "notability",
+      "topic": "Overview of Thailand's 3 health insurance schemes and NHSO budget",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1RLt8L3wTkrEBE_LjwWRt3xI6t1cINHgO/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Basic course 2565.pdf",
+      "origin": "notability",
+      "topic": "Basic Course of Family Medicine for Primary Care Doctor curriculum (2565)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1YmyLcEKJrX6EeXrZWq3J_dKPjCJEPsbb/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Plan PCU Hankha.pdf",
+      "origin": "notability",
+      "topic": "PCU operational planning notes for Hankha",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/19jBHorDJvWQ5Qxsic0cVVBNCKrKsr-Ew/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "การดูแลผู้ป่วยเรื้อรังชากังราว.pdf",
+      "origin": "notability",
+      "topic": "Chronic care and Primary Care Cluster (PCC) model slides (PCU Chakangrao)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1uICVYvkb1wW-rkrOvNyEk-4s8x2BBCe6/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "แจ้งแพทย์ใช้ทุน2563คลังยา.pdf",
+      "origin": "notability",
+      "topic": "Pharmacy orientation slides for 2563 interns (Chainat Narenthorn Hospital)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1mjcbsAxNHctpaasVAHrNj3kF-Cw1sfTO/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Patient Safety.pdf",
+      "origin": "notability",
+      "topic": "Presentation on Patient Safety, Human Factors, and Swiss Cheese Model",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1TG4RE_QBgqDArXcKMfSiTkvy0toySTHv/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "ICD Coding For Summary Discharge.pdf",
+      "origin": "notability",
+      "topic": "NHSO ICD-10 coding audit guidelines (SIRS, Sepsis, Septic Shock, Diarrhea)",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1BUPWoHklWX2P0H1zI65colmgfwhWImyF/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "บัญชียาโรงพยาบาลชัยนาทนเรนทร ปีงบประมาณ 2563.pdf",
+      "origin": "notability",
+      "topic": "Chainat Narenthorn Hospital drug formulary for FY 2563",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/12a2NDPo3pnEMY3sYe9-a5I0CE8-Vap-W/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "52_Hospital accreditation for Hankha V2_221031_130032.pdf",
+      "origin": "notability",
+      "topic": "HA Accreditation 5th Edition overview slides (Hankha Hospital, 2022)",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1z6cYEFualz9FvgtA3rPYE8AGZ1uwrBr9/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "FM's Tools.pdf",
+      "origin": "notability",
+      "topic": "Essential Family Practice tools (Genogram, Home Visit, INHOMESSS, BADL/IADL)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1A33vuNyZXCCmr1F3cMl0mE04zwYBDuPs/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Consultation_Referral.pdf",
+      "origin": "notability",
+      "topic": "Lecture slides on consultation and referral principles in Family Medicine",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1v8O4WbDEax4G3AiV2aXC_A0hFLUJW24p/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "NG tube feeding.pdf",
+      "origin": "notability",
+      "topic": "Teaching handout on home NG tube feeding care (CMU Family Medicine)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1Ed9XUETHRanRa-ZwuRQOFF7oWgl9D7bc/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Basic course of Family medicine for Primary care doctor.pdf",
+      "origin": "notability",
+      "topic": "Comprehensive primary care notes covering holistic care, home visits, and geriatrics",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1FWS_fW_eBO06Gw8La0X4NBTZUSzdy9BE/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "The principles of health promotion.pdf",
+      "origin": "notability",
+      "topic": "Lecture notes on health promotion, disease prevention, and Stages of Change",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1_BQo_pgOv8caILJ5ee_FgpJ31F31moy1/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Yr6_Advice__Cut_Down_2014.pdf",
+      "origin": "notability",
+      "topic": "Venous cut-down procedure advice and consent form (Lampang Hospital, 2014)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/12Wvcq6zS9e6bzobwn9ohDLFs7-Qkyd7w/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "A ก4 IV FINAL V 1.0.pdf",
+      "origin": "notability",
+      "topic": "Medical student workplace-based assessment form for peripheral IV access",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1_iHqzfysgB4ScIl8fieYuNRVWSefiLbi/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "lumbar CSF 4th year.pdf",
+      "origin": "notability",
+      "topic": "Lecture slides on lumbar puncture and CSF analysis (CMU)",
+      "processed": "Y",
+      "links_to": "Internal medicine",
+      "doc_url": "https://drive.google.com/file/d/1Cy-JmRDHm6eCCuRp5LS6h0xTdTnWF_Ap/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Knot handing.pdf",
+      "origin": "notability",
+      "topic": "Guide on surgical knot tying and suturing techniques",
+      "processed": "Y",
+      "links_to": "Surgery",
+      "doc_url": "https://drive.google.com/file/d/1xGN4ChWoh1yWN51d0OXAYiEZJIdHJhR4/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-11-15",
+      "source_file": "Yr6_Advice__Diarrhea_2014.pdf",
+      "origin": "notability",
+      "topic": "Patient education sheet on acute diarrhea (CMU ER, 2014)",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1huxBxEi4lquDZNFSQ68Sb_1Gb10r50xb/view?usp=drivesdk"
     },
     {
       "captured": "2026-09-11",
@@ -8541,272 +8622,302 @@
       "doc_url": "https://drive.google.com/file/d/1Ma7rCdCxr4Cl5L2sQeP-1XqHQ0Buc6VR/view?usp=drivesdk"
     }
   ],
-  "w42_living_schedule": [
-    {
-      "date": "2026-11-30",
-      "day_label": "จันทร์ 30 พ.ย. 2569 (2026-11-30)",
-      "short_day": "จ. 30 พ.ย.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "30",
-      "pm_work": "พัฒนางานระบบ / คลินิกช่วงบ่าย",
-      "pm_volume": "(รออัปเดต)",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "30",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-01",
-      "day_label": "อังคาร 1 ธ.ค. 2569 (2026-12-01)",
-      "short_day": "อ. 1 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "10",
-      "pm_work": "พัฒนางานระบบ (โปรแกรมสุขศึกษา AI Studio / SAR HA) / Gym (17:00–18:00)",
-      "pm_volume": "0",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "10",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-02",
-      "day_label": "พุธ 2 ธ.ค. 2569 (2026-12-02)",
-      "short_day": "พ. 2 ธ.ค.",
-      "am_work": "รพ.สต.ตาลเตี้ย",
-      "am_volume": "25",
-      "pm_work": "พัฒนางานระบบ (SAR HA II-8/II-9, ทดลองใช้ MedEdu Display)",
-      "pm_volume": "0",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "25",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-03",
-      "day_label": "พฤหัสบดี 3 ธ.ค. 2569 (2026-12-03)",
-      "short_day": "พฤ. 3 ธ.ค.",
-      "am_work": "PCU รพ.สท. (OPD Fammed)",
-      "am_volume": "15",
-      "pm_work": "OPD LM / Tennis (18:00–19:00)",
-      "pm_volume": "1",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "16",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-04",
-      "day_label": "ศุกร์ 4 ธ.ค. 2569 (2026-12-04)",
-      "short_day": "ศ. 4 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "30",
-      "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
-      "pm_volume": "(รออัปเดต)",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "30",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-05",
-      "day_label": "เสาร์ 5 ธ.ค. 2569 (2026-12-05)",
-      "short_day": "ส. 5 ธ.ค.",
-      "am_work": "วันหยุดสุดสัปดาห์",
-      "am_volume": "-",
-      "pm_work": "วันหยุดสุดสัปดาห์",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "-",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-06",
-      "day_label": "อาทิตย์ 6 ธ.ค. 2569 (2026-12-06)",
-      "short_day": "อา. 6 ธ.ค.",
-      "am_work": "วันหยุดสุดสัปดาห์",
-      "am_volume": "-",
-      "pm_work": "วันหยุดสุดสัปดาห์ (เดินทางเวียดนาม 14:00 น.)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "-",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    }
-  ],
   "email_digest": [
     {
-      "thread_id": "1a24aeeed61f9b2c",
-      "date": "2026-12-06",
-      "time": "17:38",
-      "digest_batch": "2026-12-06",
-      "category": "สิ่งที่ต้องดำเนินการ (Action items)",
-      "sender": "Google Apps Script",
-      "subject": "Summary of failures for Google Apps Script: Second_brain",
-      "summary": "สคริปต์ Second_brain (checkAndSyncToGitHub) ล้มเหลว 2 ครั้งจาก server error (5 ธ.ค. 17:30 น. และ 6 ธ.ค. 02:30 น.)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a24aeeed61f9b2c"
-    },
-    {
-      "thread_id": "1a24acd55479793b",
-      "date": "2026-12-06",
-      "time": "17:01",
-      "digest_batch": "2026-12-06",
-      "category": "โฆษณาและโปรโมชั่น",
-      "sender": "Traveloka",
-      "subject": "ที่พักใน Da Nang ใกล้เต็มแล้ว🔥",
-      "summary": "โปรโมชั่นแจ้งเตือนดีลที่พักในดานังจาก Traveloka",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a24acd55479793b"
-    },
-    {
-      "thread_id": "1a24aa9127e270c3",
-      "date": "2026-12-06",
-      "time": "16:22",
-      "digest_batch": "2026-12-06",
-      "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
-      "sender": "SCB Easy",
-      "subject": "SCB Easy App: คุณได้รับเงินผ่านรายการพร้อมเพย์",
-      "summary": "แจ้งเตือนรับเงินพร้อมเพย์ 1,000.00 บาท เข้าบัญชี xxxxxx9023 (จาก SCB xxxxxx3648)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a24aa9127e270c3"
-    },
-    {
-      "thread_id": "1a24995a75a8704b",
-      "date": "2026-12-06",
-      "time": "11:21",
-      "digest_batch": "2026-12-06",
-      "category": "โฆษณาและโปรโมชั่น",
-      "sender": "AirAsia MOVE",
-      "subject": "FINAL CALL: AIRASIA BIRTHDAY SALE 25% OFF* ends soon! 🚨",
-      "summary": "โค้งสุดท้ายโปรโมชั่น AirAsia Birthday Sale ลด 25%",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a24995a75a8704b"
-    },
-    {
-      "thread_id": "1a24961153e50fe2",
-      "date": "2026-12-06",
-      "time": "10:23",
-      "digest_batch": "2026-12-06",
-      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
-      "sender": "Academia.edu",
-      "subject": "Thanawit's full copy",
-      "summary": "เอกสารงานวิจัยฉบับเต็ม (Frequency of Food Consumption...) จาก Academia.edu",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a24961153e50fe2"
-    },
-    {
-      "thread_id": "1a2483cd95eeae5c",
-      "date": "2026-12-06",
-      "time": "05:04",
-      "digest_batch": "2026-12-06",
+      "thread_id": "1a25ebcb0e9848ac",
+      "date": "2026-12-10",
+      "time": "19:36",
+      "digest_batch": "2026-12-10",
       "category": "การแจ้งเตือนความปลอดภัย",
-      "sender": "UOB",
-      "subject": "Notification for login to UOB PIB / UOB Mobile (Thailand)",
-      "summary": "แจ้งเตือนการเข้าสู่ระบบ UOB PIB / UOB Mobile วันที่ 6 ธ.ค. เวลา 05:04 น.",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2483cd95eeae5c"
+      "sender": "SCB Easy (scbeasynet@scb.co.th)",
+      "subject": "แจ้งเตือนจากแอพ SCB Easy: บริการอัตโนมัติแจ้งเตือนการเข้าสู่ระบบ",
+      "summary": "แจ้งเตือนการเข้าสู่ระบบ SCB Easy รวม 3 ครั้งวันนี้ (13:53, 17:53, 19:09 น.)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ebcb0e9848ac"
     },
     {
-      "thread_id": "1a2480a3713b9a86",
-      "date": "2026-12-06",
-      "time": "04:09",
-      "digest_batch": "2026-12-06",
+      "thread_id": "1a25fd62675ba9ae",
+      "date": "2026-12-10",
+      "time": "19:03",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "ELSA Speak (elsa@promo.elsanow.io)",
+      "subject": "💥 ช็อกดีล 12.12! ตลอดชีพลด 35% เหลือ ฿6,490",
+      "summary": "โปรโมชั่น 12.12 แพ็กเกจตลอดชีพ ELSA Speak ลด 35% เหลือ 6,490 บาท",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25fd62675ba9ae"
+    },
+    {
+      "thread_id": "1a25f71d913d95fe",
+      "date": "2026-12-10",
+      "time": "17:13",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "SteelSeries (newsletter@steelseries.com)",
+      "subject": "🔍 The Mystery Boxes are open for guessing",
+      "summary": "กิจกรรมทายกล่องสุ่ม Mystery Boxes ลุ้นรับอุปกรณ์เกมมิ่งก่อน 24 ธ.ค.",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25f71d913d95fe"
+    },
+    {
+      "thread_id": "1a25f6b92cf28cf9",
+      "date": "2026-12-10",
+      "time": "17:06",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "lululemon (hello-asia@e.lululemon.com)",
+      "subject": "Year End Sale is on.",
+      "summary": "โปรโมชั่นลดราคาส่งท้ายปี Year End Sale ทั้งออนไลน์และหน้าร้าน",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25f6b92cf28cf9"
+    },
+    {
+      "thread_id": "1a25ec1797399de4",
+      "date": "2026-12-10",
+      "time": "14:01",
+      "digest_batch": "2026-12-10",
+      "category": "การแจ้งเตือนความปลอดภัย",
+      "sender": "Krungthai NEXT (noreply@krungthai.com)",
+      "subject": "แจ้งผลการติดตั้ง Krungthai NEXT และตั้งรหัส PIN สำเร็จ",
+      "summary": "แจ้งยืนยันการติดตั้งแอป Krungthai NEXT และตั้งรหัส PIN สำเร็จ (14:01:05 น.)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ec1797399de4"
+    },
+    {
+      "thread_id": "1a25ec04b3c9823f",
+      "date": "2026-12-10",
+      "time": "13:59",
+      "digest_batch": "2026-12-10",
+      "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
+      "sender": "SCB Easy (scbeasynet@scb.co.th)",
+      "subject": "แจ้งเตือนจากแอป SCB Easy: บริการอัตโนมัติแจ้งเตือนการทำธุรกรรม",
+      "summary": "ชำระค่าสินค้าและบริการ 55.00 บาท จากบัญชี xxxxxx9023 (13:54:01 น.)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ec04b3c9823f"
+    },
+    {
+      "thread_id": "1a25ead30d1e2989",
+      "date": "2026-12-10",
+      "time": "13:26",
+      "digest_batch": "2026-12-10",
+      "category": "การแจ้งเตือนความปลอดภัย",
+      "sender": "セガ公式 SEGA (sega_id@info.sega.jp)",
+      "subject": "【重要】委託先における個人情報流出に関するご報告とお詫び（SEGA ID）",
+      "summary": "แจ้งเหตุอีเมลรับข่าวสาร SEGA ID รั่วไหลจากระบบภายนอก (รหัสผ่านและบัตรไม่หลุด ให้ระวังฟิชชิ่ง)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ead30d1e2989"
+    },
+    {
+      "thread_id": "1a25de6b3d4c8bfb",
+      "date": "2026-12-10",
+      "time": "10:02",
+      "digest_batch": "2026-12-10",
       "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
-      "sender": "Must Reads / Seeking Alpha",
-      "subject": "Alphabet: The Market Still Prices A Search Company That No Longer Exists",
-      "summary": "บทวิเคราะห์หุ้น Alphabet (GOOGL) ประเมินมูลค่าเหมาะสม $330 (แนะนำ Hold)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2480a3713b9a86"
+      "sender": "Chelsea with IFTTT (chelsea.c@ifttt.com)",
+      "subject": "34 new ways to automate Sheets, Drive, YouTube and Discord ✨",
+      "summary": "แนะนำสูตร Automation 34 แบบสำหรับ Sheets, Drive, YouTube และ Discord",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25de6b3d4c8bfb"
+    },
+    {
+      "thread_id": "1a25d7c35388049d",
+      "date": "2026-12-10",
+      "time": "08:02",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Investing.com (newsletter@investingmail.com)",
+      "subject": "💰 ดีลที่คุณพลาดไปในเดือนพฤศจิกายน",
+      "summary": "โปรโมชั่น Cyber Monday ขยายเวลา ประหยัด 55%",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25d7c35388049d"
+    },
+    {
+      "thread_id": "1a25ccec2c6cda18",
+      "date": "2026-12-10",
+      "time": "04:56",
+      "digest_batch": "2026-12-10",
+      "category": "สิ่งที่ต้องดำเนินการ (Action items)",
+      "sender": "Google Apps Script (noreply-apps-scripts-notifications@google.com)",
+      "subject": "Summary of failures for Google Apps Script: Second_brain",
+      "summary": "สคริปต์ Second_brain (checkAndSyncToGitHub) ล้มเหลว 4 ครั้งจาก timeout และ Address unavailable: 00_MASTER_DATA.json",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ccec2c6cda18"
+    },
+    {
+      "thread_id": "1a25ca1fc0c42e33",
+      "date": "2026-12-10",
+      "time": "04:07",
+      "digest_batch": "2026-12-10",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "Must Reads / Seeking Alpha (account@seekingalpha.com)",
+      "subject": "The Fed's Coming Debt Trap Is Creating A Golden Buying Opportunity",
+      "summary": "จดหมายข่าววิเคราะห์วิกฤตหนี้สหรัฐฯ และโอกาสการลงทุน",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25ca1fc0c42e33"
+    },
+    {
+      "thread_id": "1a25c35b6ee511f1",
+      "date": "2026-12-10",
+      "time": "02:09",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Agoda Price Alerts (no-reply@sg.newsletter.agoda-emails.com)",
+      "subject": "Thanawit, top price drops in Bangkok, selected for you!",
+      "summary": "แจ้งเตือนราคาที่พักลดราคาในกรุงเทพฯ จาก Agoda",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25c35b6ee511f1"
+    },
+    {
+      "thread_id": "1a25c34d90f9f71c",
+      "date": "2026-12-10",
+      "time": "02:07",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "AAFP CME Newsletter (aafp@aafp.org)",
+      "subject": "Dec: Save 20% on CME before year-end.",
+      "summary": "โปรโมชั่นส่วนลด 20% สำหรับคอร์ส CME จาก AAFP ก่อนสิ้นปี",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25c34d90f9f71c"
+    },
+    {
+      "thread_id": "1a25bf819c22f848",
+      "date": "2026-12-10",
+      "time": "01:01",
+      "digest_batch": "2026-12-10",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "Templates For Notion (ramesquinerie@creators.gumroad.com)",
+      "subject": "Free Notion Template: Run your week like a team of one",
+      "summary": "แจกฟรี Notion Template ระบบจัดการงานรายสัปดาห์ One-Person Productivity System",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25bf819c22f848"
+    },
+    {
+      "thread_id": "1a25bcf41a93af0b",
+      "date": "2026-12-10",
+      "time": "00:17",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Malwarebytes (noreply@e.malwarebytes.com)",
+      "subject": "Save 40% on Malwarebytes Standard this winter",
+      "summary": "โปรโมชั่นส่วนลด 40% สำหรับ Malwarebytes Standard",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25bcf41a93af0b"
+    },
+    {
+      "thread_id": "1a25b243cc02bb1b",
+      "date": "2026-12-09",
+      "time": "21:10",
+      "digest_batch": "2026-12-10",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "Reddit (noreply@redditmail.com)",
+      "subject": "\"Google Site Classroom\"",
+      "summary": "แจ้งเตือนกระทู้จาก r/GoogleSites เกี่ยวกับการสร้างเว็บจัดการชั้นเรียน",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25b243cc02bb1b"
+    },
+    {
+      "thread_id": "1a25b1c4323d5399",
+      "date": "2026-12-09",
+      "time": "21:01",
+      "digest_batch": "2026-12-10",
+      "category": "สิ่งที่ต้องดำเนินการ (Action items)",
+      "sender": "TeamViewer Service (info@services.teamviewer.com)",
+      "subject": "Critical security update: Please update TeamViewer now",
+      "summary": "แจ้งเตือนช่องโหว่ระดับ Critical (CVE-2026-125690) เสี่ยง Remote Code Execution ต้องอัปเดต TeamViewer ทุกเครื่องทันที",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25b1c4323d5399"
+    },
+    {
+      "thread_id": "1a25b2c6e61db3fd",
+      "date": "2026-12-09",
+      "time": "21:00",
+      "digest_batch": "2026-12-10",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Razer (no.reply@connect.razer.com)",
+      "subject": "Meet Faker's New Collection 👹👑",
+      "summary": "เปิดตัวสินค้าคอลเลกชันใหม่ Razer Faker Collection สีขาว-ทอง",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a25b2c6e61db3fd"
     }
   ],
   "weekly_meta": {
-    "week_code": "W49",
-    "week_num": "W49",
-    "doc_id": "14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o",
-    "doc_title": "2026-12-04_SYS_Weekly-Work-W49",
-    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
-    "date_range": "",
-    "date_range_short": "",
-    "header_title": "สัปดาห์นี้ (W49)"
+    "week_code": "W50",
+    "week_num": "W50",
+    "doc_id": "15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs",
+    "doc_title": "2026-12-11_SYS_Weekly-Work-W50",
+    "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+    "date_range": "7 – 13 ธ.ค.",
+    "date_range_short": "7 – 13 ธ.ค.",
+    "header_title": "สัปดาห์นี้ (W50: 7 – 13 ธ.ค.)"
   },
-  "weekly_doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
-  "w42_doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
+  "weekly_doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
   "weekly_living_schedule": [
     {
-      "date": "2026-11-30",
-      "day_label": "จันทร์ 30 พ.ย. 2569 (2026-11-30)",
-      "short_day": "จ. 30 พ.ย.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "30",
-      "pm_work": "พัฒนางานระบบ / คลินิกช่วงบ่าย",
-      "pm_volume": "(รออัปเดต)",
+      "date": "2026-12-07",
+      "day_label": "จันทร์ 7 ธ.ค. 2569 (2026-12-07)",
+      "short_day": "จ. 7 ธ.ค.",
+      "am_work": "วันหยุดนักขัตฤกษ์ (ชดเชยวันพ่อแห่งชาติ)",
+      "am_volume": "-",
+      "pm_work": "วันหยุดนักขัตฤกษ์ (เดินทางเวียดนาม)",
+      "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "30",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
     },
     {
-      "date": "2026-12-01",
-      "day_label": "อังคาร 1 ธ.ค. 2569 (2026-12-01)",
-      "short_day": "อ. 1 ธ.ค.",
+      "date": "2026-12-08",
+      "day_label": "อังคาร 8 ธ.ค. 2569 (2026-12-08)",
+      "short_day": "อ. 8 ธ.ค.",
+      "am_work": "ลา (เดินทางเวียดนาม)",
+      "am_volume": "-",
+      "pm_work": "ลา (เดินทางเวียดนาม)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันลา)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-09",
+      "day_label": "พุธ 9 ธ.ค. 2569 (2026-12-09)",
+      "short_day": "พ. 9 ธ.ค.",
+      "am_work": "ลา (เดินทางเวียดนาม)",
+      "am_volume": "-",
+      "pm_work": "ลา (เดินทางกลับจากเวียดนาม DAD–BKK 18:10–19:10 น.)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันลา)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-10",
+      "day_label": "พฤหัสบดี 10 ธ.ค. 2569 (2026-12-10)",
+      "short_day": "พฤ. 10 ธ.ค.",
+      "am_work": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
+      "am_volume": "-",
+      "pm_work": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-11",
+      "day_label": "ศุกร์ 11 ธ.ค. 2569 (2026-12-11)",
+      "short_day": "ศ. 11 ธ.ค.",
       "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "10",
-      "pm_work": "พัฒนางานระบบ (โปรแกรมสุขศึกษา AI Studio / SAR HA) / Gym (17:00–18:00)",
-      "pm_volume": "0",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "10",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-02",
-      "day_label": "พุธ 2 ธ.ค. 2569 (2026-12-02)",
-      "short_day": "พ. 2 ธ.ค.",
-      "am_work": "รพ.สต.ตาลเตี้ย",
-      "am_volume": "25",
-      "pm_work": "พัฒนางานระบบ (SAR HA II-8/II-9, ทดลองใช้ MedEdu Display)",
-      "pm_volume": "0",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "25",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-03",
-      "day_label": "พฤหัสบดี 3 ธ.ค. 2569 (2026-12-03)",
-      "short_day": "พฤ. 3 ธ.ค.",
-      "am_work": "PCU รพ.สท. (OPD Fammed)",
-      "am_volume": "15",
-      "pm_work": "OPD LM / Tennis (18:00–19:00)",
-      "pm_volume": "1",
-      "overtime": "ไม่มี (0)",
-      "ot_volume": "ไม่มี (0)",
-      "total": "16",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
-    },
-    {
-      "date": "2026-12-04",
-      "day_label": "ศุกร์ 4 ธ.ค. 2569 (2026-12-04)",
-      "short_day": "ศ. 4 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "30",
+      "am_volume": "50",
       "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
       "pm_volume": "(รออัปเดต)",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "30",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+      "total": "50",
+      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย (รออัปเดตช่วงบ่าย / ปิดวัน)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
     },
     {
-      "date": "2026-12-05",
-      "day_label": "เสาร์ 5 ธ.ค. 2569 (2026-12-05)",
-      "short_day": "ส. 5 ธ.ค.",
+      "date": "2026-12-12",
+      "day_label": "เสาร์ 12 ธ.ค. 2569 (2026-12-12)",
+      "short_day": "ส. 12 ธ.ค.",
       "am_work": "วันหยุดสุดสัปดาห์",
       "am_volume": "-",
       "pm_work": "วันหยุดสุดสัปดาห์",
@@ -8814,64 +8925,159 @@
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+      "issue_action": "-",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
     },
     {
-      "date": "2026-12-06",
-      "day_label": "อาทิตย์ 6 ธ.ค. 2569 (2026-12-06)",
-      "short_day": "อา. 6 ธ.ค.",
+      "date": "2026-12-13",
+      "day_label": "อาทิตย์ 13 ธ.ค. 2569 (2026-12-13)",
+      "short_day": "อา. 13 ธ.ค.",
       "am_work": "วันหยุดสุดสัปดาห์",
       "am_volume": "-",
-      "pm_work": "วันหยุดสุดสัปดาห์ (เดินทางเวียดนาม 14:00 น.)",
+      "pm_work": "วันหยุดสุดสัปดาห์",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "N / N",
-      "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit"
+      "issue_action": "-",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
     }
   ],
   "weekly_summary_3x3": {
-    "week_code": "W49",
-    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
+    "week_code": "W50",
+    "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-12-04_SYS_Weekly-Work-W49 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [
-      "MedEdu Display (EDU-001) ยังต้องพัฒนาสื่อประกอบ: ขาดสื่อคลิปสั้น / .gif เพิ่มเติม และต้องออกแบบโครงสร้างเก็บข้อมูลกับ Workflow หน้างานให้ประหยัดค่าใช้จ่ายเมื่อใช้งานจำนวนมาก",
-      "SAR HA (HA-001) รอข้อมูลข้ามฝ่าย: ต้องรอแต่ละฝ่ายเขียน Scope งานของตนเองให้ครบก่อนจึงจะนำมารวมกับพี่นิกเป็นหมวด II-8 และ II-9 ได้สมบูรณ์",
-      "บันทึกปิดวันช่วงบ่ายไม่ครบทุกวัน: วันจันทร์ที่ 30 พ.ย. และวันศุกร์ที่ 4 ธ.ค. ยังไม่มียอดบันทึกปิดวันช่วงบ่ายเพิ่มเติม"
-    ],
-    "wins": [
-      "MedEdu Display (EDU-001) ทดลองใช้จริงสำเร็จ: พัฒนา Prototype ด้วย Google AI Studio จนนำมาสอนสุขศึกษาผู้ป่วยจริงขณะตรวจได้แล้ว 1 ราย (ผลลัพธ์ดีไม่มีปัญหา) พร้อมรวมสื่อออกกำลังกายผู้สูงอายุ (GER-001) เข้ามาไว้ด้วยกัน",
-      "SAR HA (HA-001) หมวด II-8 คืบหน้า: ร่าง SAR II-8 เสร็จเรียบร้อยและส่งให้ทีมเวชกรรมสังคมเติมรายละเอียดแล้ว พร้อมเดินหน้าร่างหมวด II-9 ต่อ",
-      "จัดระเบียบ Second Brain & Project Board: ย้ายไฟล์ระบบ SMC-001 เข้าโฟลเดอร์ 03_Project/pcu-service และอัปเดตฐานข้อมูล 3. PROJECT_BOARD ให้เป็นปัจจุบัน (8 โครงการ)"
-    ],
-    "actions": [
-      "พัฒนาสื่อคลิปสั้น / .gif สำหรับ MedEdu Display (EDU-001): จัดทำสื่อวิดีโอสั้นและท่าออกกำลังกายผู้สูงอายุ พร้อมวางระบบเก็บข้อมูลที่ประหยัดค่าใช้จ่าย",
-      "ร่าง SAR HA หมวด II-9 (HA-001): รวบรวม Scope งานจากแต่ละฝ่ายและร่วมกับพี่นิกจัดทำหมวด II-9 ให้สมบูรณ์ (หลังเดินทางกลับจากเวียดนาม 6–9 ธ.ค.)",
-      "ติดตามโครงการค้างส่ง (COC-001, TM-001): ติดตามผลทดสอบ KPI/แบบประเมิน Smart COC กับทีม IT และทดสอบ Flow นัดหมายส่งยา Telemedicine ตามโซน รพ.สต."
-    ]
+    "subtitle": "2026-12-11_SYS_Weekly-Work-W50 • สังเคราะห์จาก Living Weekly File",
+    "bottlenecks": [],
+    "wins": [],
+    "actions": []
   },
+  "w42_doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+  "w42_living_schedule": [
+    {
+      "date": "2026-12-07",
+      "day_label": "จันทร์ 7 ธ.ค. 2569 (2026-12-07)",
+      "short_day": "จ. 7 ธ.ค.",
+      "am_work": "วันหยุดนักขัตฤกษ์ (ชดเชยวันพ่อแห่งชาติ)",
+      "am_volume": "-",
+      "pm_work": "วันหยุดนักขัตฤกษ์ (เดินทางเวียดนาม)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-08",
+      "day_label": "อังคาร 8 ธ.ค. 2569 (2026-12-08)",
+      "short_day": "อ. 8 ธ.ค.",
+      "am_work": "ลา (เดินทางเวียดนาม)",
+      "am_volume": "-",
+      "pm_work": "ลา (เดินทางเวียดนาม)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันลา)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-09",
+      "day_label": "พุธ 9 ธ.ค. 2569 (2026-12-09)",
+      "short_day": "พ. 9 ธ.ค.",
+      "am_work": "ลา (เดินทางเวียดนาม)",
+      "am_volume": "-",
+      "pm_work": "ลา (เดินทางกลับจากเวียดนาม DAD–BKK 18:10–19:10 น.)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันลา)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-10",
+      "day_label": "พฤหัสบดี 10 ธ.ค. 2569 (2026-12-10)",
+      "short_day": "พฤ. 10 ธ.ค.",
+      "am_work": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
+      "am_volume": "-",
+      "pm_work": "วันหยุดนักขัตฤกษ์ (วันรัฐธรรมนูญ)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต / วันหยุดนักขัตฤกษ์)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-11",
+      "day_label": "ศุกร์ 11 ธ.ค. 2569 (2026-12-11)",
+      "short_day": "ศ. 11 ธ.ค.",
+      "am_work": "รพ.สต.บ้านสวน",
+      "am_volume": "50",
+      "pm_work": "พัฒนางานระบบ / Yoga (18:00–19:00)",
+      "pm_volume": "(รออัปเดต)",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "50",
+      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 50 ราย (รออัปเดตช่วงบ่าย / ปิดวัน)",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-12",
+      "day_label": "เสาร์ 12 ธ.ค. 2569 (2026-12-12)",
+      "short_day": "ส. 12 ธ.ค.",
+      "am_work": "วันหยุดสุดสัปดาห์",
+      "am_volume": "-",
+      "pm_work": "วันหยุดสุดสัปดาห์",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "-",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2026-12-13",
+      "day_label": "อาทิตย์ 13 ธ.ค. 2569 (2026-12-13)",
+      "short_day": "อา. 13 ธ.ค.",
+      "am_work": "วันหยุดสุดสัปดาห์",
+      "am_volume": "-",
+      "pm_work": "วันหยุดสุดสัปดาห์",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "-",
+      "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    }
+  ],
   "w42_summary_3x3": {
-    "week_code": "W49",
-    "doc_url": "https://docs.google.com/document/d/14UYM_2a6rzi-NCLfW-e67F0KH3nHAFfDcpHwm2ula8o/edit",
+    "week_code": "W50",
+    "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-12-04_SYS_Weekly-Work-W49 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [
-      "MedEdu Display (EDU-001) ยังต้องพัฒนาสื่อประกอบ: ขาดสื่อคลิปสั้น / .gif เพิ่มเติม และต้องออกแบบโครงสร้างเก็บข้อมูลกับ Workflow หน้างานให้ประหยัดค่าใช้จ่ายเมื่อใช้งานจำนวนมาก",
-      "SAR HA (HA-001) รอข้อมูลข้ามฝ่าย: ต้องรอแต่ละฝ่ายเขียน Scope งานของตนเองให้ครบก่อนจึงจะนำมารวมกับพี่นิกเป็นหมวด II-8 และ II-9 ได้สมบูรณ์",
-      "บันทึกปิดวันช่วงบ่ายไม่ครบทุกวัน: วันจันทร์ที่ 30 พ.ย. และวันศุกร์ที่ 4 ธ.ค. ยังไม่มียอดบันทึกปิดวันช่วงบ่ายเพิ่มเติม"
-    ],
-    "wins": [
-      "MedEdu Display (EDU-001) ทดลองใช้จริงสำเร็จ: พัฒนา Prototype ด้วย Google AI Studio จนนำมาสอนสุขศึกษาผู้ป่วยจริงขณะตรวจได้แล้ว 1 ราย (ผลลัพธ์ดีไม่มีปัญหา) พร้อมรวมสื่อออกกำลังกายผู้สูงอายุ (GER-001) เข้ามาไว้ด้วยกัน",
-      "SAR HA (HA-001) หมวด II-8 คืบหน้า: ร่าง SAR II-8 เสร็จเรียบร้อยและส่งให้ทีมเวชกรรมสังคมเติมรายละเอียดแล้ว พร้อมเดินหน้าร่างหมวด II-9 ต่อ",
-      "จัดระเบียบ Second Brain & Project Board: ย้ายไฟล์ระบบ SMC-001 เข้าโฟลเดอร์ 03_Project/pcu-service และอัปเดตฐานข้อมูล 3. PROJECT_BOARD ให้เป็นปัจจุบัน (8 โครงการ)"
-    ],
-    "actions": [
-      "พัฒนาสื่อคลิปสั้น / .gif สำหรับ MedEdu Display (EDU-001): จัดทำสื่อวิดีโอสั้นและท่าออกกำลังกายผู้สูงอายุ พร้อมวางระบบเก็บข้อมูลที่ประหยัดค่าใช้จ่าย",
-      "ร่าง SAR HA หมวด II-9 (HA-001): รวบรวม Scope งานจากแต่ละฝ่ายและร่วมกับพี่นิกจัดทำหมวด II-9 ให้สมบูรณ์ (หลังเดินทางกลับจากเวียดนาม 6–9 ธ.ค.)",
-      "ติดตามโครงการค้างส่ง (COC-001, TM-001): ติดตามผลทดสอบ KPI/แบบประเมิน Smart COC กับทีม IT และทดสอบ Flow นัดหมายส่งยา Telemedicine ตามโซน รพ.สต."
-    ]
+    "subtitle": "2026-12-11_SYS_Weekly-Work-W50 • สังเคราะห์จาก Living Weekly File",
+    "bottlenecks": [],
+    "wins": [],
+    "actions": []
   }
 }
