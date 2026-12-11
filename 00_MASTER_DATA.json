@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 21:45:47",
+    "last_updated": "2026-12-11 22:16:53",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
       "trigger": "time",
-      "synced_at": "2026-12-11 21:45:47",
-      "build_ms": 22013,
+      "synced_at": "2026-12-11 22:16:53",
+      "build_ms": 85735,
       "email_source": "master_doc_fallback",
       "source": {
-        "master_doc_updated": "2026-12-11T14:43:27.467Z",
+        "master_doc_updated": "2026-12-11T15:06:41.915Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 803,
+        "note_inbox": 813,
         "email_digest": 18,
         "weekly_days": 7
       },
@@ -1730,6 +1730,96 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-11",
+      "source_file": "PC _ Integrated care_wsh2 FM_67.pdf",
+      "origin": "lecture",
+      "topic": "Primary Care Cluster (PCC), people-centered integrated care & interprofessional roles",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1rY0FBX3DRQA1B3aUIiyIZv71KwtYG8AA/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "RM_vitaminD_Pasiri.pdf",
+      "origin": "lecture",
+      "topic": "Risk management case on vitamin D testing & discontinuation in osteopenia/CKD",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1zMmM5StZ5trhlZVcf0eJtbHeqfUEoUIv/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "โรคที่เกิดจากการประกอบอาชีพ_อ.ภานุมาศ 68.pdf",
+      "origin": "lecture",
+      "topic": "Occupational & environmental illnesses in Family Medicine practice",
+      "processed": "Y",
+      "links_to": "Occmed",
+      "doc_url": "https://drive.google.com/file/d/1RKJxPafmaXm4SpWawR_9E7bCw5qmsTnO/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Somatic symptom disorder.pdf",
+      "origin": "lecture",
+      "topic": "Somatic symptom and related disorders diagnosis & primary care management",
+      "processed": "Y",
+      "links_to": "Psychiatry",
+      "doc_url": "https://drive.google.com/file/d/1V-gbvTlgKi74DeGiCYz1EI4_ly1bKZRy/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "เครื่องช่วยหายใจ (Ventilator) พจนีย์.pdf",
+      "origin": "lecture",
+      "topic": "Home ventilator types (CPAP/BiPAP/VCV), modes & home care complications",
+      "processed": "Y",
+      "links_to": "Internal medicine",
+      "doc_url": "https://drive.google.com/file/d/1sUXCJkwkcsPGZwxNKA5EUX2mST0qoI0W/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Patient safety (2).pdf",
+      "origin": "lecture",
+      "topic": "3P safety framework & SIMPLE patient/personnel/people safety goals",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1TcMR9NqJJF6TGYmeNzWZBHNJt19aS-S6/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "การดูแลสุขภาพผู้สูงอายุด้วยศาสตร์การแพทย์ R1วิฐิตา.pdf",
+      "origin": "lecture",
+      "topic": "Geriatric syndromes & Thai traditional medicine procedures for elderly care",
+      "processed": "Y",
+      "links_to": "Geriatric Care",
+      "doc_url": "https://drive.google.com/file/d/13myVXWbFZrGYmPwMopRcVjt8jinmmHLW/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Epidemiology (outbreak control).pdf",
+      "origin": "lecture",
+      "topic": "Field epidemiology, steps of outbreak investigation & disease surveillance",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1iIXolpvEu5Y-1UlIntr9ntTfqlPnyRyg/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Wound care.pdf",
+      "origin": "lecture",
+      "topic": "Wound care classification, wound bed preparation & modern dressings",
+      "processed": "Y",
+      "links_to": "Surgery",
+      "doc_url": "https://drive.google.com/file/d/1OjiWUqpmbAoUEl6gMYXQJFwL30W9L0_Z/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "MI in health care.pdf",
+      "origin": "lecture",
+      "topic": "Motivational interviewing in health care, stage of change & DARN change talk",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1zLf4nPMu7QTcbYqofQ9jHSdQP4hSPUB3/view?usp=drivesdk"
+    },
     {
       "captured": "2026-12-11",
       "source_file": "1st prevent Cervical Cancer.pdf",
