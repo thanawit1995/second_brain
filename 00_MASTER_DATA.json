@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-11 21:25:36",
+    "last_updated": "2026-12-11 21:45:47",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.1",
       "trigger": "time",
-      "synced_at": "2026-12-11 21:25:36",
-      "build_ms": 11323,
+      "synced_at": "2026-12-11 21:45:47",
+      "build_ms": 22013,
       "email_source": "master_doc_fallback",
       "source": {
-        "master_doc_updated": "2026-12-11T14:19:22.463Z",
+        "master_doc_updated": "2026-12-11T14:43:27.467Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T08:37:13.609Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 793,
+        "note_inbox": 803,
         "email_digest": 18,
         "weekly_days": 7
       },
@@ -1732,6 +1732,96 @@
   "note_inbox": [
     {
       "captured": "2026-12-11",
+      "source_file": "1st prevent Cervical Cancer.pdf",
+      "origin": "lecture",
+      "topic": "Primary prevention of cervical cancer, HPV vaccination & RTCOG/ACS screening",
+      "processed": "Y",
+      "links_to": "OB-GYN",
+      "doc_url": "https://drive.google.com/file/d/1zOTm4Bm4EoTXYwHom9Y-tPcrLYKlyS6x/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "How Herbal Medicines Affect Liver and Kidney.pdf",
+      "origin": "lecture",
+      "topic": "Mechanisms of herbal-induced liver injury (HILI) and nephrotoxicity",
+      "processed": "Y",
+      "links_to": "Alternative medicine",
+      "doc_url": "https://drive.google.com/file/d/1xFirz7Oz_9mIbgEIaZ6CrRmGAdPjK2xg/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Lighting Up DM Care.pdf",
+      "origin": "lecture",
+      "topic": "Systematic diabetes mellitus care pathway, complication screening & medication selection",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1d7x9TzLkv1kvtWg547rS-_nwMdsExw8X/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "PDF_การแพทย์ทางเลือก_แพทย์ประจำบ้าน.pdf",
+      "origin": "lecture",
+      "topic": "Complementary and alternative medicine (CAM) & acupuncture in cancer care",
+      "processed": "Y",
+      "links_to": "Alternative medicine",
+      "doc_url": "https://drive.google.com/file/d/1zYv23-CBnR0gekVJMhuH_U4N-0Os1H4x/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Complication from Cannabis.pdf",
+      "origin": "lecture",
+      "topic": "Cannabis complications (acute intoxication, RCVS, CHS) & clinical management",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1G-fkE6ag4l2L1dZGP4sR0EnHjys5L9eo/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Topic_ osteoporosis-2.pdf",
+      "origin": "lecture",
+      "topic": "Osteoporosis diagnosis, DXA BMD T-score, FRAX score & fracture risk stratification",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1yo_KeJ7wybB_wiZM1amF0TL96hcBD035/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Motivation Interview.pdf",
+      "origin": "lecture",
+      "topic": "Motivational interviewing (MI) principles, spirit (CCEA), RULE & OARS skills",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1JaYo6PMWTNvKBMukNZQU7tDSrfU-P-bc/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Ethical and Laws .pdf",
+      "origin": "lecture",
+      "topic": "Medical ethics, Thai Primary Health System Act B.E. 2562 & laws for Family Physicians",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1qgDEatJMCSXgJxkV0sQCQ_TLV-CxHsdV/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "Medical Advice for Commercial Air Travel.pdf",
+      "origin": "lecture",
+      "topic": "Fit-to-fly medical advice for commercial air travel across health conditions",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1jUklM6vv7_qMs-xnMxWmggTB8-1Bhmpy/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
+      "source_file": "เอกสารประกอบการฝึกปฏิบัติงาน ENT.pdf",
+      "origin": "lecture",
+      "topic": "Family Medicine residency ENT rotation curriculum & objectives (CMU)",
+      "processed": "Y",
+      "links_to": "ENT",
+      "doc_url": "https://drive.google.com/file/d/1mRiVxZEgr2ZpBjcE6uH-kYE8s5V_eZfJ/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-11",
       "source_file": "topic-HN-malignant neoplasm of oropharynx and HPV infection in head and neck-orapan.pdf",
       "origin": "lecture",
       "topic": "Malignant neoplasm of oropharynx and HPV infection in head and neck",
@@ -2309,11 +2399,10 @@
     {
       "captured": "2026-11-15",
       "source_file": "lumbar CSF 4th year.pdf",
-      "origin": "notability",
-      "topic": "Lecture slides on lumbar puncture and CSF analysis (CMU)",
-      "processed": "Y",
-      "links_to": "Internal medicine",
-      "doc_url": "https://drive.google.com/file/d/1Cy-JmRDHm6eCCuRp5LS6h0xTdTnWF_Ap/view?usp=drivesdk"
+      "origin": "Lecture slides on lumbar puncture and CSF analysis (CMU)",
+      "topic": "Y",
+      "processed": "Internal medicine",
+      "links_to": "https://drive.google.com/file/d/1Cy-JmRDHm6eCCuRp5LS6h0xTdTnWF_Ap/view?usp=drivesdk"
     },
     {
       "captured": "2026-11-15",
