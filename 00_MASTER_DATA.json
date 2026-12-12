@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-12 09:15:40",
+    "last_updated": "2026-12-12 11:55:39",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-12 09:15:40",
-      "build_ms": 15113,
+      "synced_at": "2026-12-12 11:55:39",
+      "build_ms": 14587,
       "email_source": "dedicated_doc",
       "source": {
-        "master_doc_updated": "2026-12-12T02:07:02.458Z",
+        "master_doc_updated": "2026-12-12T04:48:23.415Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T23:49:11.917Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 823,
+        "note_inbox": 833,
         "email_digest": 21,
         "weekly_days": 7
       },
@@ -1730,6 +1730,96 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-12",
+      "source_file": "คำแนะนำการให้เกลือแร่ทางปาก (ORS).pdf",
+      "origin": "notability",
+      "topic": "Oral rehydration solution (ORS) advice sheet for parents of pediatric patients",
+      "processed": "Y",
+      "links_to": "Pediatrics",
+      "doc_url": "https://drive.google.com/file/d/1TspcRG6QdY8igX1QAHwFEg3DiF3_5ie-/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "A ก3 U Cath Male FINAL V 1.0.pdf",
+      "origin": "notability",
+      "topic": "CMU/CEWBA workplace-based assessment form for male urethral catheterization",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1JF3vb_xM7UO2SXBZKhKafUs0G-D39ngX/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "advice chickenpox 2019 RR_TAS.pdf",
+      "origin": "notability",
+      "topic": "Chickenpox patient advice & contact management sheet (2019)",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1MgfH9wU6SSAj9Q9F9hX-fgBO1SZKgsiF/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Thoracocentesis.pdf",
+      "origin": "notability",
+      "topic": "Pleural effusion & thoracocentesis procedure notes with Light's criteria",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1WfbZ1Fo7Cd5n6-6r0BNf4JVLmDUdSv5c/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "subcutaneous inj_manual.pdf",
+      "origin": "notability",
+      "topic": "Subcutaneous injection manual (Apr 2558)",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/17Rbk4ftM9vJT9wxwXGFT2q0mOjb_4pCk/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "NLE 3 communication.pdf",
+      "origin": "notability",
+      "topic": "Medical communication skills guide for NLE 3 exam",
+      "processed": "Y",
+      "links_to": "others",
+      "doc_url": "https://drive.google.com/file/d/1hu7jv3rvuAihzgxDHRkHlsx0D2uTGvK5/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Template_RDU.pdf",
+      "origin": "notability",
+      "topic": "KPI Template 205 Rational Drug Use (RDU) & AMR control in hospital/PCU",
+      "processed": "Y",
+      "links_to": "Medical guideline",
+      "doc_url": "https://drive.google.com/file/d/1Nq0XOPEaC4hC_mYctqeigaoWp_zoqMxu/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "แนวทางการปรึกษาเกี่ยวกับวัคซีนโควิท รพ.หันคา 06_06_64.pdf",
+      "origin": "notability",
+      "topic": "Hanka Hospital COVID-19 vaccine (Sinovac/AZ) consultation guideline (Jun 2564, archived)",
+      "processed": "Y",
+      "links_to": "99_Archive",
+      "doc_url": "https://drive.google.com/file/d/1MqTyHQL7mq5WpjJHEWbscrFneo1nOexp/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "การป้องกันการติดเชื้อดื้อยาด้านจุลชีพในโรงพยาบาล.pdf",
+      "origin": "notability",
+      "topic": "Bamrasnaradura Institute antimicrobial-resistant infection prevention guideline in hospitals (May 2562)",
+      "processed": "Y",
+      "links_to": "Medical guideline",
+      "doc_url": "https://drive.google.com/file/d/1EPEu_9p0F7pcx398JbttgRUmS3gMwlga/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "แนวปฏิบัติเพื่อป้องกันเพื่อปัองกันควบคุ.pdf",
+      "origin": "notability",
+      "topic": "Bamrasnaradura Institute hospital infection prevention & control guideline (Aug 2563)",
+      "processed": "Y",
+      "links_to": "Medical guideline",
+      "doc_url": "https://drive.google.com/file/d/1TZ_sONqQwRlPbjXYANqIpZLVHsRkYz-C/view?usp=drivesdk"
+    },
     {
       "captured": "2026-12-11",
       "source_file": "Diabetic dyslipidemia.pdf",
