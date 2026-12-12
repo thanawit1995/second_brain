@@ -383,7 +383,7 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.1|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.2|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -778,6 +778,68 @@ test('Level 2B: getLatestWeeklyFile_ prefers current week over pre-created futur
   assert.strictEqual(env.sandbox.getLatestWeeklyFile_(new Date('2026-12-13T23:30:00+07:00')).getName(), '2026-12-11_SYS_Weekly-Work-W50');
   // Monday W51 morning (2026-12-14 00:10 ICT) -> switches to W51 automatically
   assert.strictEqual(env.sandbox.getLatestWeeklyFile_(new Date('2026-12-14T00:10:00+07:00')).getName(), '2026-12-18_SYS_Weekly-Work-W51');
+});
+
+test('Level 1A: PROJECT_BOARD normalizers fix domain, phase, blocker, dates, impact, and skip blank rows', () => {
+  const master = syntheticMaster();
+  const projHeader = ['proj_id', 'name', 'domain', 'phase', 'stakeholder', 'blocker', 'next_action', 'due', 'last_update', 'impact', 'doc_url'];
+  master.body.content.push(table([
+    projHeader,
+    ['', '', '', '', '', '', '', '', '', '', ''],
+    ['tm-001', 'Telemedicine Flow', 'telemed', 'In-Progress', 'ทีมเภสัช', 'None', 'ทดสอบส่งยา', '2569-12-20', '12/12/2026', 'high', '-'],
+    ['pal-001', 'Palliative Protocol', 'palliative', 'Completed', 'ทีม PC', 'ไม่มีปัญหา', 'ติดตามผล', '-', '2026-12-11', 'mid', 'https://docs.google.com/document/d/PAL1/edit']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+
+  assert.strictEqual(out.project_board.length, 4, 'blank row skipped, 2 existing + 2 new');
+  const tm = out.project_board.find(p => p.proj_id === 'TM-001');
+  assert.ok(tm, 'proj_id uppercased to TM-001');
+  assert.strictEqual(tm.domain, 'telemedicine');
+  assert.strictEqual(tm.phase, 'in-progress');
+  assert.strictEqual(tm.blocker, '-');
+  assert.strictEqual(tm.due, '2026-12-20');
+  assert.strictEqual(tm.last_update, '2026-12-12');
+  assert.strictEqual(tm.impact, 'High');
+
+  const pal = out.project_board.find(p => p.proj_id === 'PAL-001');
+  assert.ok(pal);
+  assert.strictEqual(pal.phase, 'done');
+  assert.strictEqual(pal.blocker, '-');
+  assert.strictEqual(pal.due, '-');
+  assert.strictEqual(pal.impact, 'Medium');
+
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('telemed')));
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('In-Progress')));
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('พ.ศ.')));
+});
+
+test('Level 1A: PROJECT_BOARD smart dedupe merges duplicate proj_id rows and clears resolved blocker', () => {
+  const master = syntheticMaster();
+  const projHeader = ['proj_id', 'name', 'domain', 'phase', 'stakeholder', 'blocker', 'next_action', 'due', 'last_update', 'impact', 'doc_url'];
+  master.body.content.push(table([
+    projHeader,
+    ['COC-001', 'Smart COC', 'pcu-service', 'in-progress', 'ทีม IT, พยาบาลชุมชน', 'ติดลิงก์', 'ส่ง KPI', '2026-11-30', '2026-11-28', 'High', 'https://docs.google.com/document/d/COC1/edit'],
+    ['COC-001', '-', 'pcu-service', 'done', '-', 'None', 'ปิดโครงการ', '-', '2026-12-12', 'High', '-']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+
+  const coc = out.project_board.filter(p => p.proj_id === 'COC-001');
+  assert.strictEqual(coc.length, 1);
+  assert.strictEqual(coc[0].name, 'Smart COC');
+  assert.strictEqual(coc[0].stakeholder, 'ทีม IT, พยาบาลชุมชน');
+  assert.strictEqual(coc[0].doc_url, 'https://docs.google.com/document/d/COC1/edit');
+  assert.strictEqual(coc[0].phase, 'done');
+  assert.strictEqual(coc[0].blocker, '-');
+  assert.strictEqual(coc[0].next_action, 'ปิดโครงการ');
+  assert.strictEqual(coc[0].due, '2026-11-30');
+  assert.strictEqual(coc[0].last_update, '2026-12-12');
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('พบ proj_id ซ้ำใน PROJECT_BOARD: COC-001')));
 });
 
 if (process.env.FIXTURE_DIR) {

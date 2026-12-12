@@ -1,15 +1,15 @@
 /**
  * ============================================================================
- * SECOND BRAIN AUTO-SYNC & WORKFLOW AUTOMATION (v6.1 - Defensive Sync + Auto Docs)
+ * SECOND BRAIN AUTO-SYNC & WORKFLOW AUTOMATION (v6.1.2 - Defensive Sync + Auto Docs)
  * อ่าน 00_MASTER_LOG_DB + 00_EMAIL_DIGEST_LATEST (หรือ fallback Section 7)
  * + ไฟล์ Living Weekly ล่าสุด → Normalize & ตรวจ Guardrail → รวมกับประวัติ Base
  * → Push ขึ้น GitHub (00_MASTER_DATA.json)
  *
- * สิ่งที่เพิ่มใน v6.1:
+ * สิ่งที่เพิ่มใน v6.1 / v6.1.2:
  *  [ระดับ 1 - Defensive Sync]
  *   1) Normalize ค่าที่ LLM อาจเขียนผิดรูป: "30 ราย"/"~25" → "30"/"25", วันที่ พ.ศ./DD-MM-YYYY → ISO,
- *      "ใช่"/"ไม่มี" → Y/N
- *   2) Smart Field-Level Merge สำหรับวันที่ซ้ำใน BRIEF_LOG (ไม่ให้แถวช่วงบ่ายที่มีช่อง 0/- ทับยอดเช้า)
+ *      "ใช่"/"ไม่มี" → Y/N, และ PROJECT_BOARD (domain telemed→telemedicine, phase lowercase, blocker None→-)
+ *   2) Smart Field-Level Merge สำหรับวันที่ซ้ำใน BRIEF_LOG และ proj_id ซ้ำใน PROJECT_BOARD
  *   3) 3x3 Parser รองรับทั้งหัวข้ออังกฤษและไทย
  *   4) Regression Guardrail: ยกเลิกการ Push อัตโนมัติหากตารางหลักลดฮวบผิดปกติ + บันทึก warnings
  *  [ระดับ 2 - แยก Email Doc & สร้าง Weekly Doc อัตโนมัติ]
@@ -22,7 +22,7 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.1.1';
+const SYNC_VERSION = '6.1.2';
 const SCHEMA_VERSION = '6.1-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
@@ -487,6 +487,101 @@ function dedupeLiveBriefLog_(rows, warnings) {
   return order.map(function (d) { return byDate[d]; }).concat(noDate);
 }
 
+function normalizeProjectDomain_(raw, warnings, ctx) {
+  const s = cleanDocValue_(raw).toLowerCase();
+  if (!s) return '';
+  if (s === 'telemed') {
+    if (warnings) warnings.push((ctx || 'PROJECT_BOARD') + '.domain: แปลง "telemed" → "telemedicine"');
+    return 'telemedicine';
+  }
+  return s;
+}
+
+function normalizeProjectPhase_(raw, warnings, ctx) {
+  const s = cleanDocValue_(raw);
+  if (!s) return '';
+  let mapped = s.toLowerCase();
+  if (/^(?:in[\s_-]*progress|กำลังดำเนินการ)$/i.test(s)) mapped = 'in-progress';
+  else if (/^(?:done|completed?|เสร็จสิ้น|เสร็จแล้ว)$/i.test(s)) mapped = 'done';
+  else if (/^(?:blocked|ติดขัด|ติดปัญหา)$/i.test(s)) mapped = 'blocked';
+  else if (/^(?:planning|plan|วางแผน)$/i.test(s)) mapped = 'planning';
+  else if (/^(?:pilot|ทดลองใช้)$/i.test(s)) mapped = 'pilot';
+  else if (/^(?:dropped|cancelled|canceled|ยกเลิก)$/i.test(s)) mapped = 'dropped';
+
+  if (mapped !== s && warnings) {
+    warnings.push((ctx || 'PROJECT_BOARD') + '.phase: แปลง "' + s + '" → "' + mapped + '"');
+  }
+  return mapped;
+}
+
+function normalizeProjectImpact_(raw) {
+  const s = cleanDocValue_(raw);
+  if (!s) return '';
+  if (/^(?:high|สูง)$/i.test(s)) return 'High';
+  if (/^(?:med(?:ium)?|mid|กลาง|ปานกลาง)$/i.test(s)) return 'Medium';
+  if (/^(?:low|ต่ำ)$/i.test(s)) return 'Low';
+  return s;
+}
+
+function normalizeProjectBlocker_(raw) {
+  const s = cleanDocValue_(raw);
+  if (!s || /^(?:-|none|n\/a|nil|ไม่มี|ไม่มีอุปสรรค|ไม่มีปัญหา)$/i.test(s)) return '-';
+  return s;
+}
+
+function normalizeProjectRow_(row, warnings) {
+  const out = Object.assign({}, row);
+  if (!out.proj_id && out.project_id) {
+    out.proj_id = out.project_id;
+    delete out.project_id;
+  }
+  out.proj_id = cleanDocValue_(out.proj_id).toUpperCase();
+  const ctx = out.proj_id ? ('PROJECT_BOARD[' + out.proj_id + ']') : 'PROJECT_BOARD';
+  out.domain = normalizeProjectDomain_(out.domain, warnings, ctx);
+  out.phase = normalizeProjectPhase_(out.phase, warnings, ctx);
+  out.impact = normalizeProjectImpact_(out.impact);
+  out.blocker = normalizeProjectBlocker_(out.blocker);
+
+  const rawDue = cleanDocValue_(out.due);
+  out.due = (!rawDue || isPlaceholder_(rawDue)) ? '-' : normalizeIsoDate_(rawDue, warnings, ctx + '.due');
+
+  const rawUpd = cleanDocValue_(out.last_update);
+  out.last_update = (!rawUpd || isPlaceholder_(rawUpd)) ? '-' : normalizeIsoDate_(rawUpd, warnings, ctx + '.last_update');
+
+  return out;
+}
+
+/** รวมแถว proj_id ซ้ำใน PROJECT_BOARD โดยเก็บค่าที่ไม่ว่างและอัปเดตสถานะล่าสุด */
+function dedupeProjectBoard_(rows, warnings) {
+  const byId = {};
+  const order = [];
+  const noId = [];
+
+  (rows || []).forEach(function (r) {
+    if (!r.proj_id) { noId.push(r); return; }
+    if (!(r.proj_id in byId)) {
+      order.push(r.proj_id);
+      byId[r.proj_id] = Object.assign({}, r);
+      return;
+    }
+    if (warnings) warnings.push('พบ proj_id ซ้ำใน PROJECT_BOARD: ' + r.proj_id + ' (รวมข้อมูลแถวล่าสุดให้อัตโนมัติ)');
+    const base = byId[r.proj_id];
+    const prevUpdate = base.last_update || '';
+
+    if (!isPlaceholder_(r.blocker)) {
+      base.blocker = r.blocker;
+    } else if (r.blocker === '-' && (r.phase === 'done' || (r.last_update && r.last_update !== '-' && r.last_update >= prevUpdate))) {
+      base.blocker = '-';
+    }
+
+    ['name', 'domain', 'phase', 'stakeholder', 'next_action', 'due', 'last_update', 'impact', 'doc_url'].forEach(function (k) {
+      if (!isPlaceholder_(r[k])) base[k] = r[k];
+    });
+  });
+
+  return order.map(function (id) { return byId[id]; }).concat(noId);
+}
+
 /* ============================================================================
  * MASTER DB & EMAIL PARSERS
  * ========================================================================== */
@@ -591,6 +686,11 @@ function extractMasterData_(doc, warnings) {
   if (out.brief_log.length) {
     out.brief_log = dedupeLiveBriefLog_(out.brief_log.map(function (r) {
       return normalizeBriefRow_(r, warnings);
+    }), warnings);
+  }
+  if (out.project_board.length) {
+    out.project_board = dedupeProjectBoard_(out.project_board.map(function (r) {
+      return normalizeProjectRow_(r, warnings);
     }), warnings);
   }
   out.note_inbox_recent = (out.note_inbox_recent || []).map(function (n) {

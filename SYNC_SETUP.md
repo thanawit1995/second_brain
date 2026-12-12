@@ -1,15 +1,16 @@
-# คู่มือติดตั้งและดูแลระบบซิงก์ Second Brain (Apps Script v6.1)
+# คู่มือติดตั้งและดูแลระบบซิงก์ Second Brain (Apps Script v6.1.2)
 
-## 1. ภาพรวมความสามารถ (v6.0 + v6.1)
+## 1. ภาพรวมความสามารถ (v6.0 + v6.1.2)
 
 ### จุดคอขวดเดิมที่แก้ไขแล้วใน v6.0
 1. **Google Docs API (`Docs.Documents.get`)**: อ่าน `00_MASTER_LOG_DB` และไฟล์ Living Weekly เพียง **1 request ต่อเอกสาร** พร้อม `DOCS_FIELDS` mask และดึง Hyperlink/Smart Chip (`richLink`) ในรอบเดียว ลดเวลาจาก 5–6 นาทีเหลือเพียง **~5 วินาที**
 2. **Retry + Exponential Backoff**: รองรับทั้ง `Docs.Documents.get` และ `UrlFetchApp` (GitHub API) พร้อม auto-refresh SHA และ `LockService` + Time Budget
 3. **ตาราง Weekly 9 คอลัมน์ & ตารางแตกส่วน**: อ่านคอลัมน์ตามชื่อหัวตาราง (ไม่หลุด `N / N` อีก) และรวมตารางที่แตกเป็นหลายส่วนอัตโนมัติ
 
-### เกราะป้องกันและระบบอัตโนมัติที่เพิ่มใน v6.1
+### เกราะป้องกันและระบบอัตโนมัติที่เพิ่มใน v6.1 – v6.1.2
 - **ระดับ 1 (Defensive Sync + Guardrail)**:
   - Normalize ค่าอัตโนมัติเมื่อ LLM เขียนผิดรูป: `"30 ราย"` / `"~25"` → `"30"` / `"25"`, วันที่ พ.ศ./`DD/MM/YYYY` → ISO `YYYY-MM-DD`, `"ใช่"`/`"ไม่มี"` → `Y`/`N`
+  - **PROJECT_BOARD Defensive Sync (v6.1.2)**: Normalize `due`/`last_update` → ISO `YYYY-MM-DD`, `phase` → ตัวพิมพ์เล็ก (`in-progress`, `done`, ...), `domain` (`telemed` → `telemedicine`), `blocker` (`None`/`ไม่มีปัญหา` → `-`) และรวมแถว `proj_id` ซ้ำอัตโนมัติ
   - Smart Field-Level Merge เมื่อวันเดียวกันใน `BRIEF_LOG` มีแถวซ้ำ (ไม่ให้ช่อง `0`/`-` จากแถวช่วงบ่ายทับยอดเช้า)
   - 3x3 Parser รองรับทั้งหัวข้ออังกฤษและไทย
   - **Regression Guardrail**: ยกเลิกการ Push อัตโนมัติหากตารางหลักลดฮวบผิดปกติ (เช่น เหลือ `0` หรือหายเกิน 50%) พร้อมบันทึกคำเตือนใน `metadata.sync.warnings` แสดงบนหน้าเว็บ `index.html` v9.9.7
@@ -19,7 +20,7 @@
 
 ---
 
-## 2. ขั้นตอนอัปเกรด Google Apps Script (`Second_brain` → v6.1)
+## 2. ขั้นตอนอัปเกรด Google Apps Script (`Second_brain` → v6.1.2)
 
 เปิดโปรเจกต์ Apps Script:  
 `https://script.google.com/d/1FaPqFyamTXQeBYQhbfSr3xcgOygP--lJr0wUnowzNFChBjb5em16reZ-/edit`
@@ -52,14 +53,15 @@
 
 ---
 
-## 3. อัปเดต Gemini Scheduled Prompts (6 ไฟล์) และ Skill (`@master-log-recorder`)
+## 3. อัปเดต Gemini Scheduled Prompts (6 ไฟล์) และ Skills (`@master-log-recorder`, `@project-log-recorder`, `@inbox-triage`)
 
 ชุด Prompt และ Skill ฉบับปรับปรุง (Schema-Locked) อยู่ในโฟลเดอร์ [`prompts/`](prompts/):
 
 | ไฟล์ | ประเภท / Schedule ใน Gemini | หมายเหตุสำคัญ |
 |---|---|---|
 | [`skill_master_log_recorder.md`](prompts/skill_master_log_recorder.md) | Skill (`@master-log-recorder`) | เช็คไฟล์ Weekly ที่สร้างไว้ก่อน, ล็อก 9/13 คอลัมน์, Update-in-Place, ตรวจ 4 ข้อหลังเขียน |
-| [`skill_inbox_triage.md`](prompts/skill_inbox_triage.md) | Skill (`@inbox-triage`) | ย้ายไฟล์ตามตาราง 23 หมวดใน `05_Reference`, ผูกเข้า Gemini Notebook ชื่อเดียวกัน, ลง `6. NOTE_INBOX_LOG` |
+| [`skill_project_log_recorder.md`](prompts/skill_project_log_recorder.md) / [`SKILL.md`](prompts/project-log-recorder/SKILL.md) | Skill (`@project-log-recorder`) | บันทึก Rolling Log รายไตรมาส (`YYYYQx_SYS_ROLLING`), `3. PROJECT_BOARD` 11 คอลัมน์ และไฟล์ใน `03_Project/` |
+| [`skill_inbox_triage.md`](prompts/skill_inbox_triage.md) / [`SKILL.md`](prompts/inbox-triage/SKILL.md) | Skill (`@inbox-triage`) | ย้ายไฟล์ตามตาราง 23 หมวดใน `05_Reference`, ผูกเข้า Gemini Notebook ชื่อเดียวกัน, ลง `6. NOTE_INBOX_LOG` |
 | [`01_weekly_init_reminder.txt`](prompts/01_weekly_init_reminder.txt) | Prompt เช้าวันจันทร์ | ตรวจไฟล์ที่ Apps Script สร้างไว้ก่อน ไม่สร้างซ้ำ |
 | [`02_check_morning_patient_volume.txt`](prompts/02_check_morning_patient_volume.txt) | Prompt จบตรวจเช้า (~12:00) | ล็อก Update-in-Place, ตัวเลขล้วน, ISO `YYYY-MM-DD`, `Y`/`N` |
 | [`03_conduct_daily_work_debrief.txt`](prompts/03_conduct_daily_work_debrief.txt) | Prompt ปิดวันช่วงบ่าย (~16:30) | ล็อก Update-in-Place ห้ามทับยอดเช้า |
