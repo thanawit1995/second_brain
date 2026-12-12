@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-12 11:55:39",
+    "last_updated": "2026-12-12 17:15:55",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-12 11:55:39",
-      "build_ms": 14587,
+      "synced_at": "2026-12-12 17:15:55",
+      "build_ms": 30402,
       "email_source": "dedicated_doc",
       "source": {
-        "master_doc_updated": "2026-12-12T04:48:23.415Z",
+        "master_doc_updated": "2026-12-12T10:05:46.845Z",
         "weekly_doc": "2026-12-11_SYS_Weekly-Work-W50",
         "weekly_doc_updated": "2026-12-11T10:06:15.165Z",
         "email_doc_updated": "2026-12-11T23:49:11.917Z"
@@ -23,7 +23,7 @@
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
-        "note_inbox": 833,
+        "note_inbox": 843,
         "email_digest": 21,
         "weekly_days": 7
       },
@@ -1730,6 +1730,96 @@
     }
   ],
   "note_inbox": [
+    {
+      "captured": "2026-12-12",
+      "source_file": "FAMMED เล่ม-1.pdf",
+      "origin": "literature",
+      "topic": "CMU Family Practice revised textbook (Vol. 1)",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/13S2pmCVNAe1iEQpOaUXer_uSh9gtbizx/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Parkinson’s Disease R3thanasan.pdf",
+      "origin": "lecture",
+      "topic": "Parkinson's disease MDS diagnostic criteria, staging, and pharmacotherapy slides",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1uUGDqZKj6uTXaHjvJQ81StgOVxc_rRxm/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "MI อ.สุรินทร์.pdf",
+      "origin": "lecture",
+      "topic": "Motivational interviewing (MI) foundations and ambivalence management handout",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/15nAMbWG_06TUBc-xeN4Inx2HDdE7t5PN/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "home visit for resident fammed handout.pdf",
+      "origin": "lecture",
+      "topic": "Home health care, physician roles, and home visit process handout",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1sS4up9RXV2IuRShf7PDfqghN4lDKRZWa/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "PCM ป. ชั้นสูง(ให้เพื่อน).pdf",
+      "origin": "lecture",
+      "topic": "Patient-centered medicine (PCM) six components and clinical outcomes review",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1L5XttJBUC-Rw7hc5UeRwgj0fmRxeSvmG/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Special population ป บัณฑิต.pdf",
+      "origin": "lecture",
+      "topic": "Primary care and Vinaya-compliant clinical care for Buddhist monks",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/18N-6I2mf9FTFhSe6HxNrwzfF1_NNvWyz/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Menopause (2).pdf",
+      "origin": "lecture",
+      "topic": "Menopause diagnosis, symptoms, MHT, and non-hormonal management slides",
+      "processed": "Y",
+      "links_to": "OB-GYN",
+      "doc_url": "https://drive.google.com/file/d/1vbz1iMHbQN78YvfRolM4jIfUmE51uk-E/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "ECHO SRD (April 2025).pdf",
+      "origin": "lecture",
+      "topic": "Tobacco use disorder, nicotine withdrawal, and e-cigarette cessation lecture slides",
+      "processed": "Y",
+      "links_to": "Psychiatry",
+      "doc_url": "https://drive.google.com/file/d/1FRYxkJejjwNawZRHy1GmbR1Gg0gXGj5X/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "MedicalLeadership.pdf",
+      "origin": "lecture",
+      "topic": "Medical leadership competencies and outward mindset lecture slides",
+      "processed": "Y",
+      "links_to": "Fammed knowledge",
+      "doc_url": "https://drive.google.com/file/d/1hmKOVzxVxOeywIOairmTkZQ52Ycld5Pj/view?usp=drivesdk"
+    },
+    {
+      "captured": "2026-12-12",
+      "source_file": "Guidance_for_writingaresearch_protocol_Signed.pdf",
+      "origin": "lecture",
+      "topic": "CMU IRB/IEC guidance for writing clinical research protocols",
+      "processed": "Y",
+      "links_to": "Research & EBM",
+      "doc_url": "https://drive.google.com/file/d/118VcyXO61S1-yY0bk9avXSyB5VDyFqqr/view?usp=drivesdk"
+    },
     {
       "captured": "2026-12-12",
       "source_file": "คำแนะนำการให้เกลือแร่ทางปาก (ORS).pdf",
