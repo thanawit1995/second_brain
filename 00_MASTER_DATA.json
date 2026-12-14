@@ -2,24 +2,24 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-14 14:56:24",
+    "last_updated": "2026-12-14 15:11:03",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-14 14:56:24",
-      "build_ms": 6662,
+      "synced_at": "2026-12-14 15:11:03",
+      "build_ms": 34536,
       "email_source": "dedicated_doc",
       "source": {
-        "master_doc_updated": "2026-12-13T04:24:26.701Z",
+        "master_doc_updated": "2026-12-14T07:57:48.903Z",
         "weekly_doc": "2026-12-18_SYS_Weekly-Work-W51",
         "weekly_doc_updated": "2026-12-14T07:55:55.085Z",
         "email_doc_updated": "2026-12-13T23:41:42.560Z"
       },
       "counts": {
-        "brief_log": 65,
+        "brief_log": 66,
         "project_board": 8,
         "stock_master": 20,
         "watchlist": 16,
@@ -1077,6 +1077,21 @@
       "action": "พัฒนางานระบบและเตรียมติดตามงานค้างสัปดาห์ถัดไป สรุปปิดวันสมบูรณ์ ไม่มีเวรนอกเวลา",
       "link_proj": "-",
       "doc_url": "https://docs.google.com/document/d/15PcopXdcwfFgR4BxB3dT9NjLLnmnMTEEtXo0YwzpJBs/edit"
+    },
+    {
+      "date": "2026-12-14",
+      "am_work": "รพ.สต.บ้านสวน",
+      "am_volume": "15",
+      "pm_work": "OPD GP",
+      "pm_volume": "0",
+      "overtime": "ไม่มี",
+      "ot_volume": "0",
+      "home_ward": "N",
+      "palliative": "N",
+      "issue": "(รอสรุปปิดวัน)",
+      "action": "(รอสรุปปิดวัน)",
+      "link_proj": "-",
+      "doc_url": "https://docs.google.com/document/d/13SKrc8iA2mMnTN59ObQp5aD0JOvbkTZ0kFHU4tAZ4Cw/edit"
     }
   ],
   "project_board": [
