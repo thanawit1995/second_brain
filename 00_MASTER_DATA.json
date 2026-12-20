@@ -2,20 +2,20 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-21 06:05:48",
+    "last_updated": "2026-12-21 06:15:42",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-21 06:05:48",
-      "build_ms": 22927,
+      "synced_at": "2026-12-21 06:15:42",
+      "build_ms": 17191,
       "email_source": "dedicated_doc",
       "source": {
         "master_doc_updated": "2026-12-18T09:58:05.704Z",
         "weekly_doc": "2026-12-25_SYS_Weekly-Work-W52",
-        "weekly_doc_updated": "2026-12-20T23:03:18.425Z",
+        "weekly_doc_updated": "2026-12-20T23:03:18.185Z",
         "email_doc_updated": "2026-12-19T23:24:30.233Z"
       },
       "counts": {
