@@ -2,20 +2,20 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-27 06:15:36",
+    "last_updated": "2026-12-28 06:05:35",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-27 06:15:36",
-      "build_ms": 11597,
+      "synced_at": "2026-12-28 06:05:35",
+      "build_ms": 10858,
       "email_source": "dedicated_doc",
       "source": {
         "master_doc_updated": "2026-12-25T05:42:39.611Z",
-        "weekly_doc": "2026-12-25_SYS_Weekly-Work-W52",
-        "weekly_doc_updated": "2026-12-25T10:09:28.658Z",
+        "weekly_doc": "2027-01-01_SYS_Weekly-Work-W53",
+        "weekly_doc_updated": "2026-12-27T23:03:17.868Z",
         "email_doc_updated": "2026-12-26T23:07:08.088Z"
       },
       "counts": {
@@ -9683,101 +9683,101 @@
     }
   ],
   "weekly_meta": {
-    "week_code": "W52",
-    "week_num": "W52",
-    "doc_id": "16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U",
-    "doc_title": "2026-12-25_SYS_Weekly-Work-W52",
-    "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-    "date_range": "21 – 27 ธ.ค.",
-    "date_range_short": "21 – 27 ธ.ค.",
-    "header_title": "สัปดาห์นี้ (W52: 21 – 27 ธ.ค.)"
+    "week_code": "W53",
+    "week_num": "W53",
+    "doc_id": "17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4",
+    "doc_title": "2027-01-01_SYS_Weekly-Work-W53",
+    "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+    "date_range": "28 ธ.ค. – 3 ม.ค.",
+    "date_range_short": "28 ธ.ค. – 3 ม.ค.",
+    "header_title": "สัปดาห์นี้ (W53: 28 ธ.ค. – 3 ม.ค.)"
   },
-  "weekly_doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+  "weekly_doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
   "weekly_living_schedule": [
     {
-      "date": "2026-12-21",
-      "day_label": "จันทร์ 21 ธ.ค. 2569 (2026-12-21)",
-      "short_day": "จ. 21 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "20",
+      "date": "2026-12-28",
+      "day_label": "จันทร์ 28 ธ.ค. 2569 (2026-12-28)",
+      "short_day": "จ. 28 ธ.ค.",
+      "am_work": "วันเกิดของ Nonthawat Naknin / ประชุมคณะทำงานพัฒนาระบบบริการสุขภาพ สาขา NCD เขตสุขภาพที่ 2 ครั้งที่ 2/2570 / J-บ้านสวน / PCU รพ",
+      "am_volume": "-",
+      "pm_work": "พัฒนางานระบบ / Tennis (18:00–19:00)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "Y"
+    },
+    {
+      "date": "2026-12-29",
+      "day_label": "อังคาร 29 ธ.ค. 2569 (2026-12-29)",
+      "short_day": "อ. 29 ธ.ค.",
+      "am_work": "J-บ้านสวน / PCU ริมน้ำ",
+      "am_volume": "-",
       "pm_work": "พัฒนางานระบบ",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "20",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 20 ราย | ช่วงบ่ายจัดเวลาพัฒนางานระบบ (ยังไม่ได้รับบันทึกสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
-      "palliative": "N"
+      "palliative": "Y"
     },
     {
-      "date": "2026-12-22",
-      "day_label": "อังคาร 22 ธ.ค. 2569 (2026-12-22)",
-      "short_day": "อ. 22 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "10",
-      "pm_work": "OPD GP (13:00–16:30)",
-      "pm_volume": "10",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "20",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 10 ราย, ช่วงบ่ายออกตรวจ OPD GP 10 ราย (รวม 20 ราย) | สรุปปิดวันสมบูรณ์ ไม่มีเวรนอกเวลา",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-23",
-      "day_label": "พุธ 23 ธ.ค. 2569 (2026-12-23)",
-      "short_day": "พ. 23 ธ.ค.",
-      "am_work": "รพ.สต.บ้านคลองด่าน",
-      "am_volume": "31",
-      "pm_work": "ประชุม คปสอ (13:30–15:30) / Gym (17:00–18:00)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "31",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านคลองด่าน 31 ราย | ช่วงบ่ายประชุม คปสอ (13:30–15:30) และ Gym (17:00–18:00) (ยังไม่ได้รับบันทึกสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-24",
-      "day_label": "พฤหัสบดี 24 ธ.ค. 2569 (2026-12-24)",
-      "short_day": "พฤ. 24 ธ.ค.",
-      "am_work": "PCU รพ.สท.",
-      "am_volume": "32",
-      "pm_work": "OPD LM (13:00–16:30)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "32",
-      "issue_action": "ช่วงเช้าออกตรวจ PCU รพ.สท. 32 ราย | ช่วงบ่ายออกตรวจ OPD LM (13:00–16:30) (รอยืนยันยอดบ่ายและสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-25",
-      "day_label": "ศุกร์ 25 ธ.ค. 2569 (2026-12-25)",
-      "short_day": "ศ. 25 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "45",
+      "date": "2026-12-30",
+      "day_label": "พุธ 30 ธ.ค. 2569 (2026-12-30)",
+      "short_day": "พ. 30 ธ.ค.",
+      "am_work": "P: เรือนจำ",
+      "am_volume": "-",
       "pm_work": "พัฒนางานระบบ",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "45",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 45 ราย (สูงสุดของสัปดาห์) | ช่วงบ่ายจัดเวลาพัฒนางานระบบ (รอยืนยันผลปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "Y"
+    },
+    {
+      "date": "2026-12-31",
+      "day_label": "พฤหัสบดี 31 ธ.ค. 2569 (2026-12-31)",
+      "short_day": "พฤ. 31 ธ.ค.",
+      "am_work": "พัฒนางานระบบ",
+      "am_volume": "-",
+      "pm_work": "ชัยนาท",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     },
     {
-      "date": "2026-12-26",
-      "day_label": "เสาร์ 26 ธ.ค. 2569 (2026-12-26)",
-      "short_day": "ส. 26 ธ.ค.",
+      "date": "2027-01-01",
+      "day_label": "ศุกร์ 1 ม.ค. 2570 (2027-01-01)",
+      "short_day": "ศ. 1 ม.ค.",
+      "am_work": "พัฒนางานระบบ",
+      "am_volume": "-",
+      "pm_work": "พัฒนางานระบบ",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2027-01-02",
+      "day_label": "เสาร์ 2 ม.ค. 2570 (2027-01-02)",
+      "short_day": "ส. 2 ม.ค.",
       "am_work": "วันหยุดสุดสัปดาห์",
       "am_volume": "-",
       "pm_work": "วันหยุดสุดสัปดาห์",
@@ -9786,161 +9786,122 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "-",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     },
     {
-      "date": "2026-12-27",
-      "day_label": "อาทิตย์ 27 ธ.ค. 2569 (2026-12-27)",
-      "short_day": "อา. 27 ธ.ค.",
-      "am_work": "วันหยุดสุดสัปดาห์",
+      "date": "2027-01-03",
+      "day_label": "อาทิตย์ 3 ม.ค. 2570 (2027-01-03)",
+      "short_day": "อา. 3 ม.ค.",
+      "am_work": "วันเกิดของ KnOck Zii",
       "am_volume": "-",
       "pm_work": "วันหยุดสุดสัปดาห์",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "-",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     }
   ],
   "weekly_summary_3x3": {
-    "week_code": "W52",
-    "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+    "week_code": "W53",
+    "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-12-25_SYS_Weekly-Work-W52 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [
-      {
-        "title": "ยอดผู้ป่วยช่วงบ่ายและบันทึกปิดวันค้างบางวัน",
-        "desc": "ขาดการยืนยันยอดผู้ป่วยช่วงบ่ายวันพฤหัสบดี (OPD LM) และสรุปประเด็นหน้างานของวันจันทร์ พุธ พฤหัสบดี และศุกร์ ทำให้สถิติช่วงบ่ายอาจต่ำกว่าภาระงานจริง"
-      },
-      {
-        "title": "ภาระงานตรวจช่วงเช้ากระจุกตัวสูง",
-        "desc": "สัดส่วนผู้ป่วยช่วงเช้าสูงถึง 93.2% (138/148 ราย) โดยเฉพาะวันศุกร์ที่ รพ.สต.บ้านสวน พุ่งสูงถึง 45 รายในคาบเดียว"
-      },
-      {
-        "title": "ข้อจำกัดโครงการต่อเนื่องจากกระดานงาน",
-        "desc": "โครงการ Smart COC ยังติดข้อจำกัดลิงก์ใน สอน.บัดดี้ และโครงการ Telemedicine ยังต้องบริหารเงื่อนไขรับยาภายในวันตามเกณฑ์ สปสช."
-      }
-    ],
-    "wins": [
-      {
-        "title": "บันทึกสถิติภาระงานช่วงเช้าครบ 100% ทุกวันทำงาน",
-        "desc": "เก็บข้อมูลยอดผู้ป่วยช่วงเช้าครบทั้ง 5 วัน (21–25 ธ.ค.) และเชื่อมโยงเข้าสู่ระบบ Living Weekly และฐานข้อมูลกลาง 00_MASTER_LOG_DB ต่อเนื่อง"
-      },
-      {
-        "title": "ปิดบันทึกภาระงานวันอังคารครบวงจร",
-        "desc": "ยืนยันยอดตรวจครบทั้งช่วงเช้า รพ.สต.บ้านสวน 10 ราย และช่วงบ่าย OPD GP 10 ราย รวม 20 ราย ไม่มีเวรนอกเวลา"
-      },
-      {
-        "title": "ประสานงานและจัดสรรเวลาพัฒนางานระบบต่อเนื่อง",
-        "desc": "ดำเนินภารกิจประชุม คปสอ วันพุธบ่าย และจัดสล็อตพัฒนางานระบบวันจันทร์และศุกร์บ่ายเพื่อขับเคลื่อนงานใน PROJECT_BOARD"
-      }
-    ],
-    "actions": [
-      {
-        "title": "เติมยอดค้างสัปดาห์ที่ 52 ให้สมบูรณ์",
-        "desc": "ยืนยันจำนวนผู้ป่วย OPD LM วันพฤหัสบดีที่ 24 ธ.ค. และประเด็นหน้างานของวันจันทร์ พุธ พฤหัสบดี และศุกร์ เพื่อปรับตัวเลขรวมสัปดาห์ที่ 52 ให้ครบถ้วน"
-      },
-      {
-        "title": "ขับเคลื่อนโครงการหลักที่ค้างใน PROJECT_BOARD",
-        "desc": "ติดตามการจัดทำร่าง SAR II-9 (HA-001), การส่งรายการ KPI ให้ทีม IT ทดสอบ Smart COC (COC-001) และการทดสอบ Flow ส่งยา Telemedicine (TM-001)"
-      },
-      {
-        "title": "เตรียมเปิดรอบรายงานสัปดาห์ที่ 53",
-        "desc": "วางแผนตารางงานและติดตามภาระงานช่วงปลายปี (28 ธ.ค. 2569 – 3 ม.ค. 2570) พร้อมคุมภาระงานช่วงเช้าที่มีผู้ป่วยหนาแน่นที่ รพ.สต.บ้านสวน"
-      }
-    ]
+    "subtitle": "2027-01-01_SYS_Weekly-Work-W53 • สังเคราะห์จาก Living Weekly File",
+    "bottlenecks": [],
+    "wins": [],
+    "actions": []
   },
-  "w42_doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+  "w42_doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
   "w42_living_schedule": [
     {
-      "date": "2026-12-21",
-      "day_label": "จันทร์ 21 ธ.ค. 2569 (2026-12-21)",
-      "short_day": "จ. 21 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "20",
+      "date": "2026-12-28",
+      "day_label": "จันทร์ 28 ธ.ค. 2569 (2026-12-28)",
+      "short_day": "จ. 28 ธ.ค.",
+      "am_work": "วันเกิดของ Nonthawat Naknin / ประชุมคณะทำงานพัฒนาระบบบริการสุขภาพ สาขา NCD เขตสุขภาพที่ 2 ครั้งที่ 2/2570 / J-บ้านสวน / PCU รพ",
+      "am_volume": "-",
+      "pm_work": "พัฒนางานระบบ / Tennis (18:00–19:00)",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "Y"
+    },
+    {
+      "date": "2026-12-29",
+      "day_label": "อังคาร 29 ธ.ค. 2569 (2026-12-29)",
+      "short_day": "อ. 29 ธ.ค.",
+      "am_work": "J-บ้านสวน / PCU ริมน้ำ",
+      "am_volume": "-",
       "pm_work": "พัฒนางานระบบ",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "20",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 20 ราย | ช่วงบ่ายจัดเวลาพัฒนางานระบบ (ยังไม่ได้รับบันทึกสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
-      "palliative": "N"
+      "palliative": "Y"
     },
     {
-      "date": "2026-12-22",
-      "day_label": "อังคาร 22 ธ.ค. 2569 (2026-12-22)",
-      "short_day": "อ. 22 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "10",
-      "pm_work": "OPD GP (13:00–16:30)",
-      "pm_volume": "10",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "20",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 10 ราย, ช่วงบ่ายออกตรวจ OPD GP 10 ราย (รวม 20 ราย) | สรุปปิดวันสมบูรณ์ ไม่มีเวรนอกเวลา",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-23",
-      "day_label": "พุธ 23 ธ.ค. 2569 (2026-12-23)",
-      "short_day": "พ. 23 ธ.ค.",
-      "am_work": "รพ.สต.บ้านคลองด่าน",
-      "am_volume": "31",
-      "pm_work": "ประชุม คปสอ (13:30–15:30) / Gym (17:00–18:00)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "31",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านคลองด่าน 31 ราย | ช่วงบ่ายประชุม คปสอ (13:30–15:30) และ Gym (17:00–18:00) (ยังไม่ได้รับบันทึกสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-24",
-      "day_label": "พฤหัสบดี 24 ธ.ค. 2569 (2026-12-24)",
-      "short_day": "พฤ. 24 ธ.ค.",
-      "am_work": "PCU รพ.สท.",
-      "am_volume": "32",
-      "pm_work": "OPD LM (13:00–16:30)",
-      "pm_volume": "-",
-      "overtime": "-",
-      "ot_volume": "-",
-      "total": "32",
-      "issue_action": "ช่วงเช้าออกตรวจ PCU รพ.สท. 32 ราย | ช่วงบ่ายออกตรวจ OPD LM (13:00–16:30) (รอยืนยันยอดบ่ายและสรุปปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
-      "home_ward": "N",
-      "palliative": "N"
-    },
-    {
-      "date": "2026-12-25",
-      "day_label": "ศุกร์ 25 ธ.ค. 2569 (2026-12-25)",
-      "short_day": "ศ. 25 ธ.ค.",
-      "am_work": "รพ.สต.บ้านสวน",
-      "am_volume": "45",
+      "date": "2026-12-30",
+      "day_label": "พุธ 30 ธ.ค. 2569 (2026-12-30)",
+      "short_day": "พ. 30 ธ.ค.",
+      "am_work": "P: เรือนจำ",
+      "am_volume": "-",
       "pm_work": "พัฒนางานระบบ",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
-      "total": "45",
-      "issue_action": "ช่วงเช้าออกตรวจ รพ.สต.บ้านสวน 45 ราย (สูงสุดของสัปดาห์) | ช่วงบ่ายจัดเวลาพัฒนางานระบบ (รอยืนยันผลปิดวัน)",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "Y"
+    },
+    {
+      "date": "2026-12-31",
+      "day_label": "พฤหัสบดี 31 ธ.ค. 2569 (2026-12-31)",
+      "short_day": "พฤ. 31 ธ.ค.",
+      "am_work": "พัฒนางานระบบ",
+      "am_volume": "-",
+      "pm_work": "ชัยนาท",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     },
     {
-      "date": "2026-12-26",
-      "day_label": "เสาร์ 26 ธ.ค. 2569 (2026-12-26)",
-      "short_day": "ส. 26 ธ.ค.",
+      "date": "2027-01-01",
+      "day_label": "ศุกร์ 1 ม.ค. 2570 (2027-01-01)",
+      "short_day": "ศ. 1 ม.ค.",
+      "am_work": "พัฒนางานระบบ",
+      "am_volume": "-",
+      "pm_work": "พัฒนางานระบบ",
+      "pm_volume": "-",
+      "overtime": "-",
+      "ot_volume": "-",
+      "total": "-",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
+      "home_ward": "N",
+      "palliative": "N"
+    },
+    {
+      "date": "2027-01-02",
+      "day_label": "เสาร์ 2 ม.ค. 2570 (2027-01-02)",
+      "short_day": "ส. 2 ม.ค.",
       "am_work": "วันหยุดสุดสัปดาห์",
       "am_volume": "-",
       "pm_work": "วันหยุดสุดสัปดาห์",
@@ -9949,73 +9910,34 @@
       "ot_volume": "-",
       "total": "-",
       "issue_action": "-",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     },
     {
-      "date": "2026-12-27",
-      "day_label": "อาทิตย์ 27 ธ.ค. 2569 (2026-12-27)",
-      "short_day": "อา. 27 ธ.ค.",
-      "am_work": "วันหยุดสุดสัปดาห์",
+      "date": "2027-01-03",
+      "day_label": "อาทิตย์ 3 ม.ค. 2570 (2027-01-03)",
+      "short_day": "อา. 3 ม.ค.",
+      "am_work": "วันเกิดของ KnOck Zii",
       "am_volume": "-",
       "pm_work": "วันหยุดสุดสัปดาห์",
       "pm_volume": "-",
       "overtime": "-",
       "ot_volume": "-",
       "total": "-",
-      "issue_action": "-",
-      "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+      "issue_action": "(รออัปเดต)",
+      "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
       "home_ward": "N",
       "palliative": "N"
     }
   ],
   "w42_summary_3x3": {
-    "week_code": "W52",
-    "doc_url": "https://docs.google.com/document/d/16Nqc16CBnR-9X4UdiSMP0ibGiRyBoMcNDHhhJfFA05U/edit",
+    "week_code": "W53",
+    "doc_url": "https://docs.google.com/document/d/17RQv7GSWU1PczTqBTKLn-kgpF4lSpxosSNT2Dyr9cO4/edit",
     "title": "สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3 (The 3x3 Core Summary)",
-    "subtitle": "2026-12-25_SYS_Weekly-Work-W52 • สังเคราะห์จาก Living Weekly File",
-    "bottlenecks": [
-      {
-        "title": "ยอดผู้ป่วยช่วงบ่ายและบันทึกปิดวันค้างบางวัน",
-        "desc": "ขาดการยืนยันยอดผู้ป่วยช่วงบ่ายวันพฤหัสบดี (OPD LM) และสรุปประเด็นหน้างานของวันจันทร์ พุธ พฤหัสบดี และศุกร์ ทำให้สถิติช่วงบ่ายอาจต่ำกว่าภาระงานจริง"
-      },
-      {
-        "title": "ภาระงานตรวจช่วงเช้ากระจุกตัวสูง",
-        "desc": "สัดส่วนผู้ป่วยช่วงเช้าสูงถึง 93.2% (138/148 ราย) โดยเฉพาะวันศุกร์ที่ รพ.สต.บ้านสวน พุ่งสูงถึง 45 รายในคาบเดียว"
-      },
-      {
-        "title": "ข้อจำกัดโครงการต่อเนื่องจากกระดานงาน",
-        "desc": "โครงการ Smart COC ยังติดข้อจำกัดลิงก์ใน สอน.บัดดี้ และโครงการ Telemedicine ยังต้องบริหารเงื่อนไขรับยาภายในวันตามเกณฑ์ สปสช."
-      }
-    ],
-    "wins": [
-      {
-        "title": "บันทึกสถิติภาระงานช่วงเช้าครบ 100% ทุกวันทำงาน",
-        "desc": "เก็บข้อมูลยอดผู้ป่วยช่วงเช้าครบทั้ง 5 วัน (21–25 ธ.ค.) และเชื่อมโยงเข้าสู่ระบบ Living Weekly และฐานข้อมูลกลาง 00_MASTER_LOG_DB ต่อเนื่อง"
-      },
-      {
-        "title": "ปิดบันทึกภาระงานวันอังคารครบวงจร",
-        "desc": "ยืนยันยอดตรวจครบทั้งช่วงเช้า รพ.สต.บ้านสวน 10 ราย และช่วงบ่าย OPD GP 10 ราย รวม 20 ราย ไม่มีเวรนอกเวลา"
-      },
-      {
-        "title": "ประสานงานและจัดสรรเวลาพัฒนางานระบบต่อเนื่อง",
-        "desc": "ดำเนินภารกิจประชุม คปสอ วันพุธบ่าย และจัดสล็อตพัฒนางานระบบวันจันทร์และศุกร์บ่ายเพื่อขับเคลื่อนงานใน PROJECT_BOARD"
-      }
-    ],
-    "actions": [
-      {
-        "title": "เติมยอดค้างสัปดาห์ที่ 52 ให้สมบูรณ์",
-        "desc": "ยืนยันจำนวนผู้ป่วย OPD LM วันพฤหัสบดีที่ 24 ธ.ค. และประเด็นหน้างานของวันจันทร์ พุธ พฤหัสบดี และศุกร์ เพื่อปรับตัวเลขรวมสัปดาห์ที่ 52 ให้ครบถ้วน"
-      },
-      {
-        "title": "ขับเคลื่อนโครงการหลักที่ค้างใน PROJECT_BOARD",
-        "desc": "ติดตามการจัดทำร่าง SAR II-9 (HA-001), การส่งรายการ KPI ให้ทีม IT ทดสอบ Smart COC (COC-001) และการทดสอบ Flow ส่งยา Telemedicine (TM-001)"
-      },
-      {
-        "title": "เตรียมเปิดรอบรายงานสัปดาห์ที่ 53",
-        "desc": "วางแผนตารางงานและติดตามภาระงานช่วงปลายปี (28 ธ.ค. 2569 – 3 ม.ค. 2570) พร้อมคุมภาระงานช่วงเช้าที่มีผู้ป่วยหนาแน่นที่ รพ.สต.บ้านสวน"
-      }
-    ]
+    "subtitle": "2027-01-01_SYS_Weekly-Work-W53 • สังเคราะห์จาก Living Weekly File",
+    "bottlenecks": [],
+    "wins": [],
+    "actions": []
   }
 }
