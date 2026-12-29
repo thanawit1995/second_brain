@@ -2,21 +2,21 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-28 12:35:56",
+    "last_updated": "2026-12-29 07:05:39",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-28 12:35:56",
-      "build_ms": 30122,
+      "synced_at": "2026-12-29 07:05:39",
+      "build_ms": 14494,
       "email_source": "dedicated_doc",
       "source": {
         "master_doc_updated": "2026-12-28T05:31:23.125Z",
         "weekly_doc": "2027-01-01_SYS_Weekly-Work-W53",
         "weekly_doc_updated": "2026-12-28T05:28:34.831Z",
-        "email_doc_updated": "2026-12-27T23:41:01.073Z"
+        "email_doc_updated": "2026-12-28T23:57:34.888Z"
       },
       "counts": {
         "brief_log": 76,
@@ -24,7 +24,7 @@
         "stock_master": 20,
         "watchlist": 16,
         "note_inbox": 852,
-        "email_digest": 8,
+        "email_digest": 15,
         "weekly_days": 7
       },
       "warnings": []
@@ -9565,92 +9565,169 @@
   ],
   "email_digest": [
     {
-      "thread_id": "1a2b95474aa0d738",
-      "date": "2026-12-28",
-      "time": "04:07",
-      "digest_batch": "2026-12-28",
+      "thread_id": "1a2be7cfef126a9d",
+      "date": "2026-12-29",
+      "time": "04:08",
+      "digest_batch": "2026-12-29",
       "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
       "sender": "Must Reads (account@seekingalpha.com)",
-      "subject": "A 2027 Liquidity Storm Could Trigger The First Bear Market Since 2022",
-      "summary": "สรุปบทวิเคราะห์ Seeking Alpha (แนวโน้มสภาพคล่อง Q1/2027, มุมมอง Micron/Physical AI, ตลาด S&P 500 และคำเตือนการถอนเงินหลังเกษียณ)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b95474aa0d738"
+      "subject": "Make Your Portfolio Generate +10% Yield In 2027",
+      "summary": "สรุปบทวิเคราะห์ Seeking Alpha (หุ้นความผันผวนต่ำนอกธีม AI, ผลตอบแทนพันธบัตร/Fixed Income, AST SpaceMobile, GPIQ และ REITs)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2be7cfef126a9d"
     },
     {
-      "thread_id": "1a2b833c14658092",
-      "date": "2026-12-27",
-      "time": "22:50",
-      "digest_batch": "2026-12-28",
-      "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
-      "sender": "Fitwhey (etax@fitwhey.com)",
-      "subject": "Fitwhey ขอนำส่งใบเสร็จรับเงิน/ใบกำกับภาษี",
-      "summary": "นำส่งใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ เลขที่ RT-69122502860 พร้อมไฟล์แนบ PDF",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b833c14658092"
-    },
-    {
-      "thread_id": "1a2b6d133d3f70a2",
-      "date": "2026-12-27",
-      "time": "16:24",
-      "digest_batch": "2026-12-28",
-      "category": "สิ่งที่ต้องดำเนินการ (Action items)",
-      "sender": "Google Play (googleplay-noreply@google.com)",
-      "subject": "Your EWA: Learn Languages subscription benefits are ending soon",
-      "summary": "แจ้งเตือนสมาชิก EWA: Learn Languages (รายปี) จะสิ้นสุดวันที่ 3 ม.ค. 2027 หากต้องการใช้งานต่อต้องสมัครใหม่",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b6d133d3f70a2"
-    },
-    {
-      "thread_id": "1a2b6ba18cd36201",
-      "date": "2026-12-27",
-      "time": "16:06",
-      "digest_batch": "2026-12-28",
+      "thread_id": "1a2bde70205effaf",
+      "date": "2026-12-29",
+      "time": "01:26",
+      "digest_batch": "2026-12-29",
       "category": "การแจ้งเตือนความปลอดภัย",
-      "sender": "Xiaomi Corporation (noreply@notice.xiaomi.com)",
-      "subject": "Xiaomi Account verification",
-      "summary": "ส่งรหัสยืนยันตัวตนบัญชี Xiaomi (67*****149) จำนวน 3 ครั้งช่วง 15:59–16:06 น. หากไม่ได้ร้องขอควรเปลี่ยนรหัสผ่าน",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b6ba18cd36201"
+      "sender": "Springer Nature (springernature@comms.springernature.com)",
+      "subject": "Update and FAQs on Springer Nature Cybersecurity Incident",
+      "summary": "อัปเดตและ FAQ เหตุการณ์ไซเบอร์วันที่ 24 ธ.ค.: จะทยอยคืนระบบสัปดาห์นี้ ไม่มีหลักฐานว่าข้อมูลงานวิจัยเสียหาย และจะขยายเดดไลน์ส่ง/ตรวจบทความให้",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bde70205effaf"
     },
     {
-      "thread_id": "1a2b62cd502a41c2",
-      "date": "2026-12-27",
-      "time": "15:23",
-      "digest_batch": "2026-12-28",
+      "thread_id": "1a2bde54879bd3d7",
+      "date": "2026-12-29",
+      "time": "01:24",
+      "digest_batch": "2026-12-29",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "Osmosis (hello@osmosis.email.elsevier.com)",
+      "subject": "Zebra of the Year: Radiation myelitis",
+      "summary": "จดหมายข่าวความรู้ทางการแพทย์จาก Osmosis/Elsevier เรื่อง Radiation myelitis, เรื่องราวผู้ป่วย transverse myelitis และทบทวน Syringomyelia",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bde54879bd3d7"
+    },
+    {
+      "thread_id": "1a2bdb7c9e2e8885",
+      "date": "2026-12-29",
+      "time": "00:34",
+      "digest_batch": "2026-12-29",
+      "category": "การแจ้งเตือนความปลอดภัย",
+      "sender": "Malwarebytes (noreply@e.malwarebytes.com)",
+      "subject": "Calorie-tracking app breach hits 26.5 million users",
+      "summary": "แจ้งเตือนเหตุข้อมูลรั่วไหลสำคัญ: แอป Yazio กระทบ 26.5 ล้านคน, แอปปลอม Meta Muse บน App Store, Coinbase/AU10TIX และ Quest Diagnostics (2.45 ล้านคน)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bdb7c9e2e8885"
+    },
+    {
+      "thread_id": "1a2bc16a8934e080",
+      "date": "2026-12-28",
+      "time": "16:58",
+      "digest_batch": "2026-12-29",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "MIMS Cardiology News & Insights (no-reply-mims@mims.com)",
+      "subject": "Intensive BP lowering takes centre stage for MACE prevention across stroke, diabetes cohorts",
+      "summary": "ข่าวการแพทย์ MIMS Cardiology: การลด BP เข้มงวด (<120 mmHg) ในกลุ่ม stroke/TIA vs เบาหวาน, OCEANIC-STROKE (asundexian), OptimPacing, การงด ACEi/ARB ก่อนผ่าตัด, SIMPLAAFY และ UPF กับ HFpEF",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bc16a8934e080"
+    },
+    {
+      "thread_id": "1a2bbfc90db26748",
+      "date": "2026-12-28",
+      "time": "16:30",
+      "digest_batch": "2026-12-29",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "dotlife (do_not_reply@news.dotlife.store)",
+      "subject": "โค้งสุดท้าย ช้อปก่อนคะแนนหมดอายุ",
+      "summary": "โปรโมชั่นกระตุ้นใช้คะแนนสะสมแลกซื้อ Gadget ก่อนหมดอายุ",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bbfc90db26748"
+    },
+    {
+      "thread_id": "1a2bbe49cf57163e",
+      "date": "2026-12-28",
+      "time": "16:04",
+      "digest_batch": "2026-12-29",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Finnomena (promotion@update.finnomena.com)",
+      "subject": "โค้งสุดท้าย กองทุนลดหย่อนภาษี 2026",
+      "summary": "โพยแนะนำกองทุนลดหย่อนภาษี RMF และ Thai ESG เหลือเวลา 3 วัน (แนะนำ KKP US500 RMF-UH)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bbe49cf57163e"
+    },
+    {
+      "thread_id": "1a2bb7e61981e2c1",
+      "date": "2026-12-28",
+      "time": "14:12",
+      "digest_batch": "2026-12-29",
+      "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
+      "sender": "UOB Thailand (pfs.uobthailand@emailmarketing.uob.co.th)",
+      "subject": "สรุปยอดเงิน เข้า-ออก ทั้งเดือน มาให้แล้ว บนแอป UOB TMRW",
+      "summary": "แจ้งสรุปยอดเงินเข้า-ออกรายเดือนพร้อมดูได้บนแอป UOB TMRW",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bb7e61981e2c1"
+    },
+    {
+      "thread_id": "1a2bb778bfbe3c9d",
+      "date": "2026-12-28",
+      "time": "14:04",
+      "digest_batch": "2026-12-29",
+      "category": "การแจ้งเตือนจากแอปพลิเคชันและข่าวสาร",
+      "sender": "Medscape Trending Alert (Medscape_Trending_Alert@email.medscape.com)",
+      "subject": "Biomarker Test May Catch Deadly Pancreatic Cancer Sooner",
+      "summary": "ข่าวการแพทย์ Medscape: การตรวจ Biomarker อาจช่วยคัดกรองมะเร็งตับอ่อนได้เร็วขึ้น และรายงานค่าตอบแทนแพทย์สหรัฐฯ",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bb778bfbe3c9d"
+    },
+    {
+      "thread_id": "1a2bb3ed3d1202b1",
+      "date": "2026-12-28",
+      "time": "13:03",
+      "digest_batch": "2026-12-29",
       "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
       "sender": "SCB Easy (scbeasynet@scb.co.th)",
       "subject": "แจ้งเตือนจากแอป SCB Easy: บริการอัตโนมัติแจ้งเตือนการทำธุรกรรม",
-      "summary": "แจ้งเตือนชำระค่าสินค้าและบริการ 2 รายการจากบัญชี xxxxxx9023 (400.00 บาท และ 230.00 บาท รวม 630.00 บาท)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b62cd502a41c2"
+      "summary": "แจ้งชำระค่าสินค้าและบริการจากบัญชี xxxxxx9023 ผ่าน LINEPay จำนวน 130.00 บาท เวลา 12:46 น.",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bb3ed3d1202b1"
     },
     {
-      "thread_id": "1a2b629ca8d210aa",
-      "date": "2026-12-27",
-      "time": "15:16",
-      "digest_batch": "2026-12-28",
+      "thread_id": "1a2bab4052aecb75",
+      "date": "2026-12-28",
+      "time": "10:31",
+      "digest_batch": "2026-12-29",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "Adobe Lightroom (mail@mail.adobe.com)",
+      "subject": "เริ่มต้นปีใหม่อย่างเจิดจ้า",
+      "summary": "อีเมลการตลาดแนะนำการแต่งภาพปีใหม่ด้วย Lightroom Mobile",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2bab4052aecb75"
+    },
+    {
+      "thread_id": "1a2ba85cd1d46a81",
+      "date": "2026-12-28",
+      "time": "09:41",
+      "digest_batch": "2026-12-29",
+      "category": "สิ่งที่ต้องดำเนินการ (Action items)",
+      "sender": "Supabase (noreply@supabase.com)",
+      "subject": "Redeem $75 in Supabase credits for myhouse, redeem by Dec 31, 2026",
+      "summary": "มอบเครดิต Pro $75 (สูงสุด 3 เดือน) สำหรับองค์กร myhouse ต้องกดรับสิทธิ์ภายใน 31 ธ.ค. 2026 (ใช้ได้ 93 วันหลังแลก)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2ba85cd1d46a81"
+    },
+    {
+      "thread_id": "1a2ba38cdfcf86e0",
+      "date": "2026-12-28",
+      "time": "08:16",
+      "digest_batch": "2026-12-29",
+      "category": "โฆษณาและโปรโมชั่น",
+      "sender": "lululemon (hello-asia@e.lululemon.com)",
+      "subject": "โอกาสสุดท้าย! Sale สิ้นสุดเที่ยงคืนนี้",
+      "summary": "โปรโมชั่นโค้งสุดท้าย Year End Sale สิ้นสุดเที่ยงคืนวันที่ 28 ธ.ค. พร้อมบริการตัดขา/แก้ความยาวฟรี",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2ba38cdfcf86e0"
+    },
+    {
+      "thread_id": "1a2ba35339993f87",
+      "date": "2026-12-28",
+      "time": "13:01",
+      "digest_batch": "2026-12-29",
+      "category": "ธุรกรรมธนาคารและช้อปปิ้งออนไลน์",
+      "sender": "Finnomena (noreply@finnomena.com)",
+      "subject": "แจ้งรายการซื้อขายหน่วยลงทุน",
+      "summary": "คำสั่งซื้อขายหน่วยลงทุน 3 รายการ: ซื้อ KKP INRMF 60,000.00 บาท (08:12), ขาย SCBGOLD 1,000.8759 หน่วย (13:01), ขาย TISCOINA-A 555.3095 หน่วย (13:01, มีผล 30/12/2026)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2ba35339993f87"
+    },
+    {
+      "thread_id": "1a2ba32801391951",
+      "date": "2026-12-28",
+      "time": "13:05",
+      "digest_batch": "2026-12-29",
       "category": "การแจ้งเตือนความปลอดภัย",
       "sender": "SCB Easy (scbeasynet@scb.co.th)",
       "subject": "แจ้งเตือนจากแอพ SCB Easy: บริการอัตโนมัติแจ้งเตือนการเข้าสู่ระบบ",
-      "summary": "แจ้งเตือนการเข้าสู่ระบบแอป SCB Easy 2 ครั้ง (เวลา 13:21 น. และ 15:16 น.)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b629ca8d210aa"
-    },
-    {
-      "thread_id": "1a2b57a0f13c57f7",
-      "date": "2026-12-27",
-      "time": "10:10",
-      "digest_batch": "2026-12-28",
-      "category": "โฆษณาและโปรโมชั่น",
-      "sender": "ELSA Speak (elsa@promo.elsanow.io)",
-      "subject": "เซลส่งท้ายปีสำหรับ Thanawit Sathittrakun: ตลอดชีพ ฿6,490 (-35%)",
-      "summary": "โปรโมชั่นส่งท้ายปี ELSA Premium ตลอดชีพ ลด 35% เหลือ ฿6,490 (จาก ฿9,999)",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b57a0f13c57f7"
-    },
-    {
-      "thread_id": "1a2b5577e428ac95",
-      "date": "2026-12-27",
-      "time": "09:32",
-      "digest_batch": "2026-12-28",
-      "category": "โฆษณาและโปรโมชั่น",
-      "sender": "Yazio (hello@updates.yazio.com)",
-      "subject": "A receipt worth keeping",
-      "summary": "สรุปภาพรวมปี 2026 บนแอป Yazio และโปรโมชั่นสมัคร Yazio Pro ลดสูงสุด 50%",
-      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2b5577e428ac95"
+      "summary": "แจ้งเตือนการเข้าสู่ระบบแอป SCB Easy 3 ครั้ง (08:09 น., 12:45 น. และ 12:58 น.)",
+      "gmail_url": "https://mail.google.com/mail/u/0/#all/1a2ba32801391951"
     }
   ],
   "weekly_meta": {
