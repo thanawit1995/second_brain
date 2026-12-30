@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-30 23:15:40",
+    "last_updated": "2026-12-31 00:06:19",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-30 23:15:40",
-      "build_ms": 15621,
+      "synced_at": "2026-12-31 00:06:19",
+      "build_ms": 52759,
       "email_source": "dedicated_doc",
       "source": {
-        "master_doc_updated": "2026-12-30T16:09:04.026Z",
+        "master_doc_updated": "2026-12-30T17:04:53.326Z",
         "weekly_doc": "2027-01-01_SYS_Weekly-Work-W53",
         "weekly_doc_updated": "2026-12-30T16:09:16.518Z",
         "email_doc_updated": "2026-12-29T23:31:27.450Z"
@@ -22,7 +22,7 @@
         "brief_log": 78,
         "project_board": 8,
         "stock_master": 20,
-        "watchlist": 16,
+        "watchlist": 17,
         "note_inbox": 852,
         "email_digest": 18,
         "weekly_days": 7
@@ -1920,6 +1920,16 @@
       "criteria_summary": "Good CG, Div Yield>5%, Crisis Resilience",
       "score": "79",
       "level": "Medium",
+      "status": "pending_deep_dive",
+      "screen_doc_ref": "https://docs.google.com/document/d/1kzzZPzOdvCGJ3qpXmtwvDDW30lAbu-dz5rB0_AbLtvE/edit"
+    },
+    {
+      "date_screened": "2026-12-31",
+      "ticker": "KKP",
+      "market": "SET",
+      "criteria_summary": "High Div Yield (>5%), Strong Earnings Growth, ESG/CAC",
+      "score": "88",
+      "level": "High",
       "status": "pending_deep_dive",
       "screen_doc_ref": "https://docs.google.com/document/d/1kzzZPzOdvCGJ3qpXmtwvDDW30lAbu-dz5rB0_AbLtvE/edit"
     }
