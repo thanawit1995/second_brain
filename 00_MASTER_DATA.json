@@ -2,18 +2,18 @@
   "metadata": {
     "title": "00_MASTER_DATA (Second Brain Master Database)",
     "owner": "นพ.ธนวิชญ์",
-    "last_updated": "2026-12-31 00:06:19",
+    "last_updated": "2026-12-31 00:15:39",
     "schema_version": "6.1-AutoSync-PWA",
     "architecture": "GitHub-Native Static JSON + Base History Merge (Docs API)",
     "sync": {
       "status": "ok",
       "code_version": "6.1.2",
       "trigger": "time",
-      "synced_at": "2026-12-31 00:06:19",
-      "build_ms": 52759,
+      "synced_at": "2026-12-31 00:15:39",
+      "build_ms": 14625,
       "email_source": "dedicated_doc",
       "source": {
-        "master_doc_updated": "2026-12-30T17:04:53.326Z",
+        "master_doc_updated": "2026-12-30T17:14:14.982Z",
         "weekly_doc": "2027-01-01_SYS_Weekly-Work-W53",
         "weekly_doc_updated": "2026-12-30T16:09:16.518Z",
         "email_doc_updated": "2026-12-29T23:31:27.450Z"
@@ -21,7 +21,7 @@
       "counts": {
         "brief_log": 78,
         "project_board": 8,
-        "stock_master": 20,
+        "stock_master": 21,
         "watchlist": 17,
         "note_inbox": 852,
         "email_digest": 18,
@@ -1760,6 +1760,25 @@
       "status": "active",
       "doc_url": "https://docs.google.com/document/d/1Xw3ZwgHFv6HdVvs-yM-ItDt4rYbNJa55EuDf3It9WfM/edit",
       "tags": "US,NASDAQ,GOOGL,AI,Cloud,TPU,Search,YouTube,Waymo,Wide Moat,CapEx,Watch"
+    },
+    {
+      "date_reviewed": "2026-12-31",
+      "ticker": "KKP",
+      "name": "Kiatnakin Phatra Bank PCL",
+      "market": "SET",
+      "sector": "Banking / Financial Services",
+      "verdict": "watch",
+      "conviction": "medium",
+      "thesis_1line": "กำไรปี 2026 พลิกฟื้นแรงสุดในกลุ่ม (+56.1% 9M26) จากผลขาดทุนรถยึดที่คลี่คลายและ Dime! S-Curve พร้อมปันผล 2026E 7.2% แต่ราคาหุ้นขึ้น +62.5% YTD จึงรอจังหวะสะสมเมื่อย่อตัว",
+      "price_then": "111.50 THB",
+      "fair_value": "125.00-135.00 THB",
+      "entry_zone": "95.00-105.00 THB",
+      "catalyst": "งบ FY26E และประกาศปันผล 2H26 (ม.ค.-ก.พ. 2027), การขยายฐาน Dime! สู่ 4M บัญชี, การคุม Credit Cost <= 1.40%",
+      "key_risk": "สินเชื่อเช่าซื้อ (44%) หดตัวและสต็อกอสังหาฯ ระบายนาน 63 เดือน, Valuation ขึ้น +62.5% YTD, Coverage Ratio 154.7% ต่ำกว่าคู่แข่ง",
+      "review_next": "2027-02-28",
+      "status": "active",
+      "doc_url": "https://docs.google.com/document/d/15pNFsnljLsD0yYQLQX0-yrPnjnIFaX0uyETFRXyBNz0/edit",
+      "tags": "SET,KKP,Banking,Dividend,Turnaround,Wealth,Dime,AutoHP,Watch"
     }
   ],
   "watchlist": [
@@ -1929,9 +1948,9 @@
       "market": "SET",
       "criteria_summary": "High Div Yield (>5%), Strong Earnings Growth, ESG/CAC",
       "score": "88",
-      "level": "High",
+      "level": "deep_dived",
       "status": "pending_deep_dive",
-      "screen_doc_ref": "https://docs.google.com/document/d/1kzzZPzOdvCGJ3qpXmtwvDDW30lAbu-dz5rB0_AbLtvE/edit"
+      "screen_doc_ref": "https://docs.google.com/document/d/15pNFsnljLsD0yYQLQX0-yrPnjnIFaX0uyETFRXyBNz0/edit"
     }
   ],
   "note_inbox": [
