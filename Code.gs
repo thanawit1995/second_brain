@@ -1,11 +1,11 @@
 /**
  * ============================================================================
- * SECOND BRAIN AUTO-SYNC & WORKFLOW AUTOMATION (v6.1.2 - Defensive Sync + Auto Docs)
+ * SECOND BRAIN AUTO-SYNC & WORKFLOW AUTOMATION (v6.2.0 - Defensive Sync + Upsert Merge + Auto Docs)
  * อ่าน 00_MASTER_LOG_DB + 00_EMAIL_DIGEST_LATEST (หรือ fallback Section 7)
- * + ไฟล์ Living Weekly ล่าสุด → Normalize & ตรวจ Guardrail → รวมกับประวัติ Base
+ * + ไฟล์ Living Weekly ล่าสุด → Normalize & ตรวจ Guardrail → Upsert Merge กับ Base & Remote JSON
  * → Push ขึ้น GitHub (00_MASTER_DATA.json)
  *
- * สิ่งที่เพิ่มใน v6.1 / v6.1.2:
+ * สิ่งที่เพิ่มใน v6.1 / v6.1.2 / v6.2.0:
  *  [ระดับ 1 - Defensive Sync]
  *   1) Normalize ค่าที่ LLM อาจเขียนผิดรูป: "30 ราย"/"~25" → "30"/"25", วันที่ พ.ศ./DD-MM-YYYY → ISO,
  *      "ใช่"/"ไม่มี" → Y/N, และ PROJECT_BOARD (domain telemed→telemedicine, phase lowercase, blocker None→-)
@@ -17,12 +17,16 @@
  *      แยกจาก `00_MASTER_LOG_DB` และ fallback กลับ Section 7 อัตโนมัติ
  *   6) สร้างไฟล์ `YYYY-MM-DD_SYS_Weekly-Work-Wxx` ล่วงหน้าทุกเช้าวันจันทร์อัตโนมัติ
  *      จาก Google Calendar + ชีต "ตารางงาน FM Sukhothai 2569" (รัน createCurrentWeekDoc / createNextWeekDoc)
+ *  [v6.2.0 - Safe Archiving & Upsert Merge]
+ *   7) ดึง remote `00_MASTER_DATA.json` จาก GitHub แล้วทำ doc_url-keyed upsert merge สำหรับ `note_inbox`
+ *      ป้องกันข้อมูลหายหรือติด Guardrail เมื่อตัดแถวเก่าออกจาก `00_MASTER_LOG_DB`
+ *   8) รวม timestamp ของ `00_MASTER_DATA_BASE.json` ไว้ใน sync signature
  *
  * ดูคู่มืออัปเกรดและใช้งานใน SYNC_SETUP.md
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.1.3';
+const SYNC_VERSION = '6.2.0';
 const SCHEMA_VERSION = '6.1-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
@@ -139,13 +143,21 @@ function runSync_(opts) {
     const masterUpdated = masterFile.getLastUpdated().toISOString();
     const weeklyFile = getLatestWeeklyFile_();
     const emailFile = resolveEmailDigestFile_(props);
+    let baseUpdated = 'no-base';
+    try {
+      const baseFile = DriveApp.getFileById(BASE_JSON_FILE_ID);
+      if (baseFile) baseUpdated = baseFile.getLastUpdated().toISOString();
+    } catch (e) {
+      Logger.log('ไม่พบ 00_MASTER_DATA_BASE.json เพื่อตรวจสอบเวลาแก้ไข: ' + e);
+    }
     mark('drive_lookup_ms', t);
 
     signature = [
       SYNC_VERSION,
       masterUpdated,
       weeklyFile ? weeklyFile.getName() + ':' + weeklyFile.getLastUpdated().toISOString() : 'no-weekly',
-      emailFile ? emailFile.getId() + ':' + emailFile.getLastUpdated().toISOString() : 'email-in-master'
+      emailFile ? emailFile.getId() + ':' + emailFile.getLastUpdated().toISOString() : 'email-in-master',
+      'base:' + baseUpdated
     ].join('|');
 
     if (!opts.force && props.getProperty(PROP_SIGNATURE) === signature) {
@@ -177,6 +189,10 @@ function runSync_(opts) {
     mark('read_base_json_ms', t);
 
     t = Date.now();
+    const remote = readRemoteMasterJson_(started + HARD_DEADLINE_MS);
+    mark('read_remote_json_ms', t);
+
+    t = Date.now();
     const live = extractMasterData_(masterDoc, warnings);
     let emailSource = 'master_doc';
     if (emailDoc) {
@@ -189,7 +205,7 @@ function runSync_(opts) {
       }
     }
     const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
-    const payload = buildPayload_(base, live, weekly, warnings);
+    const payload = buildPayload_(base, live, weekly, remote);
     validatePayload_(payload, live, opts, prevStatus, warnings);
     mark('parse_merge_ms', t);
 
@@ -205,7 +221,8 @@ function runSync_(opts) {
         master_doc_updated: masterUpdated,
         weekly_doc: weeklyFile ? weeklyFile.getName() : '',
         weekly_doc_updated: weeklyFile ? weeklyFile.getLastUpdated().toISOString() : '',
-        email_doc_updated: emailFile ? emailFile.getLastUpdated().toISOString() : ''
+        email_doc_updated: emailFile ? emailFile.getLastUpdated().toISOString() : '',
+        base_json_updated: baseUpdated
       },
       counts: countsOf_(payload),
       warnings: uniqueWarnings
@@ -1052,11 +1069,49 @@ function mergeByKey_(baseRows, liveRows, key) {
   return order.map(function (k) { return map[k]; }).concat(noKey);
 }
 
-/** โน้ตใหม่จาก live (ล่าสุดก่อน) + ประวัติจาก base — ตัดเฉพาะโน้ต live ที่ซ้ำกับ base/กันเอง (base คงเดิมทุกแถว) */
-function mergeNotes_(baseNotes, liveNotes) {
-  const keyOf = function (n) { return n && (n.source_file || n.file_name); };
-  const seen = {};
-  (baseNotes || []).forEach(function (n) { const k = keyOf(n); if (k) seen[k] = true; });
+/** คีย์เฉพาะสำหรับจับคู่ note_inbox เพื่อทำ upsert: ใช้ Drive/Docs File ID → URL → source_file|captured */
+function noteMergeKey_(row) {
+  if (!row) return '';
+  const url = cleanDocValue_(row.doc_url);
+  if (!isPlaceholder_(url)) {
+    const driveMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveMatch) return 'id:' + driveMatch[1];
+    if (/^https?:\/\//i.test(url)) return 'url:' + url;
+  }
+  const fn = cleanDocValue_(row.source_file || row.file_name);
+  const cap = cleanDocValue_(row.captured);
+  return fn ? ('file:' + fn + (cap ? '|' + cap : '')) : '';
+}
+
+/** อัปเดตฟิลด์ของโน้ตที่มีอยู่แล้วด้วยค่าที่ไม่ว่าง/ไม่ใช่ placeholder จากแถวใหม่ */
+function upsertNoteFields_(target, incoming) {
+  const out = Object.assign({}, target);
+  ['captured', 'source_file', 'origin', 'topic', 'processed', 'links_to', 'doc_url'].forEach(function (k) {
+    if (incoming && !isPlaceholder_(incoming[k])) out[k] = incoming[k];
+  });
+  return out;
+}
+
+/** รวม note_inbox แบบ doc_url-keyed upsert: live (ล่าสุดก่อน) + remote + base (คงประวัติ base เดิมทั้งหมด) */
+function mergeNotes_(baseNotes, liveNotes, remoteNotes) {
+  const baseOut = (baseNotes || []).map(function (n) { return Object.assign({}, n); });
+  const keyToBaseIdx = {};
+  baseOut.forEach(function (n, idx) {
+    const k = noteMergeKey_(n);
+    if (k && !(k in keyToBaseIdx)) keyToBaseIdx[k] = idx;
+  });
+
+  const fromRemote = [];
+  const keyToRemoteIdx = {};
+  (remoteNotes || []).forEach(function (r) {
+    if (!r) return;
+    const nr = normalizeNoteRow_(r);
+    const k = noteMergeKey_(nr);
+    if (k && ((k in keyToBaseIdx) || (k in keyToRemoteIdx))) return;
+    if (k) keyToRemoteIdx[k] = fromRemote.length;
+    fromRemote.push(nr);
+  });
+
   const live = (liveNotes || []).map(function (n, i) { return { n: n, i: i }; });
   live.sort(function (a, b) {
     const ca = a.n.captured || '';
@@ -1064,19 +1119,36 @@ function mergeNotes_(baseNotes, liveNotes) {
     if (ca !== cb) return ca < cb ? 1 : -1;
     return b.i - a.i;
   });
+
   const fresh = [];
+  const seenLive = {};
   live.forEach(function (x) {
-    const k = keyOf(x.n);
+    const k = noteMergeKey_(x.n);
+    if (k && (k in keyToBaseIdx)) {
+      if (!seenLive[k]) {
+        seenLive[k] = true;
+        baseOut[keyToBaseIdx[k]] = upsertNoteFields_(baseOut[keyToBaseIdx[k]], x.n);
+      }
+      return;
+    }
+    if (k && (k in keyToRemoteIdx)) {
+      if (!seenLive[k]) {
+        seenLive[k] = true;
+        fromRemote[keyToRemoteIdx[k]] = upsertNoteFields_(fromRemote[keyToRemoteIdx[k]], x.n);
+      }
+      return;
+    }
     if (k) {
-      if (seen[k]) return;
-      seen[k] = true;
+      if (seenLive[k]) return;
+      seenLive[k] = true;
     }
     fresh.push(x.n);
   });
-  return fresh.concat(baseNotes || []);
+
+  return fresh.concat(fromRemote, baseOut);
 }
 
-function buildPayload_(base, live, weekly) {
+function buildPayload_(base, live, weekly, remote) {
   const pick = function (liveRows, baseRows) { return (liveRows && liveRows.length) ? liveRows : (baseRows || []); };
   const payload = {
     metadata: {
@@ -1084,14 +1156,14 @@ function buildPayload_(base, live, weekly) {
       owner: 'นพ.ธนวิชญ์',
       last_updated: nowBangkok_(),
       schema_version: SCHEMA_VERSION,
-      architecture: 'GitHub-Native Static JSON + Base History Merge (Docs API)'
+      architecture: 'GitHub-Native Static JSON + Base & Remote Upsert Merge (Docs API)'
     },
     config: base.config || {},
     brief_log: mergeByKey_(base.brief_log, live.brief_log, 'date'),
     project_board: pick(live.project_board, base.project_board),
     stock_master: pick(live.stock_master, base.stock_master),
     watchlist: pick(live.watchlist, base.watchlist),
-    note_inbox: mergeNotes_(base.note_inbox, live.note_inbox_recent),
+    note_inbox: mergeNotes_(base.note_inbox, live.note_inbox_recent, remote && remote.note_inbox),
     email_digest: live.email_digest || []
   };
 
@@ -1594,6 +1666,28 @@ function fetchWithRetry_(url, options, deadlineMs, maxAttempts) {
   throw lastErr || new Error('Request failed: ' + url);
 }
 
+/** ดึง 00_MASTER_DATA.json เดิมบน GitHub เพื่อทำ upsert merge (คืน null หากยังไม่มีไฟล์ 404) */
+function readRemoteMasterJson_(deadlineMs) {
+  const headers = githubHeaders_();
+  headers.Accept = 'application/vnd.github.raw+json';
+  const url = 'https://api.github.com/repos/' + GITHUB_OWNER + '/' + GITHUB_REPO +
+    '/contents/' + GITHUB_FILE_PATH + '?ref=' + GITHUB_BRANCH;
+  const res = fetchWithRetry_(url, { method: 'get', headers: headers, muteHttpExceptions: true }, deadlineMs);
+  const code = res.getResponseCode();
+  if (code === 404) return null;
+  if (code === 401 || code === 403) {
+    throw new Error('GITHUB_TOKEN ไม่ถูกต้องหรือไม่มีสิทธิ์อ่านไฟล์ (HTTP ' + code + ')');
+  }
+  if (code !== 200) {
+    throw new Error('อ่าน remote ' + GITHUB_FILE_PATH + ' ไม่สำเร็จ (HTTP ' + code + '): ' + truncate_(res.getContentText(), 200));
+  }
+  try {
+    return JSON.parse(res.getContentText());
+  } catch (e) {
+    throw new Error('remote ' + GITHUB_FILE_PATH + ' ไม่ใช่ JSON ที่ถูกต้อง: ' + truncate_(e && e.message || e, 200));
+  }
+}
+
 /** ดึง SHA ของไฟล์จาก directory listing (ไม่ดาวน์โหลดเนื้อหาไฟล์ ~500KB) */
 function getRemoteSha_(headers, deadlineMs) {
   const slash = GITHUB_FILE_PATH.lastIndexOf('/');
@@ -1708,13 +1802,20 @@ function diagnoseSync() {
   if (emailDoc) t = lap('อ่านไฟล์ Email Digest ด้วย Docs API', t);
   const base = readBaseJson_();
   t = lap('อ่าน 00_MASTER_DATA_BASE.json', t);
+  let remote = null;
+  try {
+    remote = readRemoteMasterJson_(Date.now() + 30 * 1000);
+    t = lap('อ่าน remote 00_MASTER_DATA.json จาก GitHub', t);
+  } catch (e) {
+    Logger.log('หมายเหตุ: ข้ามการอ่าน remote 00_MASTER_DATA.json (' + truncate_(e && e.message || e, 120) + ')');
+  }
   const live = extractMasterData_(masterDoc, warnings);
   if (emailDoc) {
     const dedicated = extractEmailDigestFromDoc_(emailDoc, warnings);
     if (dedicated.length) live.email_digest = dedicated;
   }
   const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
-  const payload = buildPayload_(base, live, weekly);
+  const payload = buildPayload_(base, live, weekly, remote);
   lap('Parse + Merge', t);
   Logger.log('ตารางที่รู้จัก: ' + live.table_count + ' | live brief_log: ' + live.brief_log.length + ' | counts: ' + JSON.stringify(countsOf_(payload)));
   Logger.log('สัปดาห์: ' + JSON.stringify(payload.weekly_meta || null));

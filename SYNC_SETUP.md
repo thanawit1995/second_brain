@@ -1,13 +1,13 @@
-# คู่มือติดตั้งและดูแลระบบซิงก์ Second Brain (Apps Script v6.1.2)
+# คู่มือติดตั้งและดูแลระบบซิงก์ Second Brain (Apps Script v6.2.0)
 
-## 1. ภาพรวมความสามารถ (v6.0 + v6.1.2)
+## 1. ภาพรวมความสามารถ (v6.0 + v6.1.2 + v6.2.0)
 
 ### จุดคอขวดเดิมที่แก้ไขแล้วใน v6.0
 1. **Google Docs API (`Docs.Documents.get`)**: อ่าน `00_MASTER_LOG_DB` และไฟล์ Living Weekly เพียง **1 request ต่อเอกสาร** พร้อม `DOCS_FIELDS` mask และดึง Hyperlink/Smart Chip (`richLink`) ในรอบเดียว ลดเวลาจาก 5–6 นาทีเหลือเพียง **~5 วินาที**
 2. **Retry + Exponential Backoff**: รองรับทั้ง `Docs.Documents.get` และ `UrlFetchApp` (GitHub API) พร้อม auto-refresh SHA และ `LockService` + Time Budget
 3. **ตาราง Weekly 9 คอลัมน์ & ตารางแตกส่วน**: อ่านคอลัมน์ตามชื่อหัวตาราง (ไม่หลุด `N / N` อีก) และรวมตารางที่แตกเป็นหลายส่วนอัตโนมัติ
 
-### เกราะป้องกันและระบบอัตโนมัติที่เพิ่มใน v6.1 – v6.1.2
+### เกราะป้องกันและระบบอัตโนมัติที่เพิ่มใน v6.1 – v6.2.0
 - **ระดับ 1 (Defensive Sync + Guardrail)**:
   - Normalize ค่าอัตโนมัติเมื่อ LLM เขียนผิดรูป: `"30 ราย"` / `"~25"` → `"30"` / `"25"`, วันที่ พ.ศ./`DD/MM/YYYY` → ISO `YYYY-MM-DD`, `"ใช่"`/`"ไม่มี"` → `Y`/`N`
   - **PROJECT_BOARD Defensive Sync (v6.1.2)**: Normalize `due`/`last_update` → ISO `YYYY-MM-DD`, `phase` → ตัวพิมพ์เล็ก (`in-progress`, `done`, ...), `domain` (`telemed` → `telemedicine`), `blocker` (`None`/`ไม่มีปัญหา` → `-`) และรวมแถว `proj_id` ซ้ำอัตโนมัติ
@@ -17,10 +17,14 @@
 - **ระดับ 2 (แยก Email Doc + สร้าง Weekly Doc อัตโนมัติ)**:
   - แยกตารางอีเมลรายวันไปเก็บในไฟล์ **`00_EMAIL_DIGEST_LATEST`** ในโฟลเดอร์ `00_Index` เพื่อไม่ให้การลบ-เขียนทับรายวันไปกระทบ `00_MASTER_LOG_DB` (หากยังไม่มีจะ fallback กลับไปอ่าน Section 7 ตามเดิม)
   - สร้างไฟล์ **`YYYY-MM-DD_SYS_Weekly-Work-Wxx`** อัตโนมัติทุกเช้าวันจันทร์เวลา 06:00 น. จาก Google Calendar (`JOB`, `Pealpeal-JOB`) และสเปรดชีต `ตารางงาน FM Sukhothai 2569`
+- **v6.2.0 (Safe Archiving & `doc_url`-Keyed Upsert Merge)**:
+  - ดึงไฟล์ `00_MASTER_DATA.json` เดิมบน GitHub มาทำ **upsert merge ตาม `doc_url`** (canonicalized ตาม Drive File ID) กับ `00_MASTER_DATA_BASE.json` และแถวล่าสุดใน `00_MASTER_LOG_DB`
+  - แยกแยะไฟล์ชื่อซ้ำแต่คนละ `doc_url` ได้ครบ ไม่ตกหล่น และอนุญาตให้ตัด/archive แถวเก่าออกจาก `6. NOTE_INBOX_LOG` เพื่อป้องกันปัญหา `MAX_TOKENS` โดยไม่ทำให้ประวัติบนหน้าเว็บหายและไม่ติด Guardrail >50%
+  - ตรวจจับการแก้ไข `00_MASTER_DATA_BASE.json` ใน sync signature อัตโนมัติ
 
 ---
 
-## 2. ขั้นตอนอัปเกรด Google Apps Script (`Second_brain` → v6.1.2)
+## 2. ขั้นตอนอัปเกรด Google Apps Script (`Second_brain` → v6.2.0)
 
 เปิดโปรเจกต์ Apps Script:  
 `https://script.google.com/d/1FaPqFyamTXQeBYQhbfSr3xcgOygP--lJr0wUnowzNFChBjb5em16reZ-/edit`

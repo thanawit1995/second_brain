@@ -119,6 +119,7 @@ function syntheticBase() {
 function makeEnv({
   docs = {},
   base,
+  remoteJson = null,
   weeklyFile,
   extraWeeklyFiles = [],
   emailFile,
@@ -285,6 +286,10 @@ function makeEnv({
         if (plan === 'throw') throw new Error('Exception: Address unavailable: ' + url);
         if (typeof plan === 'number') return response(plan, { message: 'planned ' + plan });
         if (plan === 'sha-changed') { remoteSha = 'sha-2'; return response(409, { message: 'sha mismatch' }); }
+        if (opts.method === 'get' && /\/contents\/00_MASTER_DATA\.json\?ref=main$/.test(url)) {
+          if (remoteJson) return response(200, JSON.stringify(remoteJson));
+          return response(404, { message: 'Not Found' });
+        }
         if (opts.method === 'get' && /\/contents\/\?ref=main$/.test(url)) {
           return response(200, [{ name: 'index.html', sha: 'x' }, { name: '00_MASTER_DATA.json', sha: remoteSha }]);
         }
@@ -383,7 +388,7 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.3|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.2.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -401,7 +406,7 @@ test('unchanged signature: no document reads, no push', () => {
 test('retry + backoff on "Address unavailable" and 502', () => {
   const env = makeEnv({
     docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile,
-    fetchPlan: [undefined, 'throw', 502] // listing OK, PUT throws, PUT 502, then PUT OK
+    fetchPlan: [undefined, undefined, 'throw', 502] // remote GET OK, listing OK, PUT throws, PUT 502, then PUT OK
   });
   const status = env.sandbox.checkAndSyncToGitHub();
   assert.strictEqual(status.status, 'ok');
@@ -413,7 +418,7 @@ test('retry + backoff on "Address unavailable" and 502', () => {
 test('SHA conflict (409) → refresh SHA and retry once', () => {
   const env = makeEnv({
     docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile,
-    fetchPlan: [undefined, 'sha-changed']
+    fetchPlan: [undefined, undefined, 'sha-changed']
   });
   assert.strictEqual(env.sandbox.checkAndSyncToGitHub().status, 'ok');
   assert.strictEqual(env.calls.puts[0].sha, 'sha-2');
@@ -920,7 +925,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.1.3');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.2.0');
 });
 
 test('v6.1.3: readScheduleSheetWeek_ supports SCHEDULE_SHEET_ID_<BE_YEAR> override', () => {
@@ -945,6 +950,96 @@ test('v6.1.3: readScheduleSheetWeek_ supports SCHEDULE_SHEET_ID_<BE_YEAR> overri
   assert.strictEqual(openedId, 'sheet-2570-id');
   assert.deepStrictEqual(Array.from(week['2027-01-01'].am), ['รพ.สต.']);
   assert.ok(env.calls.logs.some(l => l.includes('ไม่พบแท็บ "ธ.ค.69"')), 'logs warning for missing tab');
+});
+
+test('v6.2.0: same source_file with different doc_urls are BOTH retained', () => {
+  const base = Object.assign({}, syntheticBase(), {
+    note_inbox: [
+      { captured: '2026-09-20', source_file: 'book_spirometry.pdf', origin: 'notability', topic: 'old copy', processed: 'Y', links_to: 'Occmed', doc_url: 'https://drive.google.com/file/d/OLD_ID_1/view' }
+    ]
+  });
+  const master = syntheticMaster();
+  master.body.content.push(table([
+    ['captured', 'source_file', 'origin', 'topic', 'processed', 'links_to', 'doc_url'],
+    ['2026-12-11', 'book_spirometry.pdf', 'lecture', 'new copy', 'Y', 'Occmed', 'https://drive.google.com/file/d/NEW_ID_2/view?usp=drivesdk']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base, weeklyFile });
+  assert.strictEqual(env.sandbox.checkAndSyncToGitHub().status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+  const matches = out.note_inbox.filter(n => n.source_file === 'book_spirometry.pdf');
+  assert.strictEqual(matches.length, 2, 'both distinct Drive IDs must be retained');
+  assert.ok(matches.some(n => n.doc_url.includes('OLD_ID_1')));
+  assert.ok(matches.some(n => n.doc_url.includes('NEW_ID_2')));
+});
+
+test('v6.2.0: live note matching existing doc_url (ignoring ?usp=drivesdk) upserts in-place without duplicating', () => {
+  const base = Object.assign({}, syntheticBase(), {
+    note_inbox: [
+      { captured: '2026-12-10', source_file: 'ergo_2 (1).pdf', origin: 'other', topic: '-', processed: 'N', links_to: 'Occmed', doc_url: 'https://drive.google.com/file/d/ERGO123/view' }
+    ]
+  });
+  const master = syntheticMaster();
+  master.body.content.push(table([
+    ['captured', 'source_file', 'origin', 'topic', 'processed', 'links_to', 'doc_url'],
+    ['2026-12-31', 'ergo_2 (1).pdf', 'lecture', 'Ergonomics updated', 'Y', 'Occmed', 'https://drive.google.com/file/d/ERGO123/view?usp=drivesdk']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base, weeklyFile });
+  assert.strictEqual(env.sandbox.checkAndSyncToGitHub().status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+  const matches = out.note_inbox.filter(n => (n.doc_url || '').includes('ERGO123'));
+  assert.strictEqual(matches.length, 1, 'must upsert in-place, not duplicate');
+  assert.strictEqual(matches[0].origin, 'lecture');
+  assert.strictEqual(matches[0].topic, 'Ergonomics updated');
+  assert.strictEqual(matches[0].processed, 'Y');
+  assert.strictEqual(matches[0].captured, '2026-12-31');
+});
+
+test('v6.2.0: trimming 00_MASTER_LOG_DB note_inbox preserves remoteJson history and passes guardrail', () => {
+  const masterNoNotes = syntheticMaster();
+  masterNoNotes.body.content = masterNoNotes.body.content.filter(el => {
+    if (!el.table) return true;
+    const h = el.table.tableRows[0].tableCells.map(c => c.content[0].paragraph.elements[0].textRun.content).join(',');
+    return !h.includes('source_file');
+  });
+  const remoteHistory = Array.from({ length: 12 }, (_, i) => ({
+    captured: '2026-12-' + String(i + 1).padStart(2, '0'),
+    source_file: `remote-${i}.pdf`,
+    origin: 'lecture',
+    topic: `Topic ${i}`,
+    processed: 'Y',
+    links_to: 'Occmed',
+    doc_url: `https://drive.google.com/file/d/REM_${i}/view?usp=drivesdk`
+  }));
+  const prevOk = JSON.stringify({
+    status: 'ok',
+    counts: { brief_log: 6, project_board: 2, stock_master: 1, watchlist: 1, note_inbox: 15, email_digest: 1 }
+  });
+  const env = makeEnv({
+    docs: { [MASTER_ID]: masterNoNotes, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    remoteJson: { note_inbox: remoteHistory },
+    weeklyFile,
+    props: { LAST_SYNC_STATUS: prevOk }
+  });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+  assert.strictEqual(out.note_inbox.length, 15, '12 remote + 3 base preserved even with 0 live notes');
+  assert.ok(out.note_inbox.some(n => n.doc_url.includes('REM_11')));
+});
+
+test('v6.2.0: updating 00_MASTER_DATA_BASE.json lastUpdated invalidates signature and triggers sync', () => {
+  const env = makeEnv({ docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  assert.strictEqual(env.sandbox.checkAndSyncToGitHub().status, 'ok');
+  assert.strictEqual(env.calls.puts.length, 1);
+  assert.strictEqual(env.sandbox.checkAndSyncToGitHub().status, 'unchanged');
+
+  // Simulate updating 00_MASTER_DATA_BASE.json in Drive
+  env.files[BASE_ID].getLastUpdated = () => new Date('2026-12-31T16:00:00Z');
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  assert.strictEqual(env.calls.puts.length, 2);
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.includes('base:2026-12-31T16:00:00.000Z'));
 });
 
 if (process.env.FIXTURE_DIR) {
