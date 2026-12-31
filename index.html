@@ -26,6 +26,7 @@
     --primary-dark: #0f4c81;
     --primary-light: #e0f2fe;
     --primary-grad: linear-gradient(135deg, #0f4c81, #0369a1);
+    --logo-grad: linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #10b981 100%);
     --secondary: #0f766e;
     --text: #0f172a;
     --text-body: #334155;
@@ -88,6 +89,7 @@
       --primary-dark: #7dd3fc;
       --primary-light: rgba(14, 116, 144, 0.32);
       --primary-grad: linear-gradient(135deg, #0f4c81, #0369a1);
+      --logo-grad: linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #0d9488 100%);
       --secondary: #5eead4;
       --text: #e2e8f0;
       --text-body: #cbd5e1;
@@ -146,6 +148,7 @@
     --primary-dark: #7dd3fc;
     --primary-light: rgba(14, 116, 144, 0.32);
     --primary-grad: linear-gradient(135deg, #0f4c81, #0369a1);
+    --logo-grad: linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #0d9488 100%);
     --secondary: #5eead4;
     --text: #e2e8f0;
     --text-body: #cbd5e1;
@@ -281,11 +284,17 @@
     margin-bottom: 10px;
   }
   .sb-logo {
-    width: 40px; height: 40px; border-radius: 14px;
-    background: var(--primary-grad);
-    color: #fff; display: grid; place-items: center; font-size: 1.3rem;
-    box-shadow: 0 6px 16px rgba(15, 76, 129, 0.25);
+    width: 42px; height: 42px; border-radius: 13px;
+    background: var(--logo-grad);
+    color: #fff; display: grid; place-items: center;
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38);
     flex-shrink: 0;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .sb-logo svg { width: 32px; height: 32px; display: block; }
+  .sb-brand:hover .sb-logo {
+    transform: translateY(-1px) scale(1.03);
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   }
   .sb-title { font-size: 1.06rem; font-weight: 800; color: var(--primary-dark); line-height: 1.15; }
   .sb-brand span { font-size: 0.72rem; color: var(--muted); display: block; }
@@ -931,8 +940,8 @@
   @media (prefers-reduced-motion: reduce) {
     .nav-tab-indicator { transition: none !important; }
     .pill-btn.syncing .spin-icon, .skeleton-shimmer { animation: none !important; }
-    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn { transition: none !important; }
-    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover { transform: none !important; }
+    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo { transition: none !important; }
+    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo { transform: none !important; }
   }
 </style>
 </head>
@@ -943,7 +952,24 @@
   <aside class="sidebar">
     <div>
       <div class="sb-brand">
-        <div class="sb-logo" aria-hidden="true">🧠</div>
+        <div class="sb-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M 18 9.6 C 18 7.5, 15.2 6.8, 13.4 8.0 C 11.1 7.6, 8.8 9.3, 9.1 11.8 C 6.8 12.6, 6.2 15.8, 7.8 17.8 C 6.3 19.7, 7.2 22.9, 9.8 23.4 C 10.1 26.1, 13.0 27.6, 15.6 26.5 C 16.5 27.4, 18 27.2, 18 25.8 Z" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 18 9.6 C 18 7.5, 20.8 6.8, 22.6 8.0 C 24.9 7.6, 27.2 9.3, 26.9 11.8 C 29.2 12.6, 29.8 15.8, 28.2 17.8 C 29.7 19.7, 28.8 22.9, 26.2 23.4 C 25.9 26.1, 23.0 27.6, 20.4 26.5 C 19.5 27.4, 18 27.2, 18 25.8 Z" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 18 9.4 V 26.2" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/>
+            <path d="M 18 14.4 C 16.2 14.4, 14.8 13.5, 13.6 12.3" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round"/>
+            <circle cx="13.2" cy="11.9" r="1.45" fill="#ffffff"/>
+            <path d="M 18 14.4 C 19.8 14.4, 21.2 13.5, 22.4 12.3" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round"/>
+            <circle cx="22.8" cy="11.9" r="1.45" fill="#ffffff"/>
+            <path d="M 18 20.6 C 15.8 20.6, 14.4 21.4, 13.0 22.1" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round"/>
+            <circle cx="12.6" cy="22.3" r="1.45" fill="#ffffff"/>
+            <path d="M 18 20.6 C 20.2 20.6, 21.6 21.4, 23.0 22.1" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round"/>
+            <circle cx="23.4" cy="22.3" r="1.45" fill="#ffffff"/>
+            <path d="M 10.6 17.5 C 12.0 17.5, 13.1 17.0, 14.0 16.1" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M 25.4 17.5 C 24.0 17.5, 22.9 17.0, 22.0 16.1" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M 30.2 3.2 L 30.9 5.3 L 33.0 6.0 L 30.9 6.7 L 30.2 8.8 L 29.5 6.7 L 27.4 6.0 L 29.5 5.3 Z" fill="#fef08a"/>
+          </svg>
+        </div>
         <div>
           <div class="sb-title">Second Brain</div>
           <span>FM Sukhothai</span>
