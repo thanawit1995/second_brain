@@ -749,10 +749,40 @@
     padding: 6px 10px; font-size: 0.75rem; font-weight: 700; color: var(--primary-dark); cursor: pointer;
     margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
   }
-  .acc-chev { display: inline-block; transition: transform 0.2s ease; }
+  .acc-chev { display: inline-block; transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
   .acc-btn[aria-expanded="true"] .acc-chev { transform: rotate(180deg); }
-  .acc-body { display: none; margin-top: 5px; padding: 8px 10px; background: var(--surface-soft); border-radius: 10px; font-size: 0.76rem; color: var(--text-body); line-height: 1.45; }
-  .acc-body.open { display: block; }
+  .acc-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-top: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.2s ease,
+      margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.26s;
+  }
+  .acc-body.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 5px;
+    visibility: visible;
+    transition:
+      grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease,
+      margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+  .acc-inner { overflow: hidden; min-height: 0; }
+  .acc-content {
+    padding: 8px 10px;
+    background: var(--surface-soft);
+    border-radius: 10px;
+    font-size: 0.76rem;
+    color: var(--text-body);
+    line-height: 1.45;
+  }
 
   body.mode-desktop .mobile-list { display: none !important; }
   body.mode-desktop .table-wrap { display: block !important; }
@@ -807,13 +837,39 @@
 
   .footer-tools { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 0.74rem; color: var(--muted); }
   .toast {
-    position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
-    background: var(--toast-bg); color: var(--toast-fg); padding: 9px 16px; border-radius: 999px;
-    font-size: 0.8rem; font-weight: 600; z-index: 100; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.28);
-    max-width: calc(100vw - 24px); text-align: center;
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translate3d(-50%, 14px, 0) scale(0.96);
+    background: var(--toast-bg);
+    color: var(--toast-fg);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    z-index: 100;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+    max-width: calc(100vw - 24px);
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.22s ease,
+      transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.26s;
+  }
+  .toast.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(-50%, 0, 0) scale(1);
+    transition:
+      opacity 0.22s ease,
+      transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
   }
 
-  /* Native Sync Diagnostics Dialog */
+  /* Native Sync Diagnostics Dialog (animated to/from top layer) */
   dialog#sync-dialog {
     margin: auto;
     width: min(92vw, 480px);
@@ -825,10 +881,229 @@
     border-radius: 20px;
     padding: 0;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog#sync-dialog { transform: translateY(10px) scale(0.95); }
   }
   dialog#sync-dialog::backdrop {
-    background: rgba(15, 23, 42, 0.55);
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  dialog#sync-dialog[open]:where(:not([data-closing])) {
+    opacity: 1;
+  }
+  @starting-style {
+    dialog#sync-dialog[open]:where(:not([data-closing])) { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog#sync-dialog[open]:where(:not([data-closing])) {
+      transform: translateY(0) scale(1);
+    }
+    @starting-style {
+      dialog#sync-dialog[open]:where(:not([data-closing])) {
+        transform: translateY(10px) scale(0.95);
+      }
+    }
+  }
+  dialog#sync-dialog[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(3px);
+  }
+  @starting-style {
+    dialog#sync-dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: rgba(15, 23, 42, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+
+  /* Item 3: KPI Charts & Progress Bar Entrance */
+  @media (prefers-reduced-motion: no-preference) {
+    .kpi-line-draw {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: kpiDrawLine 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+    }
+    .kpi-bar-rise {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: kpiRiseBar 0.46s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--bar-i, 0) * 55ms) both;
+    }
+    .prog-fill.is-entering {
+      transform-origin: left center;
+      animation: kpiProgGrow 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+    }
+  }
+  @keyframes kpiDrawLine { to { stroke-dashoffset: 0; } }
+  @keyframes kpiRiseBar {
+    from { transform: scaleY(0.18); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes kpiProgGrow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  /* Item 4: Tactile Press Feedback & List / Count Transitions */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.chip, .tab-btn, .side-btn, .acc-btn, .proj-jump-btn, .sync-pill-btn, .scroll-top-btn):active {
+      transform: scale(0.95);
+    }
+    .filter-count.is-bumped {
+      animation: countBump 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    tbody.list-refresh-anim {
+      animation: listFadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(-n+8) {
+      animation: itemStaggerUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(1) { animation-delay: 0ms; }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(2) { animation-delay: 18ms; }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(3) { animation-delay: 36ms; }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(4) { animation-delay: 52ms; }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(5) { animation-delay: 66ms; }
+    .mobile-list.list-refresh-anim > .m-card:nth-child(n+6):nth-child(-n+8) { animation-delay: 80ms; }
+  }
+  @keyframes countBump {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+  @keyframes listFadeUp {
+    from { opacity: 0.38; transform: translate3d(0, 5px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes itemStaggerUp {
+    from { opacity: 0; transform: translate3d(0, 8px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  /* Item 5: Cross-Tab Project Spotlight Highlight */
+  .m-card.jump-highlight {
+    animation: targetSpotlight 1.5s ease-out;
+  }
+  tbody tr.jump-highlight td {
+    animation: targetRowTint 1.5s ease-out;
+  }
+  @keyframes targetSpotlight {
+    0%   { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0), 0 0 0 2px var(--primary); background-color: var(--today-bg); }
+    28%  { box-shadow: 0 0 0 7px rgba(14, 165, 233, 0.28), 0 0 0 2px var(--primary); background-color: var(--today-bg); }
+    65%  { box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14), 0 0 0 2px var(--primary); background-color: var(--today-bg); }
+    100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0), 0 0 0 0 transparent; }
+  }
+  @keyframes targetRowTint {
+    0%, 50% { background-color: var(--today-bg); }
+    100% { background-color: transparent; }
+  }
+
+  /* Item 6: Smooth Theme Crossfade & Floating Scroll-to-Top Button */
+  html.theme-transitioning body::before,
+  html.theme-transitioning .ambient-sky img {
+    transition: opacity 0.3s ease, background 0.3s ease;
+  }
+  html.theme-transitioning :where(.sidebar, .mobile-nav-wrap, .hero-bubble, .kpi-card, .card, .m-card, .q-btn, .pill-btn, .tab-btn, .btn-sm, .chip, .global-search input, .search-box input, .sort-select, th, td) {
+    transition: background-color 0.28s ease, background 0.28s ease, color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-btn.is-flipping { animation: themeIconFlip 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+  }
+  @keyframes themeIconFlip {
+    0% { transform: rotate(-35deg) scale(0.85); }
+    60% { transform: rotate(10deg) scale(1.08); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  .scroll-top-btn {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 85;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: var(--primary-grad);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(15, 76, 129, 0.32);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 14px, 0) scale(0.88);
+    transition:
+      opacity 0.22s ease,
+      transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.26s,
+      filter 0.15s ease;
+  }
+  .scroll-top-btn:hover { filter: brightness(1.08); }
+  .scroll-top-btn.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 0.22s ease,
+      transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s,
+      filter 0.15s ease;
+  }
+
+  /* Item 7: Mobile Pull-to-Refresh Indicator */
+  body.mode-mobile { overscroll-behavior-y: contain; }
+  .ptr-indicator {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 95;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate3d(-50%, -64px, 0) scale(0.88);
+    will-change: transform, opacity;
+  }
+  .ptr-indicator.is-settling {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  .ptr-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--surface-solid);
+    color: var(--primary-dark);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(15, 76, 129, 0.18);
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .ptr-indicator.is-ready .ptr-pill {
+    background: var(--primary-grad);
+    color: #fff;
+    border-color: transparent;
+  }
+  .ptr-icon {
+    display: inline-block;
+    font-size: 0.92rem;
+    line-height: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ptr-indicator.is-refreshing .ptr-icon {
+      animation: spin 0.8s linear infinite;
+    }
   }
   .dlg-header {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -934,6 +1209,7 @@
     .search-box input { padding-right: 42px; min-height: 42px; }
     .sort-select { min-height: 40px; }
     .sync-pill-btn { min-height: 36px; }
+    .scroll-top-btn { width: 44px; height: 44px; }
   }
 
   /* Reduced motion safeguards */
@@ -942,10 +1218,21 @@
     .pill-btn.syncing .spin-icon, .skeleton-shimmer { animation: none !important; }
     .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo { transition: none !important; }
     .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo { transform: none !important; }
+    .acc-body, .acc-body.open { transition: none !important; }
+    .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
+    .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
+    dialog#sync-dialog, dialog#sync-dialog::backdrop { transition-duration: 0.1s !important; }
   }
 </style>
 </head>
 <body class="mode-mobile">
+
+<div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">
+  <div class="ptr-pill">
+    <span class="ptr-icon" id="ptr-icon">↻</span>
+    <span class="ptr-text" id="ptr-text">ดึงลงเพื่อซิงก์</span>
+  </div>
+</div>
 
 <div class="app-shell">
   <!-- DESKTOP LEFT SIDEBAR -->
@@ -1330,7 +1617,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.10.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.11.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -1342,17 +1629,19 @@
   </main>
 </div>
 
+<button type="button" class="scroll-top-btn" id="scroll-top-btn" aria-label="เลื่อนกลับขึ้นด้านบนสุด" title="กลับขึ้นด้านบน" onclick="scrollToTop()">↑</button>
+
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <dialog id="sync-dialog" closedby="any" aria-labelledby="sync-dialog-title">
   <div class="dlg-header">
     <h2 id="sync-dialog-title">🔄 รายละเอียดการซิงก์ข้อมูล</h2>
-    <form method="dialog"><button type="submit" class="btn-sm" aria-label="ปิดหน้าต่าง">✕ ปิด</button></form>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeSyncDialog()">✕ ปิด</button>
   </div>
   <div class="dlg-body" id="sync-dialog-body"></div>
   <div class="dlg-footer">
-    <button type="button" class="btn-sm primary" onclick="syncData(false);document.getElementById('sync-dialog').close();">⚡ ซิงก์ใหม่ตอนนี้</button>
-    <form method="dialog"><button type="submit" class="btn-sm">ปิด</button></form>
+    <button type="button" class="btn-sm primary" onclick="syncData(false);closeSyncDialog();">⚡ ซิงก์ใหม่ตอนนี้</button>
+    <button type="button" class="btn-sm" onclick="closeSyncDialog()">ปิด</button>
   </div>
 </dialog>
 
@@ -1552,9 +1841,9 @@ function showToast(msg, durationMs = 2800) {
   const t = document.getElementById('toast');
   if (!t) return;
   t.textContent = msg;
-  t.style.display = 'block';
+  t.classList.add('is-visible');
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, durationMs);
+  window._toastTimer = setTimeout(() => { t.classList.remove('is-visible'); }, durationMs);
 }
 
 function parseBangkokDate(str) {
@@ -1628,6 +1917,22 @@ function syncThemeBtnAria() {
 function toggleTheme() {
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (!meta) return;
+  if (!prefersReducedMotion()) {
+    const root = document.documentElement;
+    if (root && root.classList) {
+      root.classList.add('theme-transitioning');
+      clearTimeout(window._themeFadeTimer);
+      window._themeFadeTimer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
+    }
+    const btn = document.getElementById('theme-btn');
+    if (btn && btn.classList) {
+      btn.classList.remove('is-flipping');
+      void btn.offsetWidth;
+      btn.classList.add('is-flipping');
+      clearTimeout(window._themeFlipTimer);
+      window._themeFlipTimer = setTimeout(() => btn.classList.remove('is-flipping'), 360);
+    }
+  }
   const sys = getSystemScheme();
   const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
   if (target === sys) {
@@ -1656,9 +1961,60 @@ function initThemeToggle() {
 }
 
 /* ==================== SYNC DIAGNOSTICS DIALOG ==================== */
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS || !CSS.supports || !CSS.supports('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+  } catch (e) {
+    supportsDisplayTransition = false;
+  }
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return !!(window.CSS && CSS.supports && CSS.supports('overlay', 'auto') && canTransitionDisplay());
+}
+
+async function closeSyncDialog() {
+  const dialog = document.getElementById('sync-dialog');
+  if (!dialog || !dialog.open || dialog._closing) return;
+  if (!supportsTopLayerExit()) {
+    dialog._closing = true;
+    dialog.setAttribute('data-closing', '');
+    void dialog.offsetWidth;
+    try {
+      const anims = typeof dialog.getAnimations === 'function' ? dialog.getAnimations({ subtree: true }) : [];
+      if (anims.length > 0) {
+        await Promise.race([
+          Promise.allSettled(anims.map(a => a.finished)),
+          new Promise(r => setTimeout(r, 400))
+        ]);
+      }
+    } catch (e) {}
+    dialog._closing = false;
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  if (dialog.open) dialog.close();
+}
+
 function initSyncDialog() {
   const dialog = document.getElementById('sync-dialog');
   if (!dialog) return;
+  dialog.addEventListener('cancel', e => {
+    e.preventDefault();
+    closeSyncDialog();
+  });
   // Mandatory fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     dialog.addEventListener('click', event => {
@@ -1666,7 +2022,7 @@ function initSyncDialog() {
       const rect = dialog.getBoundingClientRect();
       const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
         rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
-      if (!inside) dialog.close();
+      if (!inside) closeSyncDialog();
     });
   }
 }
@@ -1718,6 +2074,8 @@ function openSyncDialog() {
       : `<div class="dlg-ok-box">✅ ไม่พบคำเตือนจากการซิงก์รอบล่าสุด</div>`
     }
   `;
+  dialog._closing = false;
+  dialog.removeAttribute('data-closing');
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
 }
@@ -1916,7 +2274,7 @@ function clearBoardStyles(panel) {
   const { kpiCards, mainCards, progFills, kpiViz } = getBoardTargets(panel);
   kpiCards.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
   mainCards.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
-  progFills.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.transformOrigin = ''; });
+  progFills.forEach(el => { el.classList.remove('is-entering'); el.style.transition = ''; el.style.transform = ''; el.style.transformOrigin = ''; });
   kpiViz.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
 }
 
@@ -1955,6 +2313,7 @@ function applyBoardDragProgress(panel, dir, progress, isTapPrime = false, cached
 
   progFills.forEach(el => {
     const sx = 0.30 + 0.70 * easeOut;
+    el.classList.remove('is-entering');
     el.style.transition = 'none';
     el.style.transformOrigin = 'left center';
     el.style.transform = `scaleX(${sx.toFixed(4)})`;
@@ -2006,6 +2365,7 @@ function settleBoardEntrance(panel, dir, fromDrag) {
     const delay = Math.round(120 * mult);
     const dur = 460;
     maxEnd = Math.max(maxEnd, delay + dur);
+    el.classList.remove('is-entering');
     el.style.transformOrigin = 'left center';
     el.style.transition = `transform ${dur}ms ${ease} ${delay}ms`;
     el.style.transform = 'scaleX(1)';
@@ -2537,6 +2897,7 @@ function onFilterInput(tab, fromGlobal = false) {
   filterTimers[tab] = setTimeout(() => {
     if (state[tab].page) state[tab].page = 1;
     renderTabList(tab);
+    triggerListRefreshAnim(tab);
   }, 120);
 }
 
@@ -2553,6 +2914,7 @@ function clearSearch(tab) {
   clearTimeout(filterTimers[tab]);
   if (state[tab].page) state[tab].page = 1;
   renderTabList(tab);
+  triggerListRefreshAnim(tab);
 }
 
 function setChip(tab, val) {
@@ -2560,6 +2922,7 @@ function setChip(tab, val) {
   if (state[tab].page) state[tab].page = 1;
   renderTabChips(tab);
   renderTabList(tab);
+  triggerListRefreshAnim(tab);
 }
 
 function resetFilters(tab) {
@@ -2577,6 +2940,7 @@ function resetFilters(tab) {
   if (state[tab].page) state[tab].page = 1;
   renderTabChips(tab);
   renderTabList(tab);
+  triggerListRefreshAnim(tab);
 }
 
 function onSortSelect(tab) {
@@ -2587,6 +2951,7 @@ function onSortSelect(tab) {
   state[tab].sortDir = dir || 'asc';
   if (state[tab].page) state[tab].page = 1;
   renderTabList(tab);
+  triggerListRefreshAnim(tab);
 }
 
 function clickSortHeader(tab, key) {
@@ -2604,6 +2969,7 @@ function clickSortHeader(tab, key) {
   }
   if (st.page) st.page = 1;
   renderTabList(tab);
+  triggerListRefreshAnim(tab);
 }
 
 function renderSortableThead(tab, cols) {
@@ -2651,7 +3017,89 @@ function renderChips(tab, items) {
 function updateFilterCount(tab, shown, total) {
   const el = document.getElementById(tab + '-count');
   if (!el) return;
-  el.textContent = shown === total ? `${total.toLocaleString()} รายการ` : `แสดง ${shown.toLocaleString()} / ${total.toLocaleString()} รายการ`;
+  const nextText = shown === total ? `${total.toLocaleString()} รายการ` : `แสดง ${shown.toLocaleString()} / ${total.toLocaleString()} รายการ`;
+  const changed = el.textContent && el.textContent !== nextText;
+  el.textContent = nextText;
+  if (changed && !prefersReducedMotion()) {
+    el.classList.remove('is-bumped');
+    void el.offsetWidth;
+    el.classList.add('is-bumped');
+    clearTimeout(el._bumpTimer);
+    el._bumpTimer = setTimeout(() => el.classList.remove('is-bumped'), 280);
+  }
+}
+
+function triggerListRefreshAnim(tab) {
+  if (prefersReducedMotion() || swipeDragActive || tabTransition) return;
+  const el = document.getElementById(isMobileMode() ? tab + '-mobile' : tab + '-tbody');
+  if (!el) return;
+  el.classList.remove('list-refresh-anim');
+  void el.offsetWidth;
+  el.classList.add('list-refresh-anim');
+  clearTimeout(el._refreshAnimTimer);
+  el._refreshAnimTimer = setTimeout(() => el.classList.remove('list-refresh-anim'), 320);
+}
+
+function animateKpiContainer(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (prefersReducedMotion() || swipeDragActive || tabTransition) return;
+  const values = container.querySelectorAll('.kpi-card .value');
+  values.forEach(el => {
+    if (el._countRaf) {
+      cancelAnimationFrame(el._countRaf);
+      el._countRaf = null;
+    }
+    const finalStr = el.textContent || '';
+    const tokens = [];
+    const re = /\d[\d,]*(?:\.\d+)?/g;
+    let m;
+    while ((m = re.exec(finalStr)) !== null) {
+      const raw = m[0];
+      const target = parseFloat(raw.replace(/,/g, ''));
+      const dotIdx = raw.indexOf('.');
+      const decimals = dotIdx >= 0 ? (raw.length - dotIdx - 1) : 0;
+      const hasComma = raw.indexOf(',') >= 0;
+      if (Number.isFinite(target) && target > 0) {
+        tokens.push({ index: m.index, length: raw.length, target, decimals, hasComma });
+      }
+    }
+    if (!tokens.length) return;
+    const startTime = performance.now();
+    const duration = 460;
+    const formatToken = (val, tk) => {
+      if (tk.decimals > 0) {
+        const fixed = val.toFixed(tk.decimals);
+        if (!tk.hasComma) return fixed;
+        const parts = fixed.split('.');
+        parts[0] = Number(parts[0]).toLocaleString('en-US');
+        return parts.join('.');
+      }
+      const rounded = Math.round(val);
+      return tk.hasComma ? rounded.toLocaleString('en-US') : String(rounded);
+    };
+    const step = now => {
+      const t = Math.min(1, (now - startTime) / duration);
+      if (t >= 1) {
+        el.textContent = finalStr;
+        el._countRaf = null;
+        return;
+      }
+      const eased = 1 - Math.pow(1 - t, 3);
+      let out = '';
+      let pos = 0;
+      for (let i = 0; i < tokens.length; i++) {
+        const tk = tokens[i];
+        out += finalStr.slice(pos, tk.index);
+        out += formatToken(tk.target * eased, tk);
+        pos = tk.index + tk.length;
+      }
+      out += finalStr.slice(pos);
+      el.textContent = out;
+      el._countRaf = requestAnimationFrame(step);
+    };
+    el._countRaf = requestAnimationFrame(step);
+  });
 }
 
 function num(v) {
@@ -2665,10 +3113,10 @@ function num(v) {
 }
 
 function svgBars(color) {
-  return `<svg width="46" height="28" viewBox="0 0 46 28" fill="none" aria-hidden="true"><rect x="2" y="16" width="6" height="12" rx="2" fill="${color}" opacity=".35"/><rect x="12" y="10" width="6" height="18" rx="2" fill="${color}" opacity=".55"/><rect x="22" y="13" width="6" height="15" rx="2" fill="${color}" opacity=".7"/><rect x="32" y="4" width="6" height="24" rx="2" fill="${color}"/></svg>`;
+  return `<svg width="46" height="28" viewBox="0 0 46 28" fill="none" aria-hidden="true"><rect class="kpi-bar-rise" style="--bar-i:0" x="2" y="16" width="6" height="12" rx="2" fill="${color}" opacity=".35"/><rect class="kpi-bar-rise" style="--bar-i:1" x="12" y="10" width="6" height="18" rx="2" fill="${color}" opacity=".55"/><rect class="kpi-bar-rise" style="--bar-i:2" x="22" y="13" width="6" height="15" rx="2" fill="${color}" opacity=".7"/><rect class="kpi-bar-rise" style="--bar-i:3" x="32" y="4" width="6" height="24" rx="2" fill="${color}"/></svg>`;
 }
 function svgWave(color) {
-  return `<svg width="52" height="28" viewBox="0 0 52 28" fill="none" aria-hidden="true"><path d="M2 22 C10 10, 18 24, 26 12 C34 2, 42 18, 50 6" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  return `<svg width="52" height="28" viewBox="0 0 52 28" fill="none" aria-hidden="true"><path pathLength="100" class="kpi-line-draw" d="M2 22 C10 10, 18 24, 26 12 C34 2, 42 18, 50 6" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 }
 function svgSparkline(values, color) {
   if (!values || values.length < 2) return svgWave(color);
@@ -2681,7 +3129,7 @@ function svgSparkline(values, color) {
     const y = h - pad - ((v - min) / span) * (h - pad * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" aria-hidden="true"><polyline points="${pts.join(' ')}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" aria-hidden="true"><polyline pathLength="100" class="kpi-line-draw" points="${pts.join(' ')}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 function getGmailUrl(m) {
@@ -2760,6 +3208,16 @@ function resolveWeeklyRow(r, briefMap) {
 function toggleAllWeekly() {
   expandAllWeekly = !expandAllWeekly;
   document.getElementById('toggle-all-btn').textContent = expandAllWeekly ? '⚡ ย่อกระชับ' : '📖 ขยายทั้งหมด';
+  if (isMobileMode()) {
+    const bodies = document.querySelectorAll('#weekly-mobile .acc-body');
+    if (bodies.length) {
+      bodies.forEach(body => body.classList.toggle('open', expandAllWeekly));
+      document.querySelectorAll('#weekly-mobile .acc-btn').forEach(btn => {
+        btn.setAttribute('aria-expanded', expandAllWeekly ? 'true' : 'false');
+      });
+      return;
+    }
+  }
   renderWeekly();
 }
 
@@ -2832,7 +3290,7 @@ function renderWeekly() {
         ${(x.otVol > 0 || (x.overtime !== 'ไม่มี' && x.overtime !== '-')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(x.overtime)}</b></span><span class="vol-badge">${x.otVol} ราย</span></div>` : ''}
         ${x.hw || x.pal ? `<div class="m-meta">${x.hw ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${x.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
         <button type="button" class="acc-btn" data-acc-target="${accId}" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${accId}"><span>💡 สรุปประเด็น & การดำเนินการ</span><span class="acc-chev" aria-hidden="true">▾</span></button>
-        <div class="acc-body ${isOpen ? 'open' : ''}" id="${accId}">${esc(x.note)}</div>
+        <div class="acc-body ${isOpen ? 'open' : ''}" id="${accId}"><div class="acc-inner"><div class="acc-content">${esc(x.note)}</div></div></div>
       </div>`;
     }).join('');
   }
@@ -2921,7 +3379,7 @@ function renderClinicChrome() {
       <div class="kpi-left">
         <div class="label">Home Ward / Pal</div>
         <div class="value">${hwDays} / ${palDays} วัน</div>
-        <div class="prog-bar" aria-hidden="true"><div class="prog-fill" style="width:${hwPct}%"></div></div>
+        <div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${hwPct}%"></div></div>
       </div>
     </div>
   `;
@@ -2929,6 +3387,7 @@ function renderClinicChrome() {
   renderWeekly();
   renderWeekly3x3();
   renderClinicChips();
+  animateKpiContainer('kpi-clinic');
 }
 
 function renderClinicChips() {
@@ -3035,10 +3494,11 @@ function renderSystemChrome() {
   document.getElementById('kpi-system').innerHTML = `
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">โครงการทั้งหมด</div><div class="value">${projs.length} โครงการ</div><div class="sub">${[...new Set(projs.map(p => p.domain).filter(Boolean))].length} Domain</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
     <div class="kpi-card amber"><div class="kpi-left"><div class="label">กำลังดำเนินการ</div><div class="value">${activeCnt} โครงการ</div><div class="sub">Active / In-Progress</div></div><div class="kpi-viz">${svgWave('#d97706')}</div></div>
-    <div class="kpi-card teal"><div class="kpi-left"><div class="label">เสร็จสิ้นแล้ว</div><div class="value">${doneCnt} โครงการ</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill" style="width:${donePct}%"></div></div></div></div>
+    <div class="kpi-card teal"><div class="kpi-left"><div class="label">เสร็จสิ้นแล้ว</div><div class="value">${doneCnt} โครงการ</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${donePct}%"></div></div></div></div>
     <div class="kpi-card red"><div class="kpi-left"><div class="label">High Impact / Blocker</div><div class="value">${highCnt} / ${blockerCnt}</div><div class="sub">Impact สูง ${highCnt} • ติดขัด ${blockerCnt}</div></div></div>
   `;
   renderSystemChips();
+  animateKpiContainer('kpi-system');
 }
 
 function renderSystemChips() {
@@ -3071,7 +3531,7 @@ function renderSystemList() {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
       const ov = isOverdue(p);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิด');
-      return `<tr>
+      return `<tr data-proj-row="${esc(p.proj_id)}">
         <td><span class="tag tag-blue">${esc(p.proj_id)}</span></td>
         <td><b>${esc(p.name)}</b></td>
         <td>${esc(p.domain)}</td>
@@ -3088,7 +3548,7 @@ function renderSystemList() {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
       const ov = isOverdue(p);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิดเอกสาร');
-      return `<div class="m-card">
+      return `<div class="m-card" data-proj-row="${esc(p.proj_id)}">
         <div class="m-card-top"><div class="m-card-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}</div><span class="tag ${phaseTag(p.phase)}">${esc(p.phase)}</span></div>
         <div class="m-meta"><b>Domain:</b> ${esc(p.domain)} • <b>Impact:</b> ${esc(p.impact)} • <b>Due:</b> ${esc(p.due || '-')}${ov ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
@@ -3119,6 +3579,7 @@ function renderStockChrome() {
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">สัดส่วนตลาด</div><div class="value">US ${usCnt} • TH ${thCnt}</div><div class="sub">DR / ETF อื่นๆ ${stocks.length - usCnt - thCnt} ตัว</div></div></div>
   `;
   renderStockChips();
+  animateKpiContainer('kpi-stock');
 }
 
 function renderStockChips() {
@@ -3177,9 +3638,11 @@ function renderStockList() {
         <div class="m-meta">${esc(s.thesis_1line)}</div>
         <button type="button" class="acc-btn" data-acc-target="${accId}" aria-expanded="false" aria-controls="${accId}"><span>⚡ Catalyst / ความเสี่ยง / รอบทบทวน${due ? ' <span class="overdue-badge">ถึงรอบ</span>' : ''}</span><span class="acc-chev" aria-hidden="true">▾</span></button>
         <div class="acc-body" id="${accId}">
-          <div><b>⚡ Catalyst:</b> ${esc(s.catalyst || '-')}</div>
-          <div class="danger-text" style="margin-top:4px;"><b>⚠️ ความเสี่ยงหลัก:</b> ${esc(s.key_risk || '-')}</div>
-          <div style="margin-top:4px;"><b>🗓️ Review ถัดไป:</b> ${esc(s.review_next || '-')}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</div>
+          <div class="acc-inner"><div class="acc-content">
+            <div><b>⚡ Catalyst:</b> ${esc(s.catalyst || '-')}</div>
+            <div class="danger-text" style="margin-top:4px;"><b>⚠️ ความเสี่ยงหลัก:</b> ${esc(s.key_risk || '-')}</div>
+            <div style="margin-top:4px;"><b>🗓️ Review ถัดไป:</b> ${esc(s.review_next || '-')}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</div>
+          </div></div>
         </div>
         ${docBtn ? `<div class="m-actions">${docBtn}</div>` : ''}
       </div>`;
@@ -3212,6 +3675,7 @@ function renderMailChrome() {
     <div class="kpi-card teal"><div class="kpi-left"><div class="label">แอป & โปรโมชั่น</div><div class="value">${promoAppCnt} ฉบับ</div><div class="sub">ข่าวสารและแจ้งเตือนทั่วไป</div></div></div>
   `;
   renderMailChips();
+  animateKpiContainer('kpi-mail');
 }
 
 function renderMailChips() {
@@ -3278,6 +3742,7 @@ function renderWatchlistChrome() {
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">คะแนนเฉลี่ย</div><div class="value">${avgScore}</div><div class="sub">สูงสุด ${maxScore} คะแนน</div></div><div class="kpi-viz">${svgWave('#0369a1')}</div></div>
   `;
   renderWatchlistChips();
+  animateKpiContainer('kpi-watchlist');
 }
 
 function renderWatchlistChips() {
@@ -3338,11 +3803,12 @@ function renderNoteChrome() {
 
   document.getElementById('kpi-note').innerHTML = `
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">โน้ตทั้งหมด</div><div class="value">${notes.length.toLocaleString()} ไฟล์</div><div class="sub">จาก 04_Inbox-Notes</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
-    <div class="kpi-card teal"><div class="kpi-left"><div class="label">จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()}</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill" style="width:${procPct}%"></div></div></div></div>
+    <div class="kpi-card teal"><div class="kpi-left"><div class="label">จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()}</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${procPct}%"></div></div></div></div>
     <div class="kpi-card amber"><div class="kpi-left"><div class="label">แหล่งที่มาหลัก</div><div class="value">${esc(topOrigin[0])}</div><div class="sub">${topOrigin[1]} ไฟล์ (${notes.length ? Math.round(topOrigin[1] * 100 / notes.length) : 0}%)</div></div></div>
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">คลังความรู้ปลายทาง</div><div class="value">${destCount} แห่ง</div><div class="sub">เชื่อมเข้า NotebookLM / Ref</div></div></div>
   `;
   renderNoteChips();
+  animateKpiContainer('kpi-note');
 }
 
 function renderNoteChips() {
@@ -3493,6 +3959,7 @@ function initDelegation() {
       const dir = Number(pageBtn.getAttribute('data-page-dir'));
       state[tab].page += dir;
       renderTabList(tab);
+      triggerListRefreshAnim(tab);
       const cardEl = document.getElementById(tab + '-log-card');
       if (cardEl && typeof cardEl.scrollIntoView === 'function') {
         cardEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -3519,12 +3986,28 @@ function initDelegation() {
       if (sysClr) sysClr.style.display = 'inline-flex';
       dirtyTabs.add('system');
       switchTab('system');
-      requestAnimationFrame(() => {
-        const sysPanel = document.getElementById('tab-system');
-        if (sysPanel && typeof sysPanel.scrollIntoView === 'function') {
-          sysPanel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      const delayMs = (isMobileMode() && !prefersReducedMotion()) ? 330 : 30;
+      clearTimeout(window._jumpHighlightTimer);
+      window._jumpHighlightTimer = setTimeout(() => {
+        const container = document.getElementById(isMobileMode() ? 'system-mobile' : 'system-tbody');
+        const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid || '').replace(/["\\]/g, '\\$&');
+        const targetEl = container ? container.querySelector(`[data-proj-row="${safeId}"]`) : null;
+        if (targetEl) {
+          if (typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+          }
+          targetEl.classList.remove('jump-highlight');
+          void targetEl.offsetWidth;
+          targetEl.classList.add('jump-highlight');
+          clearTimeout(targetEl._jumpClearTimer);
+          targetEl._jumpClearTimer = setTimeout(() => targetEl.classList.remove('jump-highlight'), 1600);
+        } else {
+          const sysPanel = document.getElementById('tab-system');
+          if (sysPanel && typeof sysPanel.scrollIntoView === 'function') {
+            sysPanel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+          }
         }
-      });
+      }, delayMs);
       showToast(`🚀 กรองโครงการ ${pid} ในแท็บระบบ`, 2200);
     }
   });
@@ -3661,6 +4144,147 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+/* ==================== SCROLL-TO-TOP & PULL-TO-REFRESH ==================== */
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+}
+
+function initScrollTop() {
+  const btn = document.getElementById('scroll-top-btn');
+  if (!btn) return;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    btn.classList.toggle('is-visible', window.scrollY > 360);
+  };
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  update();
+}
+
+function initPullToRefresh() {
+  const indicator = document.getElementById('ptr-indicator');
+  const icon = document.getElementById('ptr-icon');
+  const text = document.getElementById('ptr-text');
+  if (!indicator || !icon || !text) return;
+
+  const THRESHOLD = 58;
+  const MAX_PULL = 92;
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  let pulling = false;
+  let lockedOut = false;
+  let pullDist = 0;
+  let refreshing = false;
+  let rafId = null;
+  let hideTimer = null;
+
+  const applyVisual = (y, ready) => {
+    const ratio = Math.min(1, y / THRESHOLD);
+    const scale = 0.88 + 0.12 * ratio;
+    const deg = Math.round(ratio * 240);
+    indicator.style.opacity = Math.min(1, ratio * 1.15).toFixed(3);
+    indicator.style.transform = `translate3d(-50%, ${(-64 + y).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    icon.style.transform = `rotate(${deg}deg)`;
+    indicator.classList.toggle('is-ready', ready);
+    text.textContent = ready ? 'ปล่อยเพื่อซิงก์ทันที' : 'ดึงลงเพื่อซิงก์';
+  };
+
+  const hidePtr = () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    clearTimeout(hideTimer);
+    indicator.classList.remove('is-ready', 'is-refreshing');
+    indicator.classList.add('is-settling');
+    indicator.style.opacity = '0';
+    indicator.style.transform = 'translate3d(-50%, -64px, 0) scale(0.88)';
+    icon.style.transform = '';
+    text.textContent = 'ดึงลงเพื่อซิงก์';
+    refreshing = false;
+    pullDist = 0;
+    hideTimer = setTimeout(() => indicator.classList.remove('is-settling'), 280);
+  };
+
+  document.addEventListener('touchstart', e => {
+    if (refreshing || !isMobileMode()) { tracking = false; return; }
+    if (e.touches.length !== 1 || window.scrollY > 2) { tracking = false; return; }
+    const dlg = document.getElementById('sync-dialog');
+    if (dlg && dlg.open) { tracking = false; return; }
+    const sb = document.getElementById('sync-btn');
+    if (sb && sb.classList.contains('syncing')) { tracking = false; return; }
+    const target = e.target;
+    if (target && target.closest && target.closest('dialog, input, textarea, select, .table-wrap, .nav-tabs, .chip-row')) {
+      tracking = false;
+      return;
+    }
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    tracking = true;
+    pulling = false;
+    lockedOut = false;
+    pullDist = 0;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!tracking || lockedOut || refreshing) return;
+    if (e.touches.length !== 1 || swipeDragActive) {
+      lockedOut = true;
+      if (pulling) hidePtr();
+      pulling = false;
+      return;
+    }
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (!pulling) {
+      if (dy <= 0 || window.scrollY > 2) { lockedOut = true; return; }
+      if (Math.abs(dy) < 10) return;
+      if (Math.abs(dy) <= Math.abs(dx) * 1.25) { lockedOut = true; return; }
+      pulling = true;
+      clearTimeout(hideTimer);
+      indicator.classList.remove('is-settling', 'is-refreshing');
+    }
+    pullDist = dy <= 10 ? 0 : Math.min(MAX_PULL, (dy - 10) * 0.45);
+    if (rafId) cancelAnimationFrame(rafId);
+    const y = pullDist;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      applyVisual(y, y >= THRESHOLD);
+    });
+  }, { passive: true });
+
+  const onEnd = e => {
+    if (!tracking) return;
+    tracking = false;
+    const wasPulling = pulling;
+    const finalPull = pullDist;
+    pulling = false;
+    lockedOut = false;
+    if (!wasPulling) return;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (finalPull >= THRESHOLD && e.type !== 'touchcancel') {
+      refreshing = true;
+      indicator.classList.remove('is-ready');
+      indicator.classList.add('is-settling', 'is-refreshing');
+      indicator.style.opacity = '1';
+      indicator.style.transform = 'translate3d(-50%, 6px, 0) scale(1)';
+      icon.style.transform = '';
+      text.textContent = 'กำลังซิงก์...';
+      Promise.resolve(syncData(false)).finally(() => {
+        setTimeout(hidePtr, 260);
+      });
+    } else {
+      hidePtr();
+    }
+  };
+
+  document.addEventListener('touchend', onEnd, { passive: true });
+  document.addEventListener('touchcancel', onEnd, { passive: true });
+}
+
 (function init() {
   updateClock();
   setInterval(updateClock, 30000);
@@ -3668,6 +4292,8 @@ if ('serviceWorker' in navigator) {
   initThemeToggle();
   initSyncDialog();
   initDelegation();
+  initScrollTop();
+  initPullToRefresh();
   applyViewMode(false);
   initTabIndicator();
   initMobileSwipe();
