@@ -21,11 +21,17 @@
     --bg-c1: #d7effe;
     --bg-c2: #ebf7fd;
     --bg-c3: #ecfaf4;
+    --tab-bg-clinic: linear-gradient(160deg, #d7effe 0%, #ebf7fd 44%, #ecfaf4 100%);
+    --tab-bg-system: linear-gradient(160deg, #e5e7ff 0%, #f0f1ff 44%, #f7f5ff 100%);
+    --tab-bg-stock: linear-gradient(160deg, #d7f5ea 0%, #ebfbf4 44%, #f5fdf8 100%);
+    --tab-bg-mail: linear-gradient(160deg, #ffe4e8 0%, #fff1f3 44%, #fff8f5 100%);
+    --tab-bg-watchlist: linear-gradient(160deg, #fef0c7 0%, #fff8e6 44%, #fffdf5 100%);
+    --tab-bg-note: linear-gradient(160deg, #efe2ff 0%, #f6f0ff 44%, #fbf8ff 100%);
     --bg-grad: linear-gradient(160deg, var(--bg-c1) 0%, var(--bg-c2) 44%, var(--bg-c3) 100%);
-    --surface: rgba(255, 255, 255, 0.92);
+    --surface: rgba(255, 255, 255, 0.97);
     --surface-solid: #ffffff;
-    --surface-soft: rgba(248, 250, 252, 0.94);
-    --surface-nav: rgba(232, 245, 253, 0.88);
+    --surface-soft: rgba(248, 250, 252, 0.96);
+    --surface-nav: rgba(232, 245, 253, 0.92);
     --sidebar-bg: linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(240,249,255,0.68) 100%);
     --sidebar-border: rgba(255, 255, 255, 0.8);
     --primary: #0369a1;
@@ -49,16 +55,18 @@
     --radius: 20px;
     --shadow: 0 8px 26px rgba(14, 116, 144, 0.07);
     --shadow-sm: 0 3px 10px rgba(14, 116, 144, 0.06);
-    --sky-opacity: 0.28;
+    --sky-opacity: 0.16;
+    --sky-filter: grayscale(0.85) contrast(0.95);
+    --sky-blend: multiply;
     --th-bg: rgba(241, 245, 249, 0.86);
     --th-hover: rgba(224, 242, 254, 0.85);
     --tr-hover: rgba(241, 245, 249, 0.72);
     --count-bg: #e2e8f0;
     --count-fg: #1e293b;
-    --kpi-blue: linear-gradient(135deg, rgba(255,255,255,0.94) 35%, rgba(224,242,254,0.88) 100%);
-    --kpi-teal: linear-gradient(135deg, rgba(255,255,255,0.94) 35%, rgba(209,250,229,0.82) 100%);
-    --kpi-amber: linear-gradient(135deg, rgba(255,255,255,0.94) 35%, rgba(254,243,199,0.82) 100%);
-    --kpi-red: linear-gradient(135deg, rgba(255,255,255,0.94) 35%, rgba(254,226,226,0.82) 100%);
+    --kpi-blue: linear-gradient(135deg, #ffffff 35%, #e4f4fe 100%);
+    --kpi-teal: linear-gradient(135deg, #ffffff 35%, #daf9eb 100%);
+    --kpi-amber: linear-gradient(135deg, #ffffff 35%, #fef5d4 100%);
+    --kpi-red: linear-gradient(135deg, #ffffff 35%, #fee7e7 100%);
     --box-bot: linear-gradient(135deg, rgba(254,242,242,0.94), rgba(255,255,255,0.94));
     --box-win: linear-gradient(135deg, rgba(236,253,245,0.94), rgba(255,255,255,0.94));
     --box-act: linear-gradient(135deg, rgba(239,246,255,0.94), rgba(255,255,255,0.94));
@@ -88,10 +96,16 @@
       --bg-c1: #091424;
       --bg-c2: #0d1b2c;
       --bg-c3: #0b1e24;
-      --surface: rgba(22, 32, 50, 0.94);
+      --tab-bg-clinic: linear-gradient(160deg, #091424 0%, #0d1b2c 44%, #0b1e24 100%);
+      --tab-bg-system: linear-gradient(160deg, #111026 0%, #161632 44%, #12182b 100%);
+      --tab-bg-stock: linear-gradient(160deg, #081c18 0%, #0d2420 44%, #0b1b1c 100%);
+      --tab-bg-mail: linear-gradient(160deg, #210f17 0%, #26131c 44%, #1a121d 100%);
+      --tab-bg-watchlist: linear-gradient(160deg, #1f170a 0%, #241c0f 44%, #191610 100%);
+      --tab-bg-note: linear-gradient(160deg, #171026 0%, #1d1430 44%, #141426 100%);
+      --surface: rgba(22, 32, 50, 0.97);
       --surface-solid: #1e293b;
-      --surface-soft: rgba(15, 23, 42, 0.88);
-      --surface-nav: rgba(11, 18, 32, 0.9);
+      --surface-soft: rgba(15, 23, 42, 0.92);
+      --surface-nav: rgba(11, 18, 32, 0.94);
       --sidebar-bg: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(11,18,32,0.88) 100%);
       --sidebar-border: rgba(51, 65, 85, 0.65);
       --primary: #38bdf8;
@@ -114,16 +128,18 @@
       --today-border: #38bdf8;
       --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
       --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.28);
-      --sky-opacity: 0.14;
+      --sky-opacity: 0.10;
+      --sky-filter: grayscale(0.85);
+      --sky-blend: screen;
       --th-bg: rgba(30, 41, 59, 0.92);
       --th-hover: rgba(14, 116, 144, 0.32);
       --tr-hover: rgba(30, 41, 59, 0.62);
       --count-bg: rgba(51, 65, 85, 0.85);
       --count-fg: #e2e8f0;
-      --kpi-blue: linear-gradient(135deg, #162032 30%, rgba(3, 105, 161, 0.34) 100%);
-      --kpi-teal: linear-gradient(135deg, #162032 30%, rgba(15, 118, 110, 0.32) 100%);
-      --kpi-amber: linear-gradient(135deg, #162032 30%, rgba(146, 64, 14, 0.3) 100%);
-      --kpi-red: linear-gradient(135deg, #162032 30%, rgba(153, 27, 27, 0.3) 100%);
+      --kpi-blue: linear-gradient(135deg, #162032 30%, #12304a 100%);
+      --kpi-teal: linear-gradient(135deg, #162032 30%, #123236 100%);
+      --kpi-amber: linear-gradient(135deg, #162032 30%, #332515 100%);
+      --kpi-red: linear-gradient(135deg, #162032 30%, #341a20 100%);
       --box-bot: linear-gradient(135deg, rgba(127,29,29,0.28), #162032);
       --box-win: linear-gradient(135deg, rgba(6,95,70,0.28), #162032);
       --box-act: linear-gradient(135deg, rgba(7,89,133,0.28), #162032);
@@ -150,10 +166,16 @@
     --bg-c1: #091424;
     --bg-c2: #0d1b2c;
     --bg-c3: #0b1e24;
-    --surface: rgba(22, 32, 50, 0.94);
+    --tab-bg-clinic: linear-gradient(160deg, #091424 0%, #0d1b2c 44%, #0b1e24 100%);
+    --tab-bg-system: linear-gradient(160deg, #111026 0%, #161632 44%, #12182b 100%);
+    --tab-bg-stock: linear-gradient(160deg, #081c18 0%, #0d2420 44%, #0b1b1c 100%);
+    --tab-bg-mail: linear-gradient(160deg, #210f17 0%, #26131c 44%, #1a121d 100%);
+    --tab-bg-watchlist: linear-gradient(160deg, #1f170a 0%, #241c0f 44%, #191610 100%);
+    --tab-bg-note: linear-gradient(160deg, #171026 0%, #1d1430 44%, #141426 100%);
+    --surface: rgba(22, 32, 50, 0.97);
     --surface-solid: #1e293b;
-    --surface-soft: rgba(15, 23, 42, 0.88);
-    --surface-nav: rgba(11, 18, 32, 0.9);
+    --surface-soft: rgba(15, 23, 42, 0.92);
+    --surface-nav: rgba(11, 18, 32, 0.94);
     --sidebar-bg: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(11,18,32,0.88) 100%);
     --sidebar-border: rgba(51, 65, 85, 0.65);
     --primary: #38bdf8;
@@ -176,16 +198,18 @@
     --today-border: #38bdf8;
     --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
     --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.28);
-    --sky-opacity: 0.14;
+    --sky-opacity: 0.10;
+    --sky-filter: grayscale(0.85);
+    --sky-blend: screen;
     --th-bg: rgba(30, 41, 59, 0.92);
     --th-hover: rgba(14, 116, 144, 0.32);
     --tr-hover: rgba(30, 41, 59, 0.62);
     --count-bg: rgba(51, 65, 85, 0.85);
     --count-fg: #e2e8f0;
-    --kpi-blue: linear-gradient(135deg, #162032 30%, rgba(3, 105, 161, 0.34) 100%);
-    --kpi-teal: linear-gradient(135deg, #162032 30%, rgba(15, 118, 110, 0.32) 100%);
-    --kpi-amber: linear-gradient(135deg, #162032 30%, rgba(146, 64, 14, 0.3) 100%);
-    --kpi-red: linear-gradient(135deg, #162032 30%, rgba(153, 27, 27, 0.3) 100%);
+    --kpi-blue: linear-gradient(135deg, #162032 30%, #12304a 100%);
+    --kpi-teal: linear-gradient(135deg, #162032 30%, #123236 100%);
+    --kpi-amber: linear-gradient(135deg, #162032 30%, #332515 100%);
+    --kpi-red: linear-gradient(135deg, #162032 30%, #341a20 100%);
     --box-bot: linear-gradient(135deg, rgba(127,29,29,0.28), #162032);
     --box-win: linear-gradient(135deg, rgba(6,95,70,0.28), #162032);
     --box-act: linear-gradient(135deg, rgba(7,89,133,0.28), #162032);
@@ -318,14 +342,27 @@
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
   }
-  body::before {
-    content: "";
+  .bg-stage {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: var(--bg-grad);
-    transition: --bg-c1 0.45s ease, --bg-c2 0.45s ease, --bg-c3 0.45s ease;
+    overflow: hidden;
+    background: var(--bg-c2);
+  }
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .bg-current {
+    background: var(--tab-bg-clinic);
+  }
+  .bg-peer {
+    display: none;
+    box-shadow: 0 0 28px rgba(15, 23, 42, 0.08);
   }
 
   /* Universal high-contrast keyboard focus ring */
@@ -457,16 +494,19 @@
   }
   .ambient-sky img {
     width: 100%; height: 100%; object-fit: cover; opacity: var(--sky-opacity);
+    filter: var(--sky-filter);
+    mix-blend-mode: var(--sky-blend);
     -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 25%, transparent 100%);
     mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 25%, transparent 100%);
   }
   .main-inner { position: relative; z-index: 1; }
 
-  /* Floating Top Bar */
+  /* Floating Top Bar (desktop search only; mobile hides it completely) */
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
   }
+  body.mode-mobile .topbar { display: none; }
   .global-search { flex: 1; min-width: 200px; position: relative; display: flex; align-items: center; }
   .global-search input {
     width: 100%; padding: 9px 36px 9px 38px;
@@ -493,26 +533,29 @@
   .pill-btn:active { transform: scale(0.97); }
   .pill-btn.primary { background: var(--primary-grad); color: #fff; border-color: transparent; }
   .pill-btn.primary:hover { filter: brightness(1.06); }
-  .pill-btn.syncing .spin-icon { display: inline-block; animation: spin 0.9s linear infinite; }
+  .pill-btn.syncing .spin-icon,
+  .btn-sm.syncing .spin-icon { display: inline-block; animation: spin 0.9s linear infinite; }
   .theme-btn { padding: 5px 8px; min-width: 30px; justify-content: center; }
+  .mascot-popup .theme-btn { padding: 4px 10px; min-width: auto; }
   @keyframes spin { 100% { transform: rotate(360deg); } }
 
-  /* Seamless Hero Greeting Row */
+  /* Seamless Hero Greeting Row (no z-index on hero-banner/hero-left so mascot tucks behind .tab-stage) */
   .hero-banner {
     display: flex;
     align-items: flex-end;
     gap: 10px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
     padding: 0 2px;
   }
-  .hero-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .hero-left { display: flex; align-items: flex-end; gap: 12px; flex: 1; min-width: 0; }
   .hero-mascot {
     position: relative;
+    z-index: 1;
     flex-shrink: 0;
     background: none;
     border: none;
     padding: 0;
-    margin: 0;
+    margin: 0 0 -24px;
     cursor: pointer;
     display: block;
     line-height: 0;
@@ -531,18 +574,17 @@
   }
   .hero-mascot picture { position: relative; z-index: 1; display: block; line-height: 0; }
   .hero-avatar {
-    width: 116px; height: 116px;
+    width: 112px; height: 112px;
     object-fit: contain;
     object-position: bottom center;
     transform-origin: 50% 92%;
     filter: drop-shadow(0 8px 16px rgba(15, 76, 129, 0.18));
-    margin-bottom: -8px;
     will-change: transform, opacity;
   }
   .mascot-status-dot {
     position: absolute;
     right: 6px;
-    bottom: 2px;
+    bottom: 26px;
     z-index: 3;
     width: 10px;
     height: 10px;
@@ -626,20 +668,30 @@
     100% { opacity: 0.4; transform: translate3d(0, -3px, 0) scale(0.85) rotate(45deg); }
   }
   @media (min-width: 768px) {
-    .hero-left { gap: 14px; }
+    .hero-left { gap: 16px; }
+    .hero-mascot { margin-bottom: -24px; }
     .hero-avatar {
-      width: 182px; height: 182px;
-      margin-top: -8px;
-      margin-bottom: -14px;
+      width: 176px; height: 176px;
+      margin-top: -6px;
     }
-    .mascot-status-dot { right: 14px; bottom: 0; width: 12px; height: 12px; }
+    .mascot-status-dot { right: 14px; bottom: 26px; width: 12px; height: 12px; }
     .mascot-sparkle { font-size: 0.96rem; }
     .mascot-sparkle.s2 { font-size: 0.8rem; }
   }
 
+  /* Right column above/beside mascot: big English title + greeting bubble + floating popup */
+  .hero-right-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    z-index: 30;
+  }
+
   /* Hero bubble + side popup stack */
   .hero-bubble-stack {
-    flex: 1;
     min-width: 0;
     position: relative;
   }
@@ -677,23 +729,24 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
+    top: 0;
+    bottom: auto;
     min-height: 100%;
     z-index: 45;
     background: var(--surface-solid);
     border: 1.5px solid var(--primary);
     border-radius: 16px 16px 16px 4px;
     padding: 9px 11px;
-    box-shadow: 0 12px 30px rgba(15, 76, 129, 0.22);
+    box-shadow: 0 12px 30px rgba(15, 76, 129, 0.24);
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 6px;
-    transform-origin: left bottom;
+    transform-origin: left top;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translate3d(-8px, 4px, 0) scale(0.94);
+    transform: translate3d(-8px, -4px, 0) scale(0.94);
     transition:
       opacity 0.2s ease,
       transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
@@ -703,7 +756,8 @@
     content: "";
     position: absolute;
     left: -7px;
-    bottom: 12px;
+    top: 18px;
+    bottom: auto;
     width: 12px;
     height: 12px;
     background: var(--surface-solid);
@@ -768,15 +822,24 @@
   .mp-status.sync-stale { color: var(--sync-stale-fg); background: var(--sync-stale-bg); }
   .mp-status.sync-offline { color: var(--sync-off-fg); background: var(--sync-off-bg); }
   .mp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mp-settings {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-soft);
+  }
 
-  /* Mobile top-left large title navigation (replaces mobile chip bar) */
+  /* Large right-aligned English page title (mobile + desktop above greeting bubble) */
   .mobile-page-nav {
-    display: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
     position: relative;
     min-width: 0;
   }
-  body.mode-mobile .mobile-page-nav { display: block; }
-  body.mode-desktop .mobile-page-nav { display: none !important; }
+  body.mode-desktop .page-dots { display: none; }
   body.mode-mobile .mobile-nav-wrap { display: none !important; }
 
   .page-title-btn {
@@ -787,20 +850,26 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
     font-family: inherit;
-    text-align: left;
+    text-align: right;
     color: var(--primary-dark);
     -webkit-tap-highlight-color: transparent;
   }
   .page-title-text {
     display: inline-block;
-    font-size: clamp(1.38rem, 6vw, 1.62rem);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
+    font-size: clamp(1.9rem, 8.4vw, 2.4rem);
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    line-height: 1.0;
     color: var(--primary-dark);
     will-change: transform, opacity;
+  }
+  @media (min-width: 768px) {
+    .page-title-text {
+      font-size: clamp(1.75rem, 2.6vw, 2.2rem);
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .page-title-text.is-sliding-next { animation: titleSlideNext 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -832,9 +901,11 @@
   .page-dots {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 5px;
-    margin-top: 5px;
-    padding-left: 1px;
+    margin-top: 4px;
+    padding-right: 2px;
+    padding-left: 0;
   }
   .page-dot {
     border: none;
@@ -859,7 +930,8 @@
   .page-picker-menu {
     position: absolute;
     top: calc(100% + 6px);
-    left: 0;
+    right: 0;
+    left: auto;
     z-index: 70;
     min-width: 196px;
     padding: 6px;
@@ -870,7 +942,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    transform-origin: top left;
+    transform-origin: top right;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1009,7 +1081,7 @@
     color: var(--count-fg);
   }
 
-  .tab-stage { position: relative; width: 100%; }
+  .tab-stage { position: relative; z-index: 4; width: 100%; }
   body.mode-mobile .tab-stage {
     margin: 0 -10px;
     padding: 0 10px;
@@ -1705,7 +1777,7 @@
   }
 
   /* Item 6: Smooth Theme Crossfade & Floating Scroll-to-Top Button */
-  html.theme-transitioning body::before,
+  html.theme-transitioning .bg-current,
   html.theme-transitioning .ambient-sky img {
     transition: opacity 0.3s ease, background 0.3s ease;
   }
@@ -1896,8 +1968,10 @@
 
     .hero-banner { gap: 6px; margin-bottom: 8px; align-items: flex-end; }
     .hero-left { gap: 6px; align-items: flex-end; }
-    .hero-mascot { margin-left: -4px; margin-top: 2px; margin-bottom: -10px; }
-    .hero-avatar { width: 104px; height: 104px; margin-bottom: 0; }
+    .hero-mascot { margin-left: -4px; margin-top: 0; margin-bottom: -24px; }
+    .hero-avatar { width: 112px; height: 112px; margin-bottom: 0; }
+    .mascot-status-dot { right: 6px; bottom: 26px; }
+    .hero-right-col { gap: 5px; }
     .hero-bubble { padding: 8px 10px; border-radius: 14px 14px 14px 4px; }
     .hero-bubble h1 { font-size: 0.92rem; line-height: 1.2; }
     .hero-meta-row { gap: 2px 8px; margin-top: 3px; font-size: 0.7rem; line-height: 1.3; }
@@ -1930,8 +2004,8 @@
     .footer-tools { margin-top: 10px; font-size: 0.7rem; }
   }
   @media (max-width: 359px) {
-    .hero-avatar { width: 92px; height: 92px; }
-    .page-title-text { font-size: 1.28rem; }
+    .hero-avatar { width: 96px; height: 96px; }
+    .page-title-text { font-size: 1.65rem; }
   }
 
   /* Touch-friendly yet compact target sizing on coarse pointers */
@@ -1947,9 +2021,9 @@
 
   /* Reduced motion safeguards */
   @media (prefers-reduced-motion: reduce) {
-    body::before { transition: none !important; }
+    .bg-current, .bg-peer { transition: none !important; }
     .nav-tab-indicator { transition: none !important; }
-    .pill-btn.syncing .spin-icon, .skeleton-shimmer, .hero-avatar, .mascot-sparkle, .wk-bar-stack, .wk-chart-detail, .page-title-text { animation: none !important; }
+    .pill-btn.syncing .spin-icon, .btn-sm.syncing .spin-icon, .skeleton-shimmer, .hero-avatar, .mascot-sparkle, .wk-bar-stack, .wk-chart-detail, .page-title-text { animation: none !important; }
     .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo, .m-card-expandable, .card-chev, .page-dot, .page-title-chev, .wk-bar-col, .mascot-popup, .page-picker-menu, body.mode-mobile .filter-drawer { transition: none !important; }
     .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo, .m-card-expandable:active, .wk-bar-col:active { transform: none !important; }
     .acc-body, .acc-body.open { transition: none !important; }
@@ -1960,6 +2034,11 @@
 </style>
 </head>
 <body class="mode-mobile">
+
+<div class="bg-stage" id="bg-stage" aria-hidden="true">
+  <div class="bg-layer bg-current" id="bg-current"></div>
+  <div class="bg-layer bg-peer" id="bg-peer"></div>
+</div>
 
 <div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">
   <div class="ptr-pill">
@@ -1997,12 +2076,12 @@
         </div>
       </div>
       <nav class="side-nav" aria-label="เมนูหลัก">
-        <button type="button" class="side-btn active" data-tab="clinic" aria-current="page"><span>🏥 คลินิก</span><span class="count" id="scnt-clinic">0</span></button>
-        <button type="button" class="side-btn" data-tab="system"><span>🚀 ระบบ</span><span class="count" id="scnt-system">0</span></button>
-        <button type="button" class="side-btn" data-tab="stock"><span>📈 หุ้น</span><span class="count" id="scnt-stock">0</span></button>
-        <button type="button" class="side-btn" data-tab="mail"><span>📧 เมล</span><span class="count" id="scnt-mail">0</span></button>
+        <button type="button" class="side-btn active" data-tab="clinic" aria-current="page"><span>🏥 Clinic</span><span class="count" id="scnt-clinic">0</span></button>
+        <button type="button" class="side-btn" data-tab="system"><span>🚀 System</span><span class="count" id="scnt-system">0</span></button>
+        <button type="button" class="side-btn" data-tab="stock"><span>📈 Stock</span><span class="count" id="scnt-stock">0</span></button>
+        <button type="button" class="side-btn" data-tab="mail"><span>📧 Mail</span><span class="count" id="scnt-mail">0</span></button>
         <button type="button" class="side-btn" data-tab="watchlist"><span>🔭 Watchlist</span><span class="count" id="scnt-watchlist">0</span></button>
-        <button type="button" class="side-btn" data-tab="note"><span>📥 โน้ต</span><span class="count" id="scnt-note">0</span></button>
+        <button type="button" class="side-btn" data-tab="note"><span>📥 Notes</span><span class="count" id="scnt-note">0</span></button>
       </nav>
     </div>
     <div class="sb-footer-art" aria-hidden="true">
@@ -2023,75 +2102,76 @@
       </picture>
     </div>
     <div class="main-inner">
-      <!-- Top Utility Bar -->
+      <!-- Top Utility Bar (desktop search only) -->
       <div class="topbar">
-        <div class="mobile-page-nav" id="mobile-page-nav">
-          <button type="button" class="page-title-btn" id="page-title-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-picker-menu" onclick="togglePagePicker()">
-            <span class="page-title-text" id="page-title-text">คลินิก</span>
-            <span class="page-title-count" id="page-title-count">0</span>
-            <span class="page-title-chev" aria-hidden="true">▾</span>
-          </button>
-          <div class="page-dots" id="page-dots" role="tablist" aria-label="เลือกหมวดหมู่">
-            <button type="button" class="page-dot active" role="tab" aria-selected="true" aria-label="คลินิก" data-dot-tab="clinic" onclick="switchTab('clinic')"></button>
-            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="ระบบ" data-dot-tab="system" onclick="switchTab('system')"></button>
-            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="หุ้น" data-dot-tab="stock" onclick="switchTab('stock')"></button>
-            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="เมล" data-dot-tab="mail" onclick="switchTab('mail')"></button>
-            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Watchlist" data-dot-tab="watchlist" onclick="switchTab('watchlist')"></button>
-            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="โน้ต" data-dot-tab="note" onclick="switchTab('note')"></button>
-          </div>
-          <div class="page-picker-menu" id="page-picker-menu" role="menu" aria-label="เมนูหมวดหมู่ทั้งหมด">
-            <button type="button" class="picker-item active" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 คลินิก</span><span class="count" id="pcnt-clinic">0</span></button>
-            <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="switchTab('system');closePagePicker();"><span>🚀 ระบบ</span><span class="count" id="pcnt-system">0</span></button>
-            <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="switchTab('stock');closePagePicker();"><span>📈 หุ้น</span><span class="count" id="pcnt-stock">0</span></button>
-            <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="switchTab('mail');closePagePicker();"><span>📧 เมล</span><span class="count" id="pcnt-mail">0</span></button>
-            <button type="button" class="picker-item" role="menuitem" data-picker-tab="watchlist" onclick="switchTab('watchlist');closePagePicker();"><span>🔭 Watchlist</span><span class="count" id="pcnt-watchlist">0</span></button>
-            <button type="button" class="picker-item" role="menuitem" data-picker-tab="note" onclick="switchTab('note');closePagePicker();"><span>📥 โน้ต</span><span class="count" id="pcnt-note">0</span></button>
-          </div>
-        </div>
         <div class="global-search">
           <span class="gs-icon" aria-hidden="true">🔍</span>
           <input type="text" id="global-search" aria-label="ค้นหาในแท็บปัจจุบัน" placeholder="ค้นหาในแท็บปัจจุบัน (Ctrl + K)..." oninput="syncGlobalSearch(this.value)">
           <button type="button" class="clear-x" id="global-clear" aria-label="ล้างคำค้นหา" onclick="clearSearch(activeTab)">✕</button>
-        </div>
-        <div class="top-actions">
-          <button type="button" class="pill-btn primary" id="sync-btn" onclick="syncData(false)"><span class="spin-icon" aria-hidden="true">🔄</span> ซิงก์</button>
-          <button type="button" class="pill-btn" id="view-btn" onclick="cycleViewMode()">⚡ Auto</button>
-          <button type="button" class="pill-btn theme-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
-            <span class="theme-to-dark" aria-hidden="true">🌙</span>
-            <span class="theme-to-light" aria-hidden="true">☀️</span>
-          </button>
         </div>
       </div>
 
       <!-- Hero Greeting Banner -->
       <section class="hero-banner">
         <div class="hero-left">
-          <button type="button" class="hero-mascot" id="hero-mascot" aria-label="แตะผู้ช่วยส่วนตัวเพื่อดูเวลาอัปเดต" aria-expanded="false" aria-controls="mascot-popup" onclick="toggleMascotPopup()">
+          <button type="button" class="hero-mascot" id="hero-mascot" aria-label="แตะผู้ช่วยส่วนตัวเพื่อดูสถานะซิงก์และตั้งค่า" aria-expanded="false" aria-controls="mascot-popup" onclick="toggleMascotPopup()">
             <span class="mascot-sparkle s1" aria-hidden="true">✦</span>
             <span class="mascot-sparkle s2" aria-hidden="true">✧</span>
             <picture>
               <source id="mascot-src-webp" type="image/webp" srcset="assets/avatar-clinic.webp">
-              <img id="mascot-img" class="hero-avatar" src="assets/avatar-clinic.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="182" height="182" fetchpriority="high" decoding="async">
+              <img id="mascot-img" class="hero-avatar" src="assets/avatar-clinic.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="176" height="176" fetchpriority="high" decoding="async">
             </picture>
             <span class="mascot-status-dot" id="mascot-status-dot" aria-hidden="true"></span>
           </button>
-          <div class="hero-bubble-stack">
-            <div class="hero-bubble">
-              <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
-              <div class="hero-meta-row">
-                <span class="hero-meta-pill" id="live-date">📅 -</span>
-                <span class="hero-meta-pill" id="live-time">🕒 -</span>
+          <div class="hero-right-col">
+            <div class="mobile-page-nav" id="mobile-page-nav">
+              <button type="button" class="page-title-btn" id="page-title-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-picker-menu" onclick="togglePagePicker()">
+                <span class="page-title-chev" aria-hidden="true">▾</span>
+                <span class="page-title-count" id="page-title-count">0</span>
+                <span class="page-title-text" id="page-title-text">Clinic</span>
+              </button>
+              <div class="page-dots" id="page-dots" role="tablist" aria-label="เลือกหมวดหมู่">
+                <button type="button" class="page-dot active" role="tab" aria-selected="true" aria-label="Clinic" data-dot-tab="clinic" onclick="switchTab('clinic')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="System" data-dot-tab="system" onclick="switchTab('system')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Stock" data-dot-tab="stock" onclick="switchTab('stock')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Mail" data-dot-tab="mail" onclick="switchTab('mail')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Watchlist" data-dot-tab="watchlist" onclick="switchTab('watchlist')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Notes" data-dot-tab="note" onclick="switchTab('note')"></button>
+              </div>
+              <div class="page-picker-menu" id="page-picker-menu" role="menu" aria-label="เมนูหมวดหมู่ทั้งหมด">
+                <button type="button" class="picker-item active" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 Clinic</span><span class="count" id="pcnt-clinic">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="switchTab('system');closePagePicker();"><span>🚀 System</span><span class="count" id="pcnt-system">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="switchTab('stock');closePagePicker();"><span>📈 Stock</span><span class="count" id="pcnt-stock">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="switchTab('mail');closePagePicker();"><span>📧 Mail</span><span class="count" id="pcnt-mail">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="watchlist" onclick="switchTab('watchlist');closePagePicker();"><span>🔭 Watchlist</span><span class="count" id="pcnt-watchlist">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="note" onclick="switchTab('note');closePagePicker();"><span>📥 Notes</span><span class="count" id="pcnt-note">0</span></button>
               </div>
             </div>
-            <div class="mascot-popup" id="mascot-popup" role="dialog" aria-label="สถานะการอัปเดตข้อมูล">
-              <div class="mp-head">
-                <span class="mp-title">สถานะการซิงก์ข้อมูล</span>
-                <button type="button" class="mp-close" aria-label="ปิดกล่องข้อความ" onclick="closeMascotPopup()">✕</button>
+            <div class="hero-bubble-stack">
+              <div class="hero-bubble">
+                <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
+                <div class="hero-meta-row">
+                  <span class="hero-meta-pill" id="live-date">📅 -</span>
+                  <span class="hero-meta-pill" id="live-time">🕒 -</span>
+                </div>
               </div>
-              <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
-              <div class="mp-actions">
-                <button type="button" class="btn-sm primary" onclick="syncData(false);closeMascotPopup();">🔄 ซิงก์ตอนนี้</button>
-                <button type="button" class="btn-sm" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
+              <div class="mascot-popup" id="mascot-popup" role="dialog" aria-label="สถานะการอัปเดตและตั้งค่า">
+                <div class="mp-head">
+                  <span class="mp-title">ผู้ช่วยส่วนตัว &amp; ตั้งค่า</span>
+                  <button type="button" class="mp-close" aria-label="ปิดกล่องข้อความ" onclick="closeMascotPopup()">✕</button>
+                </div>
+                <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
+                <div class="mp-actions">
+                  <button type="button" class="btn-sm primary" id="sync-btn" onclick="syncData(false);closeMascotPopup();"><span class="spin-icon" aria-hidden="true">🔄</span> ซิงก์ตอนนี้</button>
+                  <button type="button" class="btn-sm" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
+                </div>
+                <div class="mp-settings">
+                  <button type="button" class="btn-sm" id="view-btn" onclick="cycleViewMode()">⚡ Auto</button>
+                  <button type="button" class="btn-sm theme-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
+                    <span class="theme-to-dark" aria-hidden="true">🌙 โหมดมืด</span>
+                    <span class="theme-to-light" aria-hidden="true">☀️ โหมดสว่าง</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -2102,12 +2182,12 @@
       <div class="mobile-nav-wrap">
         <div class="nav-tabs" id="mobile-nav-tabs" role="tablist" aria-label="หมวดหมู่แดชบอร์ด">
           <span class="nav-tab-indicator" id="nav-tab-indicator" aria-hidden="true"></span>
-          <button type="button" class="tab-btn active" role="tab" id="mtab-clinic" aria-controls="tab-clinic" aria-selected="true" tabindex="0" data-tab="clinic"><span class="tab-btn-inner">🏥 คลินิก <span class="count" id="cnt-clinic">0</span></span></button>
-          <button type="button" class="tab-btn" role="tab" id="mtab-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-tab="system"><span class="tab-btn-inner">🚀 ระบบ <span class="count" id="cnt-system">0</span></span></button>
-          <button type="button" class="tab-btn" role="tab" id="mtab-stock" aria-controls="tab-stock" aria-selected="false" tabindex="-1" data-tab="stock"><span class="tab-btn-inner">📈 หุ้น <span class="count" id="cnt-stock">0</span></span></button>
-          <button type="button" class="tab-btn" role="tab" id="mtab-mail" aria-controls="tab-mail" aria-selected="false" tabindex="-1" data-tab="mail"><span class="tab-btn-inner">📧 เมล <span class="count" id="cnt-mail">0</span></span></button>
+          <button type="button" class="tab-btn active" role="tab" id="mtab-clinic" aria-controls="tab-clinic" aria-selected="true" tabindex="0" data-tab="clinic"><span class="tab-btn-inner">🏥 Clinic <span class="count" id="cnt-clinic">0</span></span></button>
+          <button type="button" class="tab-btn" role="tab" id="mtab-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-tab="system"><span class="tab-btn-inner">🚀 System <span class="count" id="cnt-system">0</span></span></button>
+          <button type="button" class="tab-btn" role="tab" id="mtab-stock" aria-controls="tab-stock" aria-selected="false" tabindex="-1" data-tab="stock"><span class="tab-btn-inner">📈 Stock <span class="count" id="cnt-stock">0</span></span></button>
+          <button type="button" class="tab-btn" role="tab" id="mtab-mail" aria-controls="tab-mail" aria-selected="false" tabindex="-1" data-tab="mail"><span class="tab-btn-inner">📧 Mail <span class="count" id="cnt-mail">0</span></span></button>
           <button type="button" class="tab-btn" role="tab" id="mtab-watchlist" aria-controls="tab-watchlist" aria-selected="false" tabindex="-1" data-tab="watchlist"><span class="tab-btn-inner">🔭 Watchlist <span class="count" id="cnt-watchlist">0</span></span></button>
-          <button type="button" class="tab-btn" role="tab" id="mtab-note" aria-controls="tab-note" aria-selected="false" tabindex="-1" data-tab="note"><span class="tab-btn-inner">📥 โน้ต <span class="count" id="cnt-note">0</span></span></button>
+          <button type="button" class="tab-btn" role="tab" id="mtab-note" aria-controls="tab-note" aria-selected="false" tabindex="-1" data-tab="note"><span class="tab-btn-inner">📥 Notes <span class="count" id="cnt-note">0</span></span></button>
         </div>
       </div>
 
@@ -2421,7 +2501,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.13.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.14.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -2651,18 +2731,109 @@ function showToast(msg, durationMs = 2800) {
 }
 
 const TAB_META = {
-  clinic:    { title: 'คลินิก',    webp: 'assets/avatar-clinic.webp',    png: 'assets/avatar-clinic.png' },
-  system:    { title: 'ระบบ',      webp: 'assets/avatar-system.webp',    png: 'assets/avatar-system.png' },
-  stock:     { title: 'หุ้น',      webp: 'assets/avatar-stock.webp',     png: 'assets/avatar-stock.png' },
-  mail:      { title: 'เมล',       webp: 'assets/avatar-mail.webp',      png: 'assets/avatar-mail.png' },
+  clinic:    { title: 'Clinic',    webp: 'assets/avatar-clinic.webp',    png: 'assets/avatar-clinic.png' },
+  system:    { title: 'System',    webp: 'assets/avatar-system.webp',    png: 'assets/avatar-system.png' },
+  stock:     { title: 'Stock',     webp: 'assets/avatar-stock.webp',     png: 'assets/avatar-stock.png' },
+  mail:      { title: 'Mail',      webp: 'assets/avatar-mail.webp',      png: 'assets/avatar-mail.png' },
   watchlist: { title: 'Watchlist', webp: 'assets/avatar-watchlist.webp', png: 'assets/avatar-watchlist.png' },
-  note:      { title: 'โน้ต',      webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
+  note:      { title: 'Notes',     webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
 };
+
+let bgSlideActive = false;
+let bgPeerTab = null;
+
+function setBgCurrent(tabId) {
+  const safeTab = TAB_META[tabId] ? tabId : 'clinic';
+  const bgCur = document.getElementById('bg-current');
+  const bgPeer = document.getElementById('bg-peer');
+  if (bgCur) {
+    bgCur.style.transition = '';
+    bgCur.style.transform = '';
+    bgCur.style.background = `var(--tab-bg-${safeTab})`;
+  }
+  if (bgPeer) {
+    bgPeer.style.display = 'none';
+    bgPeer.style.transition = '';
+    bgPeer.style.transform = '';
+  }
+  bgPeerTab = null;
+  bgSlideActive = false;
+}
+
+function resetBgEdge() {
+  const bgCur = document.getElementById('bg-current');
+  const bgPeer = document.getElementById('bg-peer');
+  if (bgCur) {
+    bgCur.style.transition = 'none';
+    bgCur.style.transform = 'translate3d(0, 0, 0)';
+  }
+  if (bgPeer) {
+    bgPeer.style.display = 'none';
+    bgPeer.style.transition = '';
+    bgPeer.style.transform = '';
+  }
+  bgPeerTab = null;
+}
+
+function updateBgDrag(clampedDx, stageWidth, dir, targetTab) {
+  const bgCur = document.getElementById('bg-current');
+  const bgPeer = document.getElementById('bg-peer');
+  if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
+  bgSlideActive = true;
+  const vw = window.innerWidth || stageWidth || 1;
+  const bgDx = (clampedDx / (stageWidth || 1)) * vw;
+  if (bgPeerTab !== targetTab) {
+    bgPeer.style.background = `var(--tab-bg-${targetTab})`;
+    bgPeerTab = targetTab;
+  }
+  bgPeer.style.display = 'block';
+  bgCur.style.transition = 'none';
+  bgPeer.style.transition = 'none';
+  bgCur.style.transform = `translate3d(${bgDx.toFixed(2)}px, 0, 0)`;
+  bgPeer.style.transform = `translate3d(${(bgDx + dir * vw).toFixed(2)}px, 0, 0)`;
+}
+
+function primeBgSlide(fromTab, targetTab, dir) {
+  const bgCur = document.getElementById('bg-current');
+  const bgPeer = document.getElementById('bg-peer');
+  if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
+  const vw = window.innerWidth || 1;
+  bgSlideActive = true;
+  bgCur.style.background = `var(--tab-bg-${TAB_META[fromTab] ? fromTab : 'clinic'})`;
+  bgCur.style.transition = 'none';
+  bgCur.style.transform = 'translate3d(0, 0, 0)';
+  bgPeer.style.background = `var(--tab-bg-${targetTab})`;
+  bgPeerTab = targetTab;
+  bgPeer.style.display = 'block';
+  bgPeer.style.transition = 'none';
+  bgPeer.style.transform = `translate3d(${(dir * vw).toFixed(2)}px, 0, 0)`;
+  void bgPeer.offsetWidth;
+}
+
+function animateBgSlide(dir, durationMs, commit) {
+  const bgCur = document.getElementById('bg-current');
+  const bgPeer = document.getElementById('bg-peer');
+  if (!bgCur || !bgPeer) return;
+  const vw = window.innerWidth || 1;
+  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  bgCur.style.transition = `transform ${durationMs}ms ${ease}`;
+  bgPeer.style.transition = `transform ${durationMs}ms ${ease}`;
+  if (commit) {
+    bgCur.style.transform = `translate3d(${(-dir * vw).toFixed(2)}px, 0, 0)`;
+    bgPeer.style.transform = 'translate3d(0, 0, 0)';
+  } else {
+    bgCur.style.transform = 'translate3d(0, 0, 0)';
+    bgPeer.style.transform = `translate3d(${(dir * vw).toFixed(2)}px, 0, 0)`;
+  }
+}
 
 function applyTabTheme(tabId, dir = 0, animate = true) {
   const meta = TAB_META[tabId] || TAB_META.clinic;
   if (document.body && document.body.dataset) {
     document.body.dataset.themeTab = tabId;
+  }
+  if (!bgSlideActive) {
+    setBgCurrent(tabId);
   }
   const titleEl = document.getElementById('page-title-text');
   if (titleEl) {
@@ -3030,7 +3201,7 @@ function applyViewMode(persist = false) {
   }
   document.body.classList.toggle('mode-desktop', isDesk);
   document.body.classList.toggle('mode-mobile', !isDesk);
-  btn.textContent = viewMode === 'auto' ? '⚡ Auto' : (viewMode === 'desktop' ? '🖥️ Desktop' : '📱 Mobile');
+  if (btn) btn.textContent = viewMode === 'auto' ? '⚡ Auto' : (viewMode === 'desktop' ? '🖥️ Desktop' : '📱 Mobile');
   if (modeChanged && renderedMode !== null) {
     TAB_ORDER.forEach(t => dirtyTabs.add(t));
     renderedMode = newMode;
@@ -3374,6 +3545,7 @@ function finishActiveTransition() {
     tabStage.style.minHeight = '';
   }
   clearTabPillPreview();
+  setBgCurrent(toTab || activeTab);
   if (toTab) {
     activeTab = toTab;
     syncTabControls(toTab);
@@ -3413,6 +3585,8 @@ function runPanelSlideTransition({ fromPanel, toPanel, toTab, dir, stageWidth, s
   toPanel.style.transform = 'translate3d(0, 0, 0)';
   toPanel.style.opacity = '1';
 
+  animateBgSlide(dir, durationMs, true);
+
   activeTab = toTab;
   syncTabControls(toTab);
   clearTabPillPreview();
@@ -3451,6 +3625,7 @@ function switchTab(tabId, opts = {}) {
       clearPanelInlineStyles(p);
     });
     if (toPanel) toPanel.classList.add('active');
+    setBgCurrent(tabId);
     activeTab = tabId;
     syncTabControls(tabId);
     positionTabIndicator(tabId, { instant: !!opts.instant || prefersReducedMotion(), scroll: true });
@@ -3478,6 +3653,7 @@ function switchTab(tabId, opts = {}) {
   toPanel.style.transform = `translate3d(${(dir * (stageWidth + SWIPE_GAP)).toFixed(2)}px, 0, 0)`;
   toPanel.style.opacity = '1';
 
+  primeBgSlide(fromTab, tabId, dir);
   applyBoardDragProgress(toPanel, dir, 0, true);
   void toPanel.offsetWidth;
 
@@ -3553,6 +3729,7 @@ function renderDragFrame() {
     activePanel.style.transition = 'none';
     activePanel.style.transform = `translate3d(${rubberX.toFixed(2)}px, 0, 0)`;
     activePanel.style.opacity = '1';
+    resetBgEdge();
     return;
   }
 
@@ -3605,6 +3782,8 @@ function renderDragFrame() {
   drag.clampedDx = clampedDx;
   drag.progress = progress;
 
+  updateBgDrag(clampedDx, stageWidth, dir, targetTab);
+
   const peerOffset = clampedDx + dir * (stageWidth + SWIPE_GAP);
   activePanel.style.transition = 'none';
   activePanel.style.transform = `translate3d(${clampedDx.toFixed(2)}px, 0, 0)`;
@@ -3645,6 +3824,7 @@ function finishDragOrSnap(d, isCancel) {
   if (d.navEl) d.navEl.classList.remove('indicator-instant');
 
   if (!d.peerPanel) {
+    setBgCurrent(activeTab);
     if (!activePanel || Math.abs(d.rubberX) < 0.5 || prefersReducedMotion()) {
       clearPanelInlineStyles(activePanel);
       if (tabStage) { tabStage.classList.remove('is-animating'); tabStage.style.minHeight = ''; }
@@ -3684,6 +3864,7 @@ function finishDragOrSnap(d, isCancel) {
       clearBoardStyles(activePanel);
       if (tabStage) { tabStage.classList.remove('is-animating'); tabStage.style.minHeight = ''; }
       clearTabPillPreview();
+      setBgCurrent(d.peerTab);
       activeTab = d.peerTab;
       syncTabControls(d.peerTab);
       positionTabIndicator(d.peerTab, { instant: true, scroll: true });
@@ -3696,6 +3877,7 @@ function finishDragOrSnap(d, isCancel) {
     clearTabPillPreview();
     positionTabIndicator(activeTab, { instant: dur === 0, scroll: true });
     if (dur === 0 || Math.abs(d.clampedDx) < 0.5) {
+      setBgCurrent(activeTab);
       d.peerPanel.classList.remove('swipe-peer');
       clearPanelInlineStyles(d.peerPanel);
       clearBoardStyles(d.peerPanel);
@@ -3709,6 +3891,7 @@ function finishDragOrSnap(d, isCancel) {
     activePanel.style.opacity = '1';
     d.peerPanel.style.transition = `transform ${dur}ms ${ease}`;
     d.peerPanel.style.transform = `translate3d(${(d.dir * (stageWidth + SWIPE_GAP)).toFixed(2)}px, 0, 0)`;
+    animateBgSlide(d.dir, dur, false);
     startTransitionGuard({ fromPanel: d.peerPanel, toPanel: activePanel, toTab: activeTab, tabStage, scrolledPast: 0, durationMs: dur });
   }
 }
@@ -5272,7 +5455,7 @@ function initDelegation() {
 /* ==================== DATA SYNC (Stale-While-Revalidate, preserves SW cache) ==================== */
 async function syncData(silent) {
   const btn = document.getElementById('sync-btn');
-  btn.classList.add('syncing');
+  if (btn) btn.classList.add('syncing');
   const prevUpdated = DB?.metadata?.last_updated || '';
   const prevSource = lastSyncSource;
   try {
@@ -5320,7 +5503,7 @@ async function syncData(silent) {
     }
     if (!silent) showToast(`📦 โหลดจากแคชออฟไลน์ (${DB.metadata?.last_updated || '-'})`, 3500);
   } finally {
-    btn.classList.remove('syncing');
+    if (btn) btn.classList.remove('syncing');
   }
 }
 
