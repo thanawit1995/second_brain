@@ -627,7 +627,7 @@
       animation: mascotCheer 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
     }
     .hero-mascot.is-swapping .hero-avatar {
-      animation: mascotOutfitSwap 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1;
+      animation: mascotOutfitSwap 0.44s cubic-bezier(0.22, 1, 0.36, 1) 1;
     }
     .hero-mascot .mascot-sparkle {
       animation: mascotSparkle 3.2s ease-in-out infinite;
@@ -636,9 +636,12 @@
     .hero-mascot.is-cheering .mascot-sparkle {
       animation: mascotSparkleBurst 0.65s ease-out 1;
     }
+    .hero-mascot.is-swapping .mascot-sparkle {
+      animation: mascotSparkleBurst 0.55s ease-out 1;
+    }
   }
-  body.is-swiping .hero-avatar,
-  body.is-swiping .mascot-sparkle {
+  body.is-swiping .hero-mascot:not(.is-swapping) .hero-avatar,
+  body.is-swiping .hero-mascot:not(.is-swapping) .mascot-sparkle {
     animation-play-state: paused !important;
   }
   @keyframes mascotIdle {
@@ -655,8 +658,9 @@
     100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
   }
   @keyframes mascotOutfitSwap {
-    0%   { opacity: 0.45; transform: translate3d(0, 5px, 0) scale(0.92) rotate(-2deg); }
-    55%  { opacity: 1;    transform: translate3d(0, -5px, 0) scale(1.03) rotate(1.2deg); }
+    0%   { opacity: 0.35; transform: translate3d(0, 8px, 0) scale(0.86) rotate(-4deg); }
+    50%  { opacity: 1;    transform: translate3d(0, -8px, 0) scale(1.06) rotate(2.5deg); }
+    78%  { opacity: 1;    transform: translate3d(0, 1px, 0) scale(0.99) rotate(-0.8deg); }
     100% { opacity: 1;    transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
   }
   @keyframes mascotSparkle {
@@ -2503,7 +2507,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.15.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.15.1 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -2832,6 +2836,18 @@ function animateBgSlide(dir, durationMs, commit) {
   }
 }
 
+function triggerMascotOutfitSwap(mascotBtn) {
+  if (!mascotBtn || prefersReducedMotion()) return;
+  clearTimeout(mascotBtn._swapTimer);
+  if (mascotBtn._swapRaf) cancelAnimationFrame(mascotBtn._swapRaf);
+  mascotBtn.classList.remove('is-swapping');
+  mascotBtn._swapRaf = requestAnimationFrame(() => {
+    mascotBtn._swapRaf = 0;
+    mascotBtn.classList.add('is-swapping');
+    mascotBtn._swapTimer = setTimeout(() => mascotBtn.classList.remove('is-swapping'), 520);
+  });
+}
+
 function previewHeaderForTab(tabId) {
   const meta = TAB_META[tabId] || TAB_META.clinic;
   const titleEl = document.getElementById('page-title-text');
@@ -2853,6 +2869,7 @@ function previewHeaderForTab(tabId) {
   if (srcWebp && srcWebp.getAttribute('srcset') !== meta.webp) {
     srcWebp.setAttribute('srcset', meta.webp);
     if (img) img.setAttribute('src', meta.png);
+    triggerMascotOutfitSwap(document.getElementById('hero-mascot'));
   }
 }
 
@@ -2895,13 +2912,7 @@ function applyTabTheme(tabId, dir = 0, animate = true) {
   if (curWebp !== meta.webp) {
     if (srcWebp) srcWebp.setAttribute('srcset', meta.webp);
     if (img) img.setAttribute('src', meta.png);
-    if (mascotBtn && animate && !prefersReducedMotion()) {
-      mascotBtn.classList.remove('is-swapping');
-      void mascotBtn.offsetWidth;
-      mascotBtn.classList.add('is-swapping');
-      clearTimeout(mascotBtn._swapTimer);
-      mascotBtn._swapTimer = setTimeout(() => mascotBtn.classList.remove('is-swapping'), 420);
-    }
+    if (animate) triggerMascotOutfitSwap(mascotBtn);
   }
 }
 
