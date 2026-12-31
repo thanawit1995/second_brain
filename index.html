@@ -21,6 +21,7 @@
     --bg-c1: #d7effe;
     --bg-c2: #ebf7fd;
     --bg-c3: #ecfaf4;
+    --tab-bg-today: linear-gradient(160deg, #ffedd5 0%, #fef9e7 46%, #e0f2fe 100%);
     --tab-bg-clinic: linear-gradient(160deg, #d7effe 0%, #ebf7fd 44%, #ecfaf4 100%);
     --tab-bg-system: linear-gradient(160deg, #e5e7ff 0%, #f0f1ff 44%, #f7f5ff 100%);
     --tab-bg-stock: linear-gradient(160deg, #d7f5ea 0%, #ebfbf4 44%, #f5fdf8 100%);
@@ -95,7 +96,8 @@
       --bg-c1: #091424;
       --bg-c2: #0d1b2c;
       --bg-c3: #0b1e24;
-      --tab-bg-clinic: linear-gradient(160deg, #091424 0%, #0d1b2c 44%, #0b1e24 100%);
+      --tab-bg-today: linear-gradient(160deg, #1f140c 0%, #241910 46%, #0f1b2b 100%);
+    --tab-bg-clinic: linear-gradient(160deg, #091424 0%, #0d1b2c 44%, #0b1e24 100%);
       --tab-bg-system: linear-gradient(160deg, #111026 0%, #161632 44%, #12182b 100%);
       --tab-bg-stock: linear-gradient(160deg, #081c18 0%, #0d2420 44%, #0b1b1c 100%);
       --tab-bg-mail: linear-gradient(160deg, #210f17 0%, #26131c 44%, #1a121d 100%);
@@ -164,6 +166,7 @@
     --bg-c1: #091424;
     --bg-c2: #0d1b2c;
     --bg-c3: #0b1e24;
+    --tab-bg-today: linear-gradient(160deg, #1f140c 0%, #241910 46%, #0f1b2b 100%);
     --tab-bg-clinic: linear-gradient(160deg, #091424 0%, #0d1b2c 44%, #0b1e24 100%);
     --tab-bg-system: linear-gradient(160deg, #111026 0%, #161632 44%, #12182b 100%);
     --tab-bg-stock: linear-gradient(160deg, #081c18 0%, #0d2420 44%, #0b1b1c 100%);
@@ -230,6 +233,12 @@
   }
 
   /* Per-tab page themes (light) */
+  body[data-theme-tab="today"] {
+    --bg-c1: #ffedd5; --bg-c2: #fef9e7; --bg-c3: #e0f2fe;
+    --primary: #c2410c; --primary-dark: #9a3412; --primary-light: #ffedd5;
+    --primary-grad: linear-gradient(135deg, #c2410c, #ea580c);
+    --focus-ring: #c2410c; --mascot-glow: rgba(251, 146, 60, 0.28);
+  }
   body[data-theme-tab="system"] {
     --bg-c1: #e5e7ff; --bg-c2: #f0f1ff; --bg-c3: #f7f5ff;
     --primary: #4f46e5; --primary-dark: #3730a3; --primary-light: #e0e7ff;
@@ -263,6 +272,12 @@
 
   /* Per-tab page themes (dark — system preference) */
   @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="today"] {
+      --bg-c1: #1f140c; --bg-c2: #241910; --bg-c3: #0f1b2b;
+      --primary: #fb923c; --primary-dark: #fdba74; --primary-light: rgba(234, 88, 12, 0.28);
+      --primary-grad: linear-gradient(135deg, #9a3412, #c2410c);
+      --focus-ring: #fb923c; --mascot-glow: rgba(251, 146, 60, 0.22);
+    }
     :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="system"] {
       --bg-c1: #111026; --bg-c2: #161632; --bg-c3: #12182b;
       --primary: #818cf8; --primary-dark: #a5b4fc; --primary-light: rgba(79, 70, 229, 0.32);
@@ -295,6 +310,12 @@
     }
   }
   /* Per-tab page themes (dark — explicit toggle) */
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="today"] {
+    --bg-c1: #1f140c; --bg-c2: #241910; --bg-c3: #0f1b2b;
+    --primary: #fb923c; --primary-dark: #fdba74; --primary-light: rgba(234, 88, 12, 0.28);
+    --primary-grad: linear-gradient(135deg, #9a3412, #c2410c);
+    --focus-ring: #fb923c; --mascot-glow: rgba(251, 146, 60, 0.22);
+  }
   :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="system"] {
     --bg-c1: #111026; --bg-c2: #161632; --bg-c3: #12182b;
     --primary: #818cf8; --primary-dark: #a5b4fc; --primary-light: rgba(79, 70, 229, 0.32);
@@ -356,7 +377,7 @@
     -webkit-backface-visibility: hidden;
   }
   .bg-current {
-    background: var(--tab-bg-clinic);
+    background: var(--tab-bg-today);
   }
   .bg-peer {
     display: none;
@@ -504,17 +525,6 @@
     gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
   }
   body.mode-mobile .topbar { display: none; }
-  .global-search { flex: 1; min-width: 200px; position: relative; display: flex; align-items: center; }
-  .global-search input {
-    width: 100%; padding: 9px 36px 9px 38px;
-    border: 1px solid var(--card-border);
-    border-radius: 999px;
-    background: var(--surface);
-    font-size: 0.84rem; color: var(--text);
-    box-shadow: var(--shadow-sm);
-  }
-  .global-search input:focus { background: var(--surface-solid); border-color: var(--primary); }
-  .global-search .gs-icon { position: absolute; left: 13px; font-size: 0.9rem; color: var(--muted); pointer-events: none; }
 
   .top-actions { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
   .pill-btn {
@@ -1787,7 +1797,7 @@
   html.theme-transitioning .ambient-sky img {
     transition: opacity 0.3s ease, background 0.3s ease;
   }
-  html.theme-transitioning :where(.sidebar, .mobile-nav-wrap, .hero-bubble, .kpi-card, .card, .m-card, .q-btn, .pill-btn, .tab-btn, .btn-sm, .chip, .global-search input, .search-box input, .sort-select, th, td) {
+  html.theme-transitioning :where(.sidebar, .mobile-nav-wrap, .hero-bubble, .kpi-card, .card, .m-card, .q-btn, .pill-btn, .tab-btn, .btn-sm, .chip, .cmd-trigger-btn, .mobile-cmd-btn, .search-box input, .sort-select, th, td) {
     transition: background-color 0.28s ease, background 0.28s ease, color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -1965,8 +1975,6 @@
     }
     .ambient-sky { height: 180px; }
 
-    /* Hide duplicate global search on mobile to save vertical space */
-    .global-search { display: none; }
     .topbar { justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 8px; flex-wrap: nowrap; }
     .top-actions { gap: 4px; flex-shrink: 0; padding-top: 2px; }
     .pill-btn { padding: 4px 9px; font-size: 0.7rem; gap: 3px; line-height: 1.2; }
@@ -2035,7 +2043,599 @@
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
-    dialog#sync-dialog, dialog#sync-dialog::backdrop { transition-duration: 0.1s !important; }
+    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop { transition-duration: 0.1s !important; }
+  }
+
+  /* ==================== v9.16.0: TODAY TAB, COMMAND PALETTE & MARKS ==================== */
+  /* Modal scroll containment (Modern Web Guidance — no overflow:hidden on html/body) */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Urgent badge pill highlight */
+  .count.has-urgent,
+  .page-title-count.has-urgent {
+    background: #dc2626 !important;
+    color: #fff !important;
+  }
+  .side-btn.active .count.has-urgent,
+  .picker-item.active .count.has-urgent,
+  .tab-btn.active .count.has-urgent {
+    background: rgba(255, 255, 255, 0.28) !important;
+    color: #fff !important;
+  }
+
+  /* Desktop Command Palette Trigger in .topbar */
+  .cmd-trigger-btn {
+    flex: 1;
+    min-width: 220px;
+    padding: 9px 14px;
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: var(--shadow-sm);
+    transition: background-color 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s;
+  }
+  .cmd-trigger-btn:hover {
+    background: var(--surface-solid);
+    border-color: var(--primary);
+    color: var(--text);
+  }
+  .cmd-trig-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cmd-kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Mobile Command Palette Trigger aligned beside page title */
+  .mobile-header-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .mobile-cmd-btn {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    background: var(--surface);
+    color: var(--primary-dark);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.86rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+  }
+  .mobile-cmd-btn:hover { background: var(--surface-solid); border-color: var(--primary); }
+  .mobile-cmd-btn:active { transform: scale(0.94); }
+  body.mode-desktop .mobile-cmd-btn { display: none; }
+
+  /* Command Palette Dialog */
+  dialog#cmd-dialog {
+    margin: min(9vh, 72px) auto auto;
+    width: min(94vw, 620px);
+    max-height: 82vh;
+    overflow: hidden;
+    background: var(--surface-solid);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 0;
+    box-shadow: 0 28px 70px rgba(15, 23, 42, 0.34);
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+  dialog#cmd-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog#cmd-dialog { transform: translateY(-10px) scale(0.96); }
+  }
+  dialog#cmd-dialog::backdrop {
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  dialog#cmd-dialog[open]:where(:not([data-closing])) { opacity: 1; }
+  @starting-style {
+    dialog#cmd-dialog[open]:where(:not([data-closing])) { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog#cmd-dialog[open]:where(:not([data-closing])) { transform: translateY(0) scale(1); }
+    @starting-style {
+      dialog#cmd-dialog[open]:where(:not([data-closing])) { transform: translateY(-10px) scale(0.96); }
+    }
+  }
+  dialog#cmd-dialog[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(4px);
+  }
+  @starting-style {
+    dialog#cmd-dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: rgba(15, 23, 42, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+  @media (max-width: 767px) {
+    dialog#cmd-dialog {
+      margin: max(12px, env(safe-area-inset-top, 12px)) auto auto;
+      width: min(95vw, 620px);
+      max-height: 84vh;
+      border-radius: 18px;
+    }
+  }
+  .cmd-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface-solid);
+    flex-shrink: 0;
+  }
+  .cmd-head-icon { font-size: 1rem; color: var(--muted); flex-shrink: 0; }
+  .cmd-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.96rem;
+    font-weight: 500;
+    padding: 4px 2px;
+    outline: none;
+  }
+  .cmd-input::-webkit-search-cancel-button { display: none; }
+  .cmd-input::placeholder { color: var(--muted); opacity: 0.85; }
+  .cmd-clear-btn {
+    border: none;
+    background: var(--surface-soft);
+    color: var(--muted);
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+  .cmd-clear-btn:hover { background: var(--primary-light); color: var(--primary-dark); }
+  .cmd-close-btn {
+    border: 1px solid var(--border-soft);
+    background: var(--surface-soft);
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.82rem;
+    flex-shrink: 0;
+  }
+  .cmd-close-btn:hover { background: var(--primary-light); color: var(--primary-dark); border-color: var(--primary); }
+  .cmd-scopes {
+    display: flex;
+    gap: 5px;
+    padding: 8px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface-soft);
+    flex-shrink: 0;
+  }
+  .cmd-scopes::-webkit-scrollbar { display: none; }
+  .cmd-scope-chip {
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--text-body);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .cmd-scope-chip:hover { border-color: var(--primary); color: var(--primary-dark); }
+  .cmd-scope-chip.active {
+    background: var(--primary-grad);
+    color: #fff;
+    border-color: transparent;
+  }
+  .cmd-results {
+    overflow-y: auto;
+    flex: 1;
+    padding: 8px;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cmd-group-title {
+    font-size: 0.69rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 8px 10px 4px;
+  }
+  .cmd-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background-color 0.12s;
+  }
+  .cmd-item:hover,
+  .cmd-item.is-active {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+  }
+  .cmd-item-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    display: grid;
+    place-items: center;
+    font-size: 0.92rem;
+    flex-shrink: 0;
+  }
+  .cmd-item.is-active .cmd-item-ico {
+    background: var(--surface-solid);
+    border-color: var(--primary);
+  }
+  .cmd-item-body { flex: 1; min-width: 0; }
+  .cmd-item-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmd-item-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .cmd-item mark {
+    background: rgba(250, 204, 21, 0.42);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .cmd-item-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .cmd-badge {
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--count-bg);
+    color: var(--count-fg);
+    white-space: nowrap;
+  }
+  .cmd-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.84rem;
+  }
+  .cmd-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--surface-soft);
+    font-size: 0.71rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  @media (pointer: coarse) {
+    .cmd-hints { display: none; }
+  }
+
+  /* Today Tab Layout & Action Center */
+  .today-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .today-grid > .card {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  @media (min-width: 960px) {
+    .today-grid {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      align-items: start;
+    }
+    .today-span-full { grid-column: 1 / -1; }
+  }
+  .today-schedule-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  @media (min-width: 640px) {
+    .today-schedule-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .today-shift-box {
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .today-shift-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    color: var(--muted);
+  }
+  .today-shift-val {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.35;
+  }
+  .today-note-box {
+    margin-top: 8px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: var(--today-bg);
+    border-left: 3px solid var(--today-border);
+    font-size: 0.78rem;
+    color: var(--text-body);
+    line-height: 1.42;
+  }
+  .today-section { margin-top: 10px; }
+  .today-section:first-child { margin-top: 0; }
+  .today-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--text-body);
+    margin-bottom: 6px;
+  }
+  .action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .action-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 13px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    transition: opacity 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  }
+  .action-row:hover { border-color: var(--primary); }
+  .action-row.is-done {
+    opacity: 0.56;
+  }
+  .action-row.is-done .action-title {
+    text-decoration: line-through;
+  }
+  .action-body { flex: 1; min-width: 0; }
+  .action-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.32;
+  }
+  .action-meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.35;
+  }
+  .action-acts {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .inbox-zero-box {
+    text-align: center;
+    padding: 20px 14px;
+    border-radius: 16px;
+    background: var(--tag-green-bg);
+    color: var(--tag-green-fg);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+  }
+  .inbox-zero-box strong { display: block; font-size: 0.94rem; margin-bottom: 3px; }
+  .inbox-zero-box span { font-size: 0.77rem; opacity: 0.9; }
+
+  /* Checkoff & Pin Buttons */
+  .done-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1.8px solid var(--border);
+    background: var(--surface-solid);
+    color: transparent;
+    font-size: 0.76rem;
+    font-weight: 900;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
+  }
+  .done-btn:hover { border-color: #10b981; color: #10b981; }
+  .done-btn:active { transform: scale(0.9); }
+  .done-btn[aria-pressed="true"] {
+    background: #10b981;
+    border-color: #10b981;
+    color: #fff;
+  }
+  .pin-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid var(--border-soft);
+    background: var(--surface-solid);
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s, transform 0.12s;
+  }
+  .pin-btn:hover { color: #d97706; border-color: #f59e0b; }
+  .pin-btn:active { transform: scale(0.9); }
+  .pin-btn[aria-pressed="true"] {
+    color: #d97706;
+    background: rgba(254, 243, 199, 0.85);
+    border-color: #f59e0b;
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .pin-btn[aria-pressed="true"] {
+    color: #fbbf24;
+    background: rgba(146, 64, 14, 0.45);
+    border-color: #f59e0b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pin-btn[aria-pressed="true"] {
+      color: #fbbf24;
+      background: rgba(146, 64, 14, 0.45);
+      border-color: #f59e0b;
+    }
+  }
+  tr.is-done td { opacity: 0.56; }
+  tr.is-done td b { text-decoration: line-through; }
+  .m-card.is-done { opacity: 0.58; }
+  .m-card.is-done .m-card-title { text-decoration: line-through; }
+  tr.is-pinned td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+  .m-card.is-pinned { border-left: 3px solid #f59e0b; }
+
+  .act-3x3-list { list-style: none !important; padding-left: 0 !important; display: flex; flex-direction: column; gap: 6px; }
+  .act-3x3-item { display: flex; align-items: flex-start; gap: 8px; }
+  .act-3x3-item.is-done .act-3x3-text { opacity: 0.56; text-decoration: line-through; }
+  .act-3x3-text { flex: 1; min-width: 0; }
+
+  .kpi-card.is-clickable { cursor: pointer; }
+  .kpi-card.is-clickable:hover { border-color: var(--primary); }
+
+  .pin-grid { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+  .pin-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    border-left: 3px solid #f59e0b;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .pin-row > a.btn-sm, .pin-row > .pin-btn { flex-shrink: 0; }
+  .pin-row-body {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+  }
+  .pin-row-title { font-size: 0.81rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pin-row-sub { font-size: 0.71rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (pointer: coarse) {
+    .done-btn, .pin-btn { width: 32px; height: 32px; }
   }
 </style>
 </head>
@@ -2082,7 +2682,8 @@
         </div>
       </div>
       <nav class="side-nav" aria-label="เมนูหลัก">
-        <button type="button" class="side-btn active" data-tab="clinic" aria-current="page"><span>🏥 Clinic</span><span class="count" id="scnt-clinic">0</span></button>
+        <button type="button" class="side-btn active" data-tab="today" aria-current="page"><span>☀️ Today</span><span class="count" id="scnt-today">0</span></button>
+        <button type="button" class="side-btn" data-tab="clinic"><span>🏥 Clinic</span><span class="count" id="scnt-clinic">0</span></button>
         <button type="button" class="side-btn" data-tab="system"><span>🚀 System</span><span class="count" id="scnt-system">0</span></button>
         <button type="button" class="side-btn" data-tab="stock"><span>📈 Stock</span><span class="count" id="scnt-stock">0</span></button>
         <button type="button" class="side-btn" data-tab="mail"><span>📧 Mail</span><span class="count" id="scnt-mail">0</span></button>
@@ -2108,13 +2709,12 @@
       </picture>
     </div>
     <div class="main-inner">
-      <!-- Top Utility Bar (desktop search only) -->
+      <!-- Top Utility Bar (desktop Command Palette trigger) -->
       <div class="topbar">
-        <div class="global-search">
-          <span class="gs-icon" aria-hidden="true">🔍</span>
-          <input type="text" id="global-search" aria-label="ค้นหาในแท็บปัจจุบัน" placeholder="ค้นหาในแท็บปัจจุบัน (Ctrl + K)..." oninput="syncGlobalSearch(this.value)">
-          <button type="button" class="clear-x" id="global-clear" aria-label="ล้างคำค้นหา" onclick="clearSearch(activeTab)">✕</button>
-        </div>
+        <button type="button" class="cmd-trigger-btn" id="cmd-trigger-btn" onclick="openCmdPalette()" aria-label="เปิดค้นหาข้ามทุกแท็บและคำสั่งลัด">
+          <span class="cmd-trig-left"><span aria-hidden="true">🔍</span><span>ค้นหาข้ามทุกแท็บ, โน้ต 850+ ไฟล์ หรือคำสั่งลัด...</span></span>
+          <kbd class="cmd-kbd">Ctrl K</kbd>
+        </button>
       </div>
 
       <!-- Hero Greeting Banner -->
@@ -2124,20 +2724,24 @@
             <span class="mascot-sparkle s1" aria-hidden="true">✦</span>
             <span class="mascot-sparkle s2" aria-hidden="true">✧</span>
             <picture>
-              <source id="mascot-src-webp" type="image/webp" srcset="assets/avatar-clinic.webp">
-              <img id="mascot-img" class="hero-avatar" src="assets/avatar-clinic.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="176" height="176" fetchpriority="high" decoding="async">
+              <source id="mascot-src-webp" type="image/webp" srcset="assets/avatar.webp">
+              <img id="mascot-img" class="hero-avatar" src="assets/avatar.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="176" height="176" fetchpriority="high" decoding="async">
             </picture>
             <span class="mascot-status-dot" id="mascot-status-dot" aria-hidden="true"></span>
           </button>
           <div class="hero-right-col">
             <div class="mobile-page-nav" id="mobile-page-nav">
-              <button type="button" class="page-title-btn" id="page-title-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-picker-menu" onclick="togglePagePicker()">
-                <span class="page-title-chev" aria-hidden="true">▾</span>
-                <span class="page-title-count" id="page-title-count">0</span>
-                <span class="page-title-text" id="page-title-text">Clinic</span>
-              </button>
+              <div class="mobile-header-top-row">
+                <button type="button" class="mobile-cmd-btn" id="mobile-cmd-btn" aria-label="ค้นหาข้ามทุกแท็บและคำสั่งลัด" title="ค้นหาด่วน" onclick="openCmdPalette()">🔍</button>
+                <button type="button" class="page-title-btn" id="page-title-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-picker-menu" onclick="togglePagePicker()">
+                  <span class="page-title-chev" aria-hidden="true">▾</span>
+                  <span class="page-title-count" id="page-title-count">0</span>
+                  <span class="page-title-text" id="page-title-text">Today</span>
+                </button>
+              </div>
               <div class="page-dots" id="page-dots" role="tablist" aria-label="เลือกหมวดหมู่">
-                <button type="button" class="page-dot active" role="tab" aria-selected="true" aria-label="Clinic" data-dot-tab="clinic" onclick="switchTab('clinic')"></button>
+                <button type="button" class="page-dot active" role="tab" aria-selected="true" aria-label="Today" data-dot-tab="today" onclick="switchTab('today')"></button>
+                <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Clinic" data-dot-tab="clinic" onclick="switchTab('clinic')"></button>
                 <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="System" data-dot-tab="system" onclick="switchTab('system')"></button>
                 <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Stock" data-dot-tab="stock" onclick="switchTab('stock')"></button>
                 <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Mail" data-dot-tab="mail" onclick="switchTab('mail')"></button>
@@ -2145,7 +2749,8 @@
                 <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Notes" data-dot-tab="note" onclick="switchTab('note')"></button>
               </div>
               <div class="page-picker-menu" id="page-picker-menu" role="menu" aria-label="เมนูหมวดหมู่ทั้งหมด">
-                <button type="button" class="picker-item active" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 Clinic</span><span class="count" id="pcnt-clinic">0</span></button>
+                <button type="button" class="picker-item active" role="menuitem" data-picker-tab="today" onclick="switchTab('today');closePagePicker();"><span>☀️ Today</span><span class="count" id="pcnt-today">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 Clinic</span><span class="count" id="pcnt-clinic">0</span></button>
                 <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="switchTab('system');closePagePicker();"><span>🚀 System</span><span class="count" id="pcnt-system">0</span></button>
                 <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="switchTab('stock');closePagePicker();"><span>📈 Stock</span><span class="count" id="pcnt-stock">0</span></button>
                 <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="switchTab('mail');closePagePicker();"><span>📧 Mail</span><span class="count" id="pcnt-mail">0</span></button>
@@ -2169,6 +2774,7 @@
                 <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
                 <div class="mp-actions">
                   <button type="button" class="btn-sm primary" id="sync-btn" onclick="syncData(false);closeMascotPopup();"><span class="spin-icon" aria-hidden="true">🔄</span> ซิงก์ตอนนี้</button>
+                  <button type="button" class="btn-sm" onclick="closeMascotPopup();openCmdPalette();">🔍 ค้นหาทุกแท็บ</button>
                   <button type="button" class="btn-sm" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
                 </div>
                 <div class="mp-settings">
@@ -2188,7 +2794,8 @@
       <div class="mobile-nav-wrap">
         <div class="nav-tabs" id="mobile-nav-tabs" role="tablist" aria-label="หมวดหมู่แดชบอร์ด">
           <span class="nav-tab-indicator" id="nav-tab-indicator" aria-hidden="true"></span>
-          <button type="button" class="tab-btn active" role="tab" id="mtab-clinic" aria-controls="tab-clinic" aria-selected="true" tabindex="0" data-tab="clinic"><span class="tab-btn-inner">🏥 Clinic <span class="count" id="cnt-clinic">0</span></span></button>
+          <button type="button" class="tab-btn active" role="tab" id="mtab-today" aria-controls="tab-today" aria-selected="true" tabindex="0" data-tab="today"><span class="tab-btn-inner">☀️ Today <span class="count" id="cnt-today">0</span></span></button>
+          <button type="button" class="tab-btn" role="tab" id="mtab-clinic" aria-controls="tab-clinic" aria-selected="false" tabindex="-1" data-tab="clinic"><span class="tab-btn-inner">🏥 Clinic <span class="count" id="cnt-clinic">0</span></span></button>
           <button type="button" class="tab-btn" role="tab" id="mtab-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-tab="system"><span class="tab-btn-inner">🚀 System <span class="count" id="cnt-system">0</span></span></button>
           <button type="button" class="tab-btn" role="tab" id="mtab-stock" aria-controls="tab-stock" aria-selected="false" tabindex="-1" data-tab="stock"><span class="tab-btn-inner">📈 Stock <span class="count" id="cnt-stock">0</span></span></button>
           <button type="button" class="tab-btn" role="tab" id="mtab-mail" aria-controls="tab-mail" aria-selected="false" tabindex="-1" data-tab="mail"><span class="tab-btn-inner">📧 Mail <span class="count" id="cnt-mail">0</span></span></button>
@@ -2198,8 +2805,14 @@
       </div>
 
       <div class="tab-stage" id="tab-stage">
+        <!-- TAB 0: TODAY / ACTION CENTER -->
+        <div id="tab-today" class="tab-panel active" role="tabpanel" aria-labelledby="mtab-today">
+          <div class="kpi-grid" id="kpi-today"></div>
+          <div id="today-content"></div>
+        </div>
+
         <!-- TAB 1: CLINIC -->
-        <div id="tab-clinic" class="tab-panel active" role="tabpanel" aria-labelledby="mtab-clinic">
+        <div id="tab-clinic" class="tab-panel" role="tabpanel" aria-labelledby="mtab-clinic">
           <div class="kpi-grid" id="kpi-clinic"></div>
 
           <div class="card">
@@ -2507,7 +3120,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.15.1 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.16.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -2535,15 +3148,62 @@
   </div>
 </dialog>
 
+<dialog id="cmd-dialog" closedby="any" aria-label="ค้นหาด่วนและคำสั่งลัด">
+  <div class="cmd-head">
+    <span class="cmd-head-icon" aria-hidden="true">🔍</span>
+    <label for="cmd-input" class="visually-hidden">ค้นหาข้ามทุกแท็บหรือพิมพ์คำสั่ง</label>
+    <input id="cmd-input" class="cmd-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="cmd-results" autocomplete="off" spellcheck="false" placeholder="ค้นหาหุ้น, โปรเจกต์, เมล, โน้ต หรือพิมพ์คำสั่ง...">
+    <button type="button" id="cmd-clear" class="cmd-clear-btn" aria-label="ล้างคำค้นหา" onclick="clearCmdInput()">✕</button>
+    <button type="button" class="cmd-close-btn" aria-label="ปิดหน้าต่างค้นหาด่วน" onclick="closeCmdPalette()">✕</button>
+  </div>
+  <div id="cmd-scopes" class="cmd-scopes" role="tablist" aria-label="ขอบเขตการค้นหา">
+    <button type="button" class="cmd-scope-chip active" role="tab" aria-selected="true" data-cmd-scope="all">ทั้งหมด</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="cmd">⚡ คำสั่ง</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="clinic">🏥 Clinic</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="system">🚀 System</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="stock">📈 Stock</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="mail">📧 Mail</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="watchlist">🔭 Watchlist</button>
+    <button type="button" class="cmd-scope-chip" role="tab" aria-selected="false" data-cmd-scope="note">📥 Notes</button>
+  </div>
+  <div id="cmd-results" class="cmd-results" role="listbox" aria-label="ผลการค้นหาและคำสั่ง"></div>
+  <div class="cmd-foot">
+    <span class="cmd-hints">↑↓ เลือก • Enter เปิด • Esc ปิด</span>
+    <span id="cmd-status" aria-live="polite"></span>
+  </div>
+</dialog>
+
 <script>
+const TAB_ORDER = ['today', 'clinic', 'system', 'stock', 'mail', 'watchlist', 'note'];
+function parseHashTab() {
+  try {
+    const h = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (TAB_ORDER.includes(h)) return h;
+    const sp = new URLSearchParams(window.location.search || '');
+    const t = String(sp.get('tab') || '').trim().toLowerCase();
+    if (TAB_ORDER.includes(t)) return t;
+  } catch (e) {}
+  return null;
+}
+
+const SB_DONE_KEY = 'sb_done_items_v1';
+const SB_PIN_KEY = 'sb_pinned_items_v1';
+let doneMap = {};
+let pinMap = {};
+let todayShowDone = false;
+let cmdScope = 'all';
+let cmdActiveIdx = 0;
+let cmdCurrentItems = [];
+let _suppressPopOnce = false;
+let _activeOverlay = null;
+
 let DB = {};
-let activeTab = 'clinic';
+let activeTab = parseHashTab() || 'today';
 let viewMode = 'auto';
 let expandAllWeekly = false;
 let lastSyncSource = 'unknown';
 let lastDataStamp = '';
 let renderedMode = null;
-const TAB_ORDER = ['clinic', 'system', 'stock', 'mail', 'watchlist', 'note'];
 const dirtyTabs = new Set(TAB_ORDER);
 const filterTimers = {};
 const SWIPE_GAP = 14;
@@ -2737,6 +3397,7 @@ function showToast(msg, durationMs = 2800) {
 }
 
 const TAB_META = {
+  today:     { title: 'Today',     webp: 'assets/avatar.webp',           png: 'assets/avatar.png' },
   clinic:    { title: 'Clinic',    webp: 'assets/avatar-clinic.webp',    png: 'assets/avatar-clinic.png' },
   system:    { title: 'System',    webp: 'assets/avatar-system.webp',    png: 'assets/avatar-system.png' },
   stock:     { title: 'Stock',     webp: 'assets/avatar-stock.webp',     png: 'assets/avatar-stock.png' },
@@ -2744,6 +3405,128 @@ const TAB_META = {
   watchlist: { title: 'Watchlist', webp: 'assets/avatar-watchlist.webp', png: 'assets/avatar-watchlist.png' },
   note:      { title: 'Notes',     webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
 };
+
+/* ==================== HISTORY / BACK BUTTON HELPERS ==================== */
+function pushOverlayHistory(name) {
+  _activeOverlay = name;
+  try {
+    if (window.history && window.history.pushState) {
+      window.history.pushState({ tab: activeTab, overlay: name }, '', '#' + activeTab);
+    }
+  } catch (e) {}
+}
+
+function clearOverlayHistory(name, opts = {}) {
+  if (_activeOverlay === name) _activeOverlay = null;
+  if (opts.fromHistory || opts.skipHistoryBack) return;
+  try {
+    if (window.history && window.history.state && window.history.state.overlay === name) {
+      _suppressPopOnce = true;
+      window.history.back();
+    }
+  } catch (e) {
+    _suppressPopOnce = false;
+  }
+}
+
+/* ==================== LOCAL CHECKOFF & PIN STORE ==================== */
+function loadLocalMarks() {
+  try {
+    const rawDone = localStorage.getItem(SB_DONE_KEY);
+    doneMap = rawDone ? (JSON.parse(rawDone) || {}) : {};
+    if (typeof doneMap !== 'object' || Array.isArray(doneMap)) doneMap = {};
+    const cutoff = Date.now() - 60 * 24 * 3600 * 1000;
+    let pruned = false;
+    Object.keys(doneMap).forEach(k => {
+      if (typeof doneMap[k] !== 'number' || doneMap[k] < cutoff) {
+        delete doneMap[k];
+        pruned = true;
+      }
+    });
+    if (pruned) localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
+  } catch (e) { doneMap = {}; }
+  try {
+    const rawPin = localStorage.getItem(SB_PIN_KEY);
+    pinMap = rawPin ? (JSON.parse(rawPin) || {}) : {};
+    if (typeof pinMap !== 'object' || Array.isArray(pinMap)) pinMap = {};
+  } catch (e) { pinMap = {}; }
+}
+
+function saveDoneMap() {
+  try { localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap)); } catch (e) {}
+}
+
+function savePinMap() {
+  try { localStorage.setItem(SB_PIN_KEY, JSON.stringify(pinMap)); } catch (e) {}
+}
+
+function getMailDoneKey(m) {
+  return 'mail:' + (m.thread_id || [m.date || '', m.sender || '', m.subject || ''].join('|'));
+}
+
+function get3x3DoneKey(weekCode, item, idx) {
+  const txt = typeof item === 'string' ? item : (item?.title || item?.desc || '');
+  return 'act:' + (weekCode || 'cur') + ':' + idx + ':' + String(txt).slice(0, 32);
+}
+
+function getPinKey(tab, item) {
+  if (!item) return '';
+  if (tab === 'system') return 'system:' + (item.proj_id || item.name || '');
+  if (tab === 'stock') return 'stock:' + (item.ticker || item.name || '');
+  if (tab === 'watchlist') return 'watchlist:' + (item.ticker || '');
+  if (tab === 'note') return 'note:' + (item.source_file || '') + '|' + (item.captured || '');
+  return tab + ':' + String(item.id || '');
+}
+
+function isDone(key) {
+  return !!doneMap[key];
+}
+
+function isPinned(key) {
+  return !!pinMap[key];
+}
+
+function toggleDone(key, label) {
+  if (!key) return;
+  const next = !doneMap[key];
+  if (next) doneMap[key] = Date.now();
+  else delete doneMap[key];
+  saveDoneMap();
+  updateTabCounts();
+  TAB_ORDER.forEach(t => { if (t === 'today' || t === 'mail' || t === 'clinic') dirtyTabs.add(t); });
+  if (activeTab === 'today') ensureTabRendered('today');
+  else if (activeTab === 'mail') ensureTabRendered('mail');
+  else if (activeTab === 'clinic') ensureTabRendered('clinic');
+  scheduleIdleTabPrewarm();
+  showToast(next ? `✅ ทำเครื่องหมายจัดการแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : '↩️ ยกเลิกเครื่องหมายจัดการแล้ว', 2000);
+}
+
+function togglePin(key, label) {
+  if (!key) return;
+  const next = !pinMap[key];
+  if (next) pinMap[key] = Date.now();
+  else delete pinMap[key];
+  savePinMap();
+  updateTabCounts();
+  const tab = key.split(':')[0];
+  dirtyTabs.add('today');
+  if (TAB_ORDER.includes(tab)) dirtyTabs.add(tab);
+  ensureTabRendered(activeTab);
+  scheduleIdleTabPrewarm();
+  showToast(next ? `⭐ ปักหมุดแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : 'ถอนหมุดเรียบร้อย', 2000);
+}
+
+function floatPinned(rows, tab) {
+  return rows.slice().sort((a, b) => {
+    const pa = isPinned(getPinKey(tab, a)) ? 1 : 0;
+    const pb = isPinned(getPinKey(tab, b)) ? 1 : 0;
+    return pb - pa;
+  });
+}
+
+function countPinnedIn(tab, items) {
+  return items.reduce((c, it) => c + (isPinned(getPinKey(tab, it)) ? 1 : 0), 0);
+}
 
 const SWIPE_EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
 let bgSlideActive = false;
@@ -2758,7 +3541,7 @@ function getBgLayers() {
 }
 
 function setBgCurrent(tabId) {
-  const safeTab = TAB_META[tabId] ? tabId : 'clinic';
+  const safeTab = TAB_META[tabId] ? tabId : 'today';
   const [bgCur, bgPeer] = getBgLayers();
   if (bgCur) {
     bgCur.style.transition = '';
@@ -2856,7 +3639,10 @@ function previewHeaderForTab(tabId) {
   }
   const cntSrc = document.getElementById('cnt-' + tabId);
   const ptCnt = document.getElementById('page-title-count');
-  if (ptCnt && cntSrc) ptCnt.textContent = cntSrc.textContent;
+  if (ptCnt && cntSrc) {
+    ptCnt.textContent = cntSrc.textContent;
+    ptCnt.classList.toggle('has-urgent', cntSrc.classList.contains('has-urgent'));
+  }
 
   document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
     const sel = dot.getAttribute('data-dot-tab') === tabId;
@@ -2893,7 +3679,10 @@ function applyTabTheme(tabId, dir = 0, animate = true) {
   }
   const cntSrc = document.getElementById('cnt-' + tabId);
   const ptCnt = document.getElementById('page-title-count');
-  if (ptCnt && cntSrc) ptCnt.textContent = cntSrc.textContent;
+  if (ptCnt && cntSrc) {
+    ptCnt.textContent = cntSrc.textContent;
+    ptCnt.classList.toggle('has-urgent', cntSrc.classList.contains('has-urgent'));
+  }
 
   document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
     const sel = dot.getAttribute('data-dot-tab') === tabId;
@@ -2921,16 +3710,23 @@ function togglePagePicker() {
   const btn = document.getElementById('page-title-btn');
   if (!menu) return;
   const open = !menu.classList.contains('is-open');
-  if (open) closeMascotPopup();
+  if (open) {
+    closeMascotPopup({ skipHistoryBack: true });
+    pushOverlayHistory('picker');
+  } else {
+    clearOverlayHistory('picker');
+  }
   menu.classList.toggle('is-open', open);
   if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-function closePagePicker() {
+function closePagePicker(opts = {}) {
   const menu = document.getElementById('page-picker-menu');
   const btn = document.getElementById('page-title-btn');
+  const wasOpen = !!(menu && menu.classList.contains('is-open'));
   if (menu) menu.classList.remove('is-open');
   if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (wasOpen) clearOverlayHistory('picker', opts);
 }
 
 function cheerMascot() {
@@ -2948,16 +3744,20 @@ function openMascotPopup() {
   const popup = document.getElementById('mascot-popup');
   const btn = document.getElementById('hero-mascot');
   if (!popup) return;
-  closePagePicker();
+  const wasOpen = popup.classList.contains('is-open');
+  closePagePicker({ skipHistoryBack: true });
   popup.classList.add('is-open');
   if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!wasOpen) pushOverlayHistory('mascot');
 }
 
-function closeMascotPopup() {
+function closeMascotPopup(opts = {}) {
   const popup = document.getElementById('mascot-popup');
   const btn = document.getElementById('hero-mascot');
+  const wasOpen = !!(popup && popup.classList.contains('is-open'));
   if (popup) popup.classList.remove('is-open');
   if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (wasOpen) clearOverlayHistory('mascot', opts);
 }
 
 function toggleMascotPopup() {
@@ -3119,8 +3919,7 @@ function supportsTopLayerExit() {
   return !!(window.CSS && CSS.supports && CSS.supports('overlay', 'auto') && canTransitionDisplay());
 }
 
-async function closeSyncDialog() {
-  const dialog = document.getElementById('sync-dialog');
+async function closeAnimatedDialog(dialog, overlayName, opts = {}) {
   if (!dialog || !dialog.open || dialog._closing) return;
   if (!supportsTopLayerExit()) {
     dialog._closing = true;
@@ -3131,7 +3930,7 @@ async function closeSyncDialog() {
       if (anims.length > 0) {
         await Promise.race([
           Promise.allSettled(anims.map(a => a.finished)),
-          new Promise(r => setTimeout(r, 400))
+          new Promise(r => setTimeout(r, 360))
         ]);
       }
     } catch (e) {}
@@ -3140,14 +3939,26 @@ async function closeSyncDialog() {
     dialog.removeAttribute('data-closing');
   }
   if (dialog.open) dialog.close();
+  if (overlayName) clearOverlayHistory(overlayName, opts);
 }
 
-function initSyncDialog() {
-  const dialog = document.getElementById('sync-dialog');
+function openAnimatedDialog(dialog, overlayName) {
+  if (!dialog) return;
+  const wasOpen = !!dialog.open;
+  dialog._closing = false;
+  dialog.removeAttribute('data-closing');
+  if (!wasOpen) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    if (overlayName) pushOverlayHistory(overlayName);
+  }
+}
+
+function initDialogDismiss(dialog, closeFn) {
   if (!dialog) return;
   dialog.addEventListener('cancel', e => {
     e.preventDefault();
-    closeSyncDialog();
+    closeFn();
   });
   // Mandatory fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -3156,9 +3967,17 @@ function initSyncDialog() {
       const rect = dialog.getBoundingClientRect();
       const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
         rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
-      if (!inside) closeSyncDialog();
+      if (!inside) closeFn();
     });
   }
+}
+
+function closeSyncDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('sync-dialog'), 'sync', opts);
+}
+
+function initSyncDialog() {
+  initDialogDismiss(document.getElementById('sync-dialog'), () => closeSyncDialog());
 }
 
 function openSyncDialog() {
@@ -3208,10 +4027,430 @@ function openSyncDialog() {
       : `<div class="dlg-ok-box">✅ ไม่พบคำเตือนจากการซิงก์รอบล่าสุด</div>`
     }
   `;
-  dialog._closing = false;
-  dialog.removeAttribute('data-closing');
-  if (typeof dialog.showModal === 'function') dialog.showModal();
-  else dialog.setAttribute('open', '');
+  openAnimatedDialog(dialog, 'sync');
+}
+
+/* ==================== GLOBAL COMMAND PALETTE (Ctrl+K) ==================== */
+const CMD_ACTIONS = [
+  { id: 'tab-today', ico: '☀️', title: 'ไปที่ Today (ศูนย์รวมวันนี้)', sub: 'ภารกิจวันนี้ งานด่วน และรายการปักหมุด', badge: 'แท็บ', kw: 'today วันนี้ action center urgent ด่วน', run: () => switchTab('today', { replaceHistory: true }) },
+  { id: 'tab-clinic', ico: '🏥', title: 'ไปที่ Clinic (คลินิก)', sub: 'ตารางงานสัปดาห์ 3x3 และ Brief Log', badge: 'แท็บ', kw: 'clinic คลินิก weekly brief log ผู้ป่วย', run: () => switchTab('clinic', { replaceHistory: true }) },
+  { id: 'tab-system', ico: '🚀', title: 'ไปที่ System (โครงการระบบ)', sub: 'กระดานติดตามโครงการพัฒนาระบบปฐมภูมิ', badge: 'แท็บ', kw: 'system project ระบบ โครงการ board', run: () => switchTab('system', { replaceHistory: true }) },
+  { id: 'tab-stock', ico: '📈', title: 'ไปที่ Stock (หุ้น Deep Dive)', sub: 'ทะเบียนวิเคราะห์หุ้นเชิงลึกและ Fair Value', badge: 'แท็บ', kw: 'stock หุ้น deep dive thesis fair value', run: () => switchTab('stock', { replaceHistory: true }) },
+  { id: 'tab-mail', ico: '📧', title: 'ไปที่ Mail (สรุปอีเมล)', sub: 'Email Digest รายวันและ Action items', badge: 'แท็บ', kw: 'mail email เมล อีเมล gmail digest', run: () => switchTab('mail', { replaceHistory: true }) },
+  { id: 'tab-watchlist', ico: '🔭', title: 'ไปที่ Watchlist (หุ้นรอคัดกรอง)', sub: 'รายการหุ้นรอ Deep Dive และคะแนน', badge: 'แท็บ', kw: 'watchlist หุ้น รอ คะแนน screen', run: () => switchTab('watchlist', { replaceHistory: true }) },
+  { id: 'tab-note', ico: '📥', title: 'ไปที่ Notes (คลังโน้ต & เอกสาร)', sub: 'ค้นหาโน้ตทั้งหมดใน 04_Inbox-Notes', badge: 'แท็บ', kw: 'note inbox โน้ต เอกสาร drive notebook', run: () => switchTab('note', { replaceHistory: true }) },
+  { id: 'act-sync', ico: '🔄', title: 'ซิงก์ข้อมูลล่าสุดตอนนี้', sub: 'ดึงไฟล์ 00_MASTER_DATA.json ล่าสุดจาก GitHub', badge: 'คำสั่ง', kw: 'sync refresh ซิงก์ รีเฟรช โหลดใหม่', run: () => syncData(false) },
+  { id: 'act-theme', ico: '🌙', title: 'สลับโหมดมืด / โหมดสว่าง', sub: 'เปลี่ยนธีมสีของแอปทันที', badge: 'คำสั่ง', kw: 'theme dark light ธีม มืด สว่าง', run: () => toggleTheme() },
+  { id: 'act-view', ico: '📱', title: 'สลับมุมมอง Auto / Desktop / Mobile', sub: 'เปลี่ยนรูปแบบการแสดงผลตารางและการ์ด', badge: 'คำสั่ง', kw: 'view desktop mobile auto มุมมอง', run: () => { cycleViewMode(); showToast('สลับมุมมองเป็น ' + viewMode.toUpperCase(), 1800); } },
+  { id: 'act-diag', ico: '📋', title: 'ดูรายละเอียดการซิงก์ (Diagnostics)', sub: 'เช็คเวอร์ชันข้อมูล แหล่งที่มา และคำเตือน', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
+  { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลด 00_MASTER_DATA.json', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
+  { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', url: 'https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN' },
+  { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', url: 'https://docs.google.com/document/d/1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8/edit' },
+  { id: 'ext-gmail', ico: '✉️', title: 'เปิดกล่องจดหมาย Gmail', sub: 'เปิด Gmail Inbox ในแท็บใหม่', badge: 'ลิงก์', kw: 'gmail inbox mail จดหมาย', url: 'https://mail.google.com/mail/u/0/#inbox' },
+  { id: 'ext-drive', ico: '📂', title: 'เปิด Second Brain Drive', sub: 'โฟลเดอร์หลักคลังความรู้บน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', url: 'https://drive.google.com/drive/folders/18ZAUf5D_Zww3smFVIooLC54rP4iKauWL' }
+];
+
+function escapeRegex(s) {
+  return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightEsc(text, tokens) {
+  const s = String(text ?? '');
+  if (!tokens || !tokens.length) return esc(s);
+  const valid = tokens.filter(t => t.length > 0).map(escapeRegex);
+  if (!valid.length) return esc(s);
+  const re = new RegExp('(' + valid.join('|') + ')', 'gi');
+  return s.split(re).map((part, i) => (i % 2 === 1 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
+}
+
+function matchesAllTokens(haystack, tokens) {
+  if (!tokens.length) return true;
+  const h = String(haystack || '').toLowerCase();
+  return tokens.every(t => h.includes(t));
+}
+
+function setCmdScope(scope) {
+  cmdScope = scope || 'all';
+  document.querySelectorAll('#cmd-scopes .cmd-scope-chip').forEach(btn => {
+    const sel = btn.getAttribute('data-cmd-scope') === cmdScope;
+    btn.classList.toggle('active', sel);
+    btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+  });
+  cmdActiveIdx = 0;
+  renderCmdResults();
+  const inp = document.getElementById('cmd-input');
+  if (inp) inp.focus();
+}
+
+function clearCmdInput() {
+  const inp = document.getElementById('cmd-input');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  const clr = document.getElementById('cmd-clear');
+  if (clr) clr.style.display = 'none';
+  cmdActiveIdx = 0;
+  renderCmdResults();
+}
+
+function resolvePinnedItems() {
+  const entries = Object.entries(pinMap).sort((a, b) => (b[1] || 0) - (a[1] || 0));
+  const out = [];
+  const projMap = new Map((DB.project_board || []).map(p => [getPinKey('system', p), p]));
+  const stockMap = new Map((DB.stock_master || []).map(s => [getPinKey('stock', s), s]));
+  const wlMap = new Map((DB.watchlist || []).map(w => [getPinKey('watchlist', w), w]));
+  const noteMap = new Map((DB.note_inbox || []).map(n => [getPinKey('note', n), n]));
+  entries.forEach(([key]) => {
+    const tab = key.split(':')[0];
+    if (tab === 'system' && projMap.has(key)) {
+      const p = projMap.get(key);
+      out.push({ key, tab, ico: '🚀', title: `${p.proj_id} — ${p.name}`, sub: `${p.phase || '-'} • Due: ${p.due || '-'}`, query: p.proj_id || p.name, rowKey: key, url: safeUrl(p.doc_url) });
+    } else if (tab === 'stock' && stockMap.has(key)) {
+      const s = stockMap.get(key);
+      out.push({ key, tab, ico: '📈', title: `${s.ticker} ${s.name ? '— ' + s.name : ''}`, sub: `${(s.verdict || '-').toUpperCase()} • FV: ${s.fair_value || '-'}`, query: s.ticker || s.name, rowKey: key, url: safeUrl(s.doc_url) });
+    } else if (tab === 'watchlist' && wlMap.has(key)) {
+      const w = wlMap.get(key);
+      out.push({ key, tab, ico: '🔭', title: `${w.ticker} (${w.market || '-'})`, sub: `Score: ${w.score || '-'} • ${w.status || '-'}`, query: w.ticker, rowKey: key, url: safeUrl(w.screen_doc_ref) });
+    } else if (tab === 'note' && noteMap.has(key)) {
+      const n = noteMap.get(key);
+      out.push({ key, tab, ico: '📥', title: n.source_file || 'Note', sub: `${n.origin || '-'} • ${n.topic || '-'}`, query: n.source_file || '', rowKey: key, url: safeUrl(n.doc_url) });
+    }
+  });
+  return out;
+}
+
+function searchCommandPalette(query, scope) {
+  const q = String(query || '').trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const cap = scope === 'all' ? 5 : 25;
+  const groups = [];
+
+  if (!tokens.length && scope === 'all') {
+    const pinned = resolvePinnedItems().slice(0, 6);
+    if (pinned.length) {
+      groups.push({
+        title: '⭐ รายการที่ปักหมุดไว้',
+        items: pinned.map(p => ({
+          ico: p.ico, title: p.title, sub: p.sub, badge: p.tab.toUpperCase(),
+          action: () => jumpToItem({ tab: p.tab, query: p.query, rowKey: p.rowKey, toastMsg: `⭐ เปิด ${p.title.slice(0, 28)}` })
+        }))
+      });
+    }
+    groups.push({
+      title: '⚡ คำสั่งลัด & นำทางด่วน',
+      items: CMD_ACTIONS.map(a => ({
+        ico: a.ico, title: a.title, sub: a.sub, badge: a.badge,
+        action: () => { if (a.url) window.open(a.url, '_blank', 'noopener,noreferrer'); else a.run(); }
+      }))
+    });
+    return { groups, tokens };
+  }
+
+  if (scope === 'all' || scope === 'cmd') {
+    const matched = CMD_ACTIONS.filter(a => matchesAllTokens(a.title + ' ' + a.sub + ' ' + a.kw, tokens)).slice(0, scope === 'cmd' ? 25 : 4);
+    if (matched.length) {
+      groups.push({
+        title: '⚡ คำสั่ง & นำทาง',
+        items: matched.map(a => ({
+          ico: a.ico, title: a.title, sub: a.sub, badge: a.badge,
+          action: () => { if (a.url) window.open(a.url, '_blank', 'noopener,noreferrer'); else a.run(); }
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'system') {
+    const matched = (DB.project_board || []).filter(p => matchesAllTokens(p._q, tokens)).slice(0, cap);
+    if (matched.length) {
+      groups.push({
+        title: '🚀 System Projects',
+        items: matched.map(p => ({
+          ico: '🚀', title: `${p.proj_id} — ${p.name}`, sub: `${p.phase || '-'} • ${p.next_action || p.blocker || '-'}`, badge: p.phase || 'SYS',
+          action: () => jumpToItem({ tab: 'system', query: p.proj_id || p.name, rowKey: getPinKey('system', p), toastMsg: `🚀 ไปที่ ${p.proj_id}` })
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'stock') {
+    const matched = (DB.stock_master || []).filter(s => matchesAllTokens(s._q, tokens)).slice(0, cap);
+    if (matched.length) {
+      groups.push({
+        title: '📈 Stock Master',
+        items: matched.map(s => ({
+          ico: '📈', title: `${s.ticker} ${s.name ? '— ' + s.name : ''}`, sub: `${s.market || '-'} • FV: ${s.fair_value || '-'} • ${s.thesis_1line || ''}`, badge: (s.verdict || 'STOCK').toUpperCase(),
+          action: () => jumpToItem({ tab: 'stock', query: s.ticker, rowKey: getPinKey('stock', s), toastMsg: `📈 ไปที่ ${s.ticker}` })
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'watchlist') {
+    const matched = (DB.watchlist || []).filter(w => matchesAllTokens(w._q, tokens)).slice(0, cap);
+    if (matched.length) {
+      groups.push({
+        title: '🔭 Watchlist',
+        items: matched.map(w => ({
+          ico: '🔭', title: `${w.ticker} (${w.market || '-'})`, sub: `Score ${w.score || '-'} • ${w.criteria_summary || ''}`, badge: w.status || 'WL',
+          action: () => jumpToItem({ tab: 'watchlist', query: w.ticker, rowKey: getPinKey('watchlist', w), toastMsg: `🔭 ไปที่ ${w.ticker}` })
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'mail') {
+    const matched = findMailList().filter(m => matchesAllTokens(m._q, tokens)).slice(0, cap);
+    if (matched.length) {
+      groups.push({
+        title: '📧 Email Digest',
+        items: matched.map(m => ({
+          ico: '📧', title: m.subject || '(ไม่มีหัวข้อ)', sub: `${m.sender || '-'} • ${m.date || ''} ${m.time || ''} — ${m.summary || ''}`, badge: shortMailCat(m.category) || 'MAIL',
+          action: () => jumpToItem({ tab: 'mail', query: m.subject || m.sender, rowKey: getMailDoneKey(m), toastMsg: `📧 กรองอีเมลจาก ${m.sender || ''}` })
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'clinic') {
+    const matchedSched = findWeeklySchedule().filter(r => matchesAllTokens([r.date, r.day_label, r.am_work, r.pm_work, r.overtime, r.issue_action].join(' '), tokens));
+    const matchedLog = (DB.brief_log || []).filter(b => matchesAllTokens(b._q, tokens)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const seen = new Set();
+    const combined = [];
+    matchedSched.forEach(r => { if (r.date && !seen.has(r.date)) { seen.add(r.date); combined.push({ type: 'wk', r }); } });
+    matchedLog.forEach(b => { if (b.date && !seen.has(b.date)) { seen.add(b.date); combined.push({ type: 'log', r: b }); } });
+    const slice = combined.slice(0, cap);
+    if (slice.length) {
+      groups.push({
+        title: '🏥 Clinic & Schedule',
+        items: slice.map(({ type, r }) => ({
+          ico: type === 'wk' ? '📅' : '🏥',
+          title: `${r.date} — ${r.am_work || '-'}`,
+          sub: `บ่าย: ${r.pm_work || '-'} • ${r.issue_action || r.issue || ''}`,
+          badge: type === 'wk' ? 'สัปดาห์นี้' : 'LOG',
+          action: () => jumpToItem({ tab: 'clinic', query: r.date, rowKey: 'clinic:' + r.date, toastMsg: `🏥 ดูบันทึกวันที่ ${r.date}` })
+        }))
+      });
+    }
+  }
+
+  if (scope === 'all' || scope === 'note') {
+    const matched = (DB.note_inbox || []).filter(n => matchesAllTokens(n._q, tokens)).slice(0, cap);
+    if (matched.length) {
+      groups.push({
+        title: '📥 Notes Inbox',
+        items: matched.map(n => ({
+          ico: '📥', title: n.source_file || 'Note', sub: `${n.origin || '-'} • ${n.captured || ''} — ${n.topic || ''}`, badge: n.origin || 'NOTE',
+          action: () => jumpToItem({ tab: 'note', query: n.source_file || n.topic, rowKey: getPinKey('note', n), toastMsg: `📥 เปิดโน้ตใน Notes` })
+        }))
+      });
+    }
+  }
+
+  return { groups, tokens };
+}
+
+function updateCmdActiveVisual() {
+  const list = document.getElementById('cmd-results');
+  const inp = document.getElementById('cmd-input');
+  if (!list) return;
+  const nodes = list.querySelectorAll('.cmd-item');
+  nodes.forEach((el, i) => {
+    const act = i === cmdActiveIdx;
+    el.classList.toggle('is-active', act);
+    el.setAttribute('aria-selected', act ? 'true' : 'false');
+    if (act) {
+      if (inp) inp.setAttribute('aria-activedescendant', el.id);
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    }
+  });
+  if (nodes.length === 0 && inp) inp.removeAttribute('aria-activedescendant');
+}
+
+function renderCmdResults() {
+  const inp = document.getElementById('cmd-input');
+  const list = document.getElementById('cmd-results');
+  const status = document.getElementById('cmd-status');
+  const clr = document.getElementById('cmd-clear');
+  if (!list) return;
+  const q = inp ? inp.value : '';
+  if (clr) clr.style.display = q ? 'inline-flex' : 'none';
+  const { groups, tokens } = searchCommandPalette(q, cmdScope);
+  cmdCurrentItems = [];
+  if (!groups.length) {
+    list.innerHTML = `<div class="cmd-empty">ไม่พบผลลัพธ์สำหรับ "${esc(q.trim())}" ลองเปลี่ยนคำค้นหรือหมวดหมู่ด้านบน</div>`;
+    if (status) status.textContent = '0 รายการ';
+    cmdActiveIdx = 0;
+    if (inp) inp.removeAttribute('aria-activedescendant');
+    return;
+  }
+  let idx = 0;
+  const html = groups.map(g => {
+    const itemsHtml = g.items.map(it => {
+      const i = idx++;
+      cmdCurrentItems.push(it);
+      return `<button type="button" id="cmd-opt-${i}" role="option" aria-selected="${i === cmdActiveIdx ? 'true' : 'false'}" class="cmd-item${i === cmdActiveIdx ? ' is-active' : ''}" data-cmd-idx="${i}">
+        <span class="cmd-item-ico" aria-hidden="true">${it.ico}</span>
+        <span class="cmd-item-body">
+          <div class="cmd-item-title">${highlightEsc(it.title, tokens)}</div>
+          <div class="cmd-item-sub">${highlightEsc(it.sub, tokens)}</div>
+        </span>
+        <span class="cmd-item-right"><span class="cmd-badge">${esc(it.badge)}</span></span>
+      </button>`;
+    }).join('');
+    return `<div class="cmd-group-title">${esc(g.title)}</div>${itemsHtml}`;
+  }).join('');
+  list.innerHTML = html;
+  if (cmdActiveIdx >= cmdCurrentItems.length) cmdActiveIdx = 0;
+  if (status) status.textContent = `${cmdCurrentItems.length} รายการ`;
+  updateCmdActiveVisual();
+}
+
+let _cmdCloseLockUntil = 0;
+
+function executeCmdItem(idx) {
+  const item = cmdCurrentItems[idx];
+  if (!item || typeof item.action !== 'function') return;
+  _cmdCloseLockUntil = Date.now() + 320;
+  const dialog = document.getElementById('cmd-dialog');
+  const inp = document.getElementById('cmd-input');
+  if (inp) inp.blur();
+  if (dialog && dialog.open) {
+    dialog._closing = false;
+    dialog.removeAttribute('data-closing');
+    dialog.close();
+  }
+  _activeOverlay = null;
+  try {
+    if (window.history && window.history.state && window.history.state.overlay === 'cmd') {
+      window.history.replaceState({ tab: activeTab, overlay: null }, '', '#' + activeTab);
+    }
+  } catch (e) {}
+  item.action();
+}
+
+function openCmdPalette(initialQuery = '') {
+  if (Date.now() < _cmdCloseLockUntil) return;
+  const dialog = document.getElementById('cmd-dialog');
+  const inp = document.getElementById('cmd-input');
+  if (!dialog || !inp) return;
+  closeMascotPopup({ skipHistoryBack: true });
+  closePagePicker({ skipHistoryBack: true });
+  const syncDlg = document.getElementById('sync-dialog');
+  if (syncDlg && syncDlg.open) closeSyncDialog({ skipHistoryBack: true });
+  cmdScope = 'all';
+  cmdActiveIdx = 0;
+  document.querySelectorAll('#cmd-scopes .cmd-scope-chip').forEach(btn => {
+    const sel = btn.getAttribute('data-cmd-scope') === 'all';
+    btn.classList.toggle('active', sel);
+    btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+  });
+  inp.value = initialQuery;
+  renderCmdResults();
+  openAnimatedDialog(dialog, 'cmd');
+  requestAnimationFrame(() => {
+    try { inp.focus(); inp.select(); } catch (e) {}
+  });
+}
+
+function closeCmdPalette(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('cmd-dialog'), 'cmd', opts);
+}
+
+function initCmdPalette() {
+  const dialog = document.getElementById('cmd-dialog');
+  const inp = document.getElementById('cmd-input');
+  const scopes = document.getElementById('cmd-scopes');
+  const list = document.getElementById('cmd-results');
+  if (!dialog || !inp) return;
+  initDialogDismiss(dialog, () => closeCmdPalette());
+  let cmdDebounce = 0;
+  inp.addEventListener('input', () => {
+    clearTimeout(cmdDebounce);
+    cmdActiveIdx = 0;
+    cmdDebounce = setTimeout(renderCmdResults, 60);
+  });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!cmdCurrentItems.length) return;
+      cmdActiveIdx = (cmdActiveIdx + 1) % cmdCurrentItems.length;
+      updateCmdActiveVisual();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!cmdCurrentItems.length) return;
+      cmdActiveIdx = (cmdActiveIdx - 1 + cmdCurrentItems.length) % cmdCurrentItems.length;
+      updateCmdActiveVisual();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      // IME-safe check (Modern Web Guidance — prevents confirming Thai/CJK conversion from firing action)
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (cmdCurrentItems.length) {
+        const idx = cmdActiveIdx;
+        _cmdCloseLockUntil = Date.now() + 320;
+        setTimeout(() => executeCmdItem(idx), 0);
+      }
+    }
+  });
+  if (scopes) {
+    scopes.addEventListener('click', e => {
+      const btn = e.target.closest('[data-cmd-scope]');
+      if (!btn) return;
+      setCmdScope(btn.getAttribute('data-cmd-scope'));
+    });
+  }
+  if (list) {
+    list.addEventListener('click', e => {
+      const opt = e.target.closest('[data-cmd-idx]');
+      if (!opt) return;
+      executeCmdItem(Number(opt.getAttribute('data-cmd-idx')));
+    });
+  }
+}
+
+function jumpToItem({ tab, query = '', rowKey = '', toastMsg = '' }) {
+  if (!TAB_ORDER.includes(tab)) return;
+  if (state[tab]) {
+    state[tab].chip = '';
+    if (state[tab].page) state[tab].page = 1;
+    const inp = document.getElementById(tab + '-search');
+    if (inp) inp.value = query;
+    const clr = document.getElementById(tab + '-clear');
+    if (clr) clr.style.display = query ? 'inline-flex' : 'none';
+    syncFilterDrawerUi(tab);
+  }
+  dirtyTabs.add(tab);
+  switchTab(tab, { replaceHistory: true });
+  const delayMs = (isMobileMode() && !prefersReducedMotion()) ? 330 : 40;
+  clearTimeout(window._jumpHighlightTimer);
+  window._jumpHighlightTimer = setTimeout(() => {
+    const container = document.getElementById(isMobileMode() ? tab + '-mobile' : tab + '-tbody');
+    let targetEl = null;
+    if (container && rowKey) {
+      const safeKey = (window.CSS && CSS.escape) ? CSS.escape(rowKey) : String(rowKey).replace(/["\\]/g, '\\$&');
+      targetEl = container.querySelector(`[data-row-key="${safeKey}"]`) || container.querySelector(`[data-proj-row="${safeKey.replace(/^system\\?:/, '')}"]`);
+    }
+    if (!targetEl && container) {
+      targetEl = container.querySelector('tr, .m-card');
+    }
+    if (targetEl) {
+      if (typeof targetEl.scrollIntoView === 'function') {
+        targetEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+      }
+      targetEl.classList.remove('jump-highlight');
+      void targetEl.offsetWidth;
+      targetEl.classList.add('jump-highlight');
+      clearTimeout(targetEl._jumpClearTimer);
+      targetEl._jumpClearTimer = setTimeout(() => targetEl.classList.remove('jump-highlight'), 1700);
+    } else {
+      const panel = document.getElementById('tab-' + tab);
+      if (panel && typeof panel.scrollIntoView === 'function') {
+        panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+  }, delayMs);
+  if (toastMsg) showToast(toastMsg, 2200);
 }
 
 /* ==================== CLOCK (Asia/Bangkok) ==================== */
@@ -3274,27 +4513,21 @@ window.addEventListener('resize', () => {
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    const gs = document.getElementById('global-search');
-    const localInp = document.getElementById(activeTab + '-search');
-    if (gs && gs.offsetParent !== null) gs.focus();
-    else if (localInp) localInp.focus();
+    const cmdDlg = document.getElementById('cmd-dialog');
+    if (cmdDlg && cmdDlg.open) closeCmdPalette();
+    else openCmdPalette();
+    return;
+  }
+  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+    const anyDlg = document.querySelector('dialog[open]');
+    if (!isEditable && !anyDlg) {
+      e.preventDefault();
+      openCmdPalette();
+    }
   }
 });
-
-function updateGlobalClear() {
-  const gs = document.getElementById('global-search');
-  const gclr = document.getElementById('global-clear');
-  if (gs && gclr) gclr.style.display = gs.value ? 'inline-flex' : 'none';
-}
-
-function syncGlobalSearch(val) {
-  updateGlobalClear();
-  const inp = document.getElementById(activeTab + '-search');
-  if (inp) {
-    inp.value = val;
-    onFilterInput(activeTab, true);
-  }
-}
 
 function isMobileMode() {
   return document.body.classList.contains('mode-mobile');
@@ -3390,7 +4623,7 @@ function initTabIndicator() {
   }
 }
 
-let lastThemedTab = 'clinic';
+let lastThemedTab = activeTab;
 function syncTabControls(tabId, animate = true) {
   const fromIdx = TAB_ORDER.indexOf(lastThemedTab);
   const toIdx = TAB_ORDER.indexOf(tabId);
@@ -3408,12 +4641,8 @@ function syncTabControls(tabId, animate = true) {
       else b.removeAttribute('aria-current');
     }
   });
-  const curSearch = document.getElementById(tabId + '-search')?.value || '';
-  const gs = document.getElementById('global-search');
-  if (gs) gs.value = curSearch;
-  updateGlobalClear();
-  closeMascotPopup();
-  closePagePicker();
+  closeMascotPopup({ skipHistoryBack: true });
+  closePagePicker({ skipHistoryBack: true });
   applyTabTheme(tabId, dir, animate && dir !== 0);
 }
 
@@ -3495,9 +4724,10 @@ function runPanelSlideTransition({ fromPanel, toPanel, toTab, dir, stageWidth, f
   animateBgSlide(dir, durationMs, true);
 
   activeTab = toTab;
+  recordTabHistory(toTab);
   previewHeaderForTab(toTab);
-  closeMascotPopup();
-  closePagePicker();
+  closeMascotPopup({ skipHistoryBack: true });
+  closePagePicker({ skipHistoryBack: true });
   clearTabPillPreview();
   const nav = document.getElementById('mobile-nav-tabs');
   if (nav && nav.offsetParent !== null) {
@@ -3506,6 +4736,18 @@ function runPanelSlideTransition({ fromPanel, toPanel, toTab, dir, stageWidth, f
   }
 
   startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPast, durationMs, fromSlide: true });
+}
+
+function recordTabHistory(tabId, opts = {}) {
+  if (opts.fromHistory) return;
+  try {
+    if (!window.history) return;
+    if (opts.replaceHistory) {
+      window.history.replaceState({ tab: tabId, overlay: null }, '', '#' + tabId);
+    } else if (window.location.hash !== '#' + tabId || (window.history.state && window.history.state.overlay)) {
+      window.history.pushState({ tab: tabId, overlay: null }, '', '#' + tabId);
+    }
+  } catch (e) {}
 }
 
 function switchTab(tabId, opts = {}) {
@@ -3525,6 +4767,7 @@ function switchTab(tabId, opts = {}) {
   const toIdx = TAB_ORDER.indexOf(tabId);
   const dir = toIdx > fromIdx ? 1 : -1;
 
+  recordTabHistory(tabId, opts);
   clearTabPillPreview();
 
   if (!isMobileMode() || opts.instant || prefersReducedMotion() || !fromPanel || !toPanel) {
@@ -3916,13 +5159,18 @@ const DEFAULT_SORTS = {
   note: 'captured:desc'
 };
 
-function toggleFilterDrawer(tab, forceOpen) {
+function toggleFilterDrawer(tab, forceOpen, opts = {}) {
   const drawer = document.getElementById(tab + '-filter-drawer');
   const btn = document.getElementById(tab + '-filter-btn');
   if (!drawer) return;
-  const open = (typeof forceOpen === 'boolean') ? forceOpen : !drawer.classList.contains('is-open');
+  const wasOpen = drawer.classList.contains('is-open');
+  const open = (typeof forceOpen === 'boolean') ? forceOpen : !wasOpen;
   drawer.classList.toggle('is-open', open);
   if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (isMobileMode() && open !== wasOpen) {
+    if (open) pushOverlayHistory('drawer:' + tab);
+    else clearOverlayHistory('drawer:' + tab, opts);
+  }
   syncFilterDrawerUi(tab);
 }
 
@@ -3950,23 +5198,26 @@ function syncFilterDrawerUi(tab) {
     pills.push(`<button type="button" class="af-chip" onclick="clearSearch('${tab}')">🔍 "${esc(q.slice(0, 18))}" ✕</button>`);
   }
   if (chip) {
-    const label = chip === '__HW__' ? 'Home Ward' : (chip === '__PAL__' ? 'Palliative' : (chip === '__OT__' ? 'มี OT' : chip.replace(/^[vm]:/, '')));
+    const labelMap = {
+      '__HW__': 'Home Ward',
+      '__PAL__': 'Palliative',
+      '__OT__': 'มี OT',
+      '__PINNED__': '⭐ ปักหมุด',
+      '__UNREAD__': '⚡ ยังไม่จัดการ',
+      '__DONE__': '✓ จัดการแล้ว'
+    };
+    const label = labelMap[chip] || chip.replace(/^[vm]:/, '');
     pills.push(`<button type="button" class="af-chip" onclick="setChip('${tab}','')">🏷️ ${esc(label)} ✕</button>`);
   }
   strip.innerHTML = pills.join('');
   strip.classList.add('has-items');
 }
 
-function onFilterInput(tab, fromGlobal = false) {
+function onFilterInput(tab) {
   const inp = document.getElementById(tab + '-search');
   const clr = document.getElementById(tab + '-clear');
   const val = inp ? inp.value : '';
   if (clr) clr.style.display = val ? 'inline-flex' : 'none';
-  if (!fromGlobal && tab === activeTab) {
-    const gs = document.getElementById('global-search');
-    if (gs && gs.value !== val) gs.value = val;
-    updateGlobalClear();
-  }
   syncFilterDrawerUi(tab);
   clearTimeout(filterTimers[tab]);
   filterTimers[tab] = setTimeout(() => {
@@ -3981,11 +5232,6 @@ function clearSearch(tab) {
   if (inp) inp.value = '';
   const clr = document.getElementById(tab + '-clear');
   if (clr) clr.style.display = 'none';
-  if (tab === activeTab) {
-    const gs = document.getElementById('global-search');
-    if (gs) gs.value = '';
-    updateGlobalClear();
-  }
   clearTimeout(filterTimers[tab]);
   if (state[tab].page) state[tab].page = 1;
   syncFilterDrawerUi(tab);
@@ -4007,11 +5253,6 @@ function resetFilters(tab) {
   if (inp) inp.value = '';
   const clr = document.getElementById(tab + '-clear');
   if (clr) clr.style.display = 'none';
-  if (tab === activeTab) {
-    const gs = document.getElementById('global-search');
-    if (gs) gs.value = '';
-    updateGlobalClear();
-  }
   clearTimeout(filterTimers[tab]);
   state[tab].chip = '';
   if (state[tab].page) state[tab].page = 1;
@@ -4610,10 +5851,22 @@ function renderWeekly3x3() {
   emptyBadge.style.display = 'none';
   body.style.display = '';
   const renderList = (arr, emptyText) => (!Array.isArray(arr) || !arr.length) ? `<p style="font-size:0.78rem;color:var(--muted);">${emptyText}</p>` : `<ol>${arr.map(i => `<li>${format3x3Item(i)}</li>`).join('')}</ol>`;
+  const renderActionsList = (arr) => {
+    if (!Array.isArray(arr) || !arr.length) return '<p style="font-size:0.78rem;color:var(--muted);">ยังไม่มีรายการ</p>';
+    return `<ul class="act-3x3-list">${arr.map((i, idx) => {
+      const dKey = get3x3DoneKey(w3Week, i, idx);
+      const done = isDone(dKey);
+      const plainLabel = typeof i === 'string' ? i : (i?.title || i?.desc || '');
+      return `<li class="act-3x3-item${done ? ' is-done' : ''}">
+        <button type="button" class="done-btn" data-done-key="${esc(dKey)}" data-done-label="${esc(plainLabel)}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${done ? 'ยกเลิกเสร็จสิ้น' : 'ทำเครื่องหมายเสร็จสิ้น'}">✓</button>
+        <span class="act-3x3-text">${format3x3Item(i)}</span>
+      </li>`;
+    }).join('')}</ul>`;
+  };
   body.innerHTML = `
     <div class="box-3x3 bottleneck"><h3>🔴 3 Bottlenecks (ปัญหาคอขวด)</h3>${renderList(bottlenecks, 'ยังไม่มีรายการ')}</div>
     <div class="box-3x3 wins"><h3>🟢 3 Systems Wins (ความก้าวหน้า)</h3>${renderList(wins, 'ยังไม่มีรายการ')}</div>
-    <div class="box-3x3 actions"><h3>🔵 3 Next Actions (ก้าวถัดไป)</h3>${renderList(actions, 'ยังไม่มีรายการ')}</div>
+    <div class="box-3x3 actions"><h3>🔵 3 Next Actions (ก้าวถัดไป)</h3>${renderActionsList(actions)}</div>
   `;
 }
 
@@ -4718,7 +5971,7 @@ function renderClinicList() {
     document.getElementById('clinic-tbody').innerHTML = slice.map(r => {
       const am = num(r.am_volume ?? r.am_vol), pm = num(r.pm_volume ?? r.pm_vol), ot = num(r.ot_volume ?? r.ot_vol);
       const docBtn = renderDocLink(r.doc_url, '📄');
-      return `<tr>
+      return `<tr data-row-key="clinic:${esc(r.date)}">
         <td style="white-space:nowrap;font-weight:700;">${esc(r.date)}</td>
         <td>${esc(r.am_work)}</td><td><span class="vol-badge">${am}</span></td>
         <td>${esc(r.pm_work)}</td><td><span class="vol-badge">${pm}</span></td>
@@ -4735,7 +5988,7 @@ function renderClinicList() {
       const isPal = String(r.palliative).toUpperCase() === 'Y';
       const docBtn = renderDocLink(r.doc_url, '📄 เปิดบันทึก');
       const projHtml = renderProjTags(r.link_proj);
-      return `<div class="m-card">
+      return `<div class="m-card" data-row-key="clinic:${esc(r.date)}">
         <div class="m-card-top"><div class="m-card-title">📅 ${esc(r.date)}</div><span class="vol-badge total">${am + pm + ot} ราย</span></div>
         <div class="m-row"><span>🌅 ${esc(r.am_work || '-')}</span><span class="vol-badge">${am}</span></div>
         <div class="m-row"><span>🌇 ${esc(r.pm_work || '-')}</span><span class="vol-badge">${pm}</span></div>
@@ -4781,7 +6034,10 @@ function renderSystemChrome() {
 function renderSystemChips() {
   const projs = DB.project_board || [];
   const phases = [...new Set(projs.map(p => p.phase).filter(Boolean))];
-  renderChips('system', [{ val: '', label: `ทั้งหมด (${projs.length})` }, ...phases.map(ph => ({ val: ph, label: ph }))]);
+  const pinCnt = countPinnedIn('system', projs);
+  const items = [{ val: '', label: `ทั้งหมด (${projs.length})` }];
+  if (pinCnt > 0 || state.system.chip === '__PINNED__') items.push({ val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})` });
+  renderChips('system', [...items, ...phases.map(ph => ({ val: ph, label: ph }))]);
 }
 
 function renderSystemList() {
@@ -4789,10 +6045,16 @@ function renderSystemList() {
   const todayIso = getTodayBangkokIso();
   const q = (document.getElementById('system-search').value || '').trim().toLowerCase();
   const chip = state.system.chip;
-  let filtered = projs.filter(p => (!chip || p.phase === chip) && (!q || (p._q || '').includes(q)));
+  let filtered = projs.filter(p => {
+    if (chip === '__PINNED__' && !isPinned(getPinKey('system', p))) return false;
+    if (chip && chip !== '__PINNED__' && p.phase !== chip) return false;
+    if (q && !(p._q || '').includes(q)) return false;
+    return true;
+  });
 
   const impRank = v => /high/i.test(v) ? 3 : (/med/i.test(v) ? 2 : 1);
   filtered = sortRows(filtered, state.system.sortKey, state.system.sortDir, (p, k) => k === 'impact' ? impRank(p.impact) : p[k]);
+  filtered = floatPinned(filtered, 'system');
   updateFilterCount('system', filtered.length, projs.length);
 
   const phaseTag = ph => /done/i.test(ph) ? 'tag-green' : (/progress|active/i.test(ph) ? 'tag-amber' : 'tag-blue');
@@ -4800,15 +6062,18 @@ function renderSystemList() {
 
   if (!isMobileMode()) {
     renderSortableThead('system', [
-      { key: 'proj_id', label: 'ID' }, { key: 'name', label: 'ชื่อโครงการ' }, { key: 'domain', label: 'Domain' },
+      { key: '', label: '⭐' }, { key: 'proj_id', label: 'ID' }, { key: 'name', label: 'ชื่อโครงการ' }, { key: 'domain', label: 'Domain' },
       { key: 'phase', label: 'Phase' }, { key: 'stakeholder', label: 'ผู้เกี่ยวข้อง' }, { key: '', label: 'Blocker' },
       { key: '', label: 'Next Action' }, { key: 'due', label: 'Due / Impact' }, { key: '', label: 'เอกสาร' }
     ]);
     document.getElementById('system-tbody').innerHTML = filtered.map(p => {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
       const ov = isOverdue(p);
+      const pKey = getPinKey('system', p);
+      const pinned = isPinned(pKey);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิด');
-      return `<tr data-proj-row="${esc(p.proj_id)}">
+      return `<tr data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(p.proj_id + ' ' + p.name)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโครงการ'}">${pinned ? '★' : '☆'}</button></td>
         <td><span class="tag tag-blue">${esc(p.proj_id)}</span></td>
         <td><b>${esc(p.name)}</b></td>
         <td>${esc(p.domain)}</td>
@@ -4819,14 +6084,16 @@ function renderSystemList() {
         <td style="white-space:nowrap;">${esc(p.due || '-')}${ov ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}<br><span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact)}</span></td>
         <td>${docBtn || '-'}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
+    }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
   } else {
     document.getElementById('system-mobile').innerHTML = filtered.map(p => {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
       const ov = isOverdue(p);
+      const pKey = getPinKey('system', p);
+      const pinned = isPinned(pKey);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิดเอกสาร');
-      return `<div class="m-card" data-proj-row="${esc(p.proj_id)}">
-        <div class="m-card-top"><div class="m-card-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}</div><span class="tag ${phaseTag(p.phase)}">${esc(p.phase)}</span></div>
+      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}">
+        <div class="m-card-top"><div class="m-card-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}</div><div style="display:flex;gap:5px;align-items:center;flex-shrink:0;"><span class="tag ${phaseTag(p.phase)}">${esc(p.phase)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(p.proj_id + ' ' + p.name)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโครงการ'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-meta"><b>Domain:</b> ${esc(p.domain)} • <b>Impact:</b> ${esc(p.impact)} • <b>Due:</b> ${esc(p.due || '-')}${ov ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
         ${hasBlk ? `<div class="m-meta danger-text"><b>⚠️ Blocker:</b> ${esc(p.blocker)}</div>` : ''}
@@ -4863,7 +6130,10 @@ function renderStockChips() {
   const stocks = DB.stock_master || [];
   const markets = [...new Set(stocks.map(s => s.market).filter(Boolean))];
   const verdicts = [...new Set(stocks.map(s => s.verdict).filter(Boolean))];
-  renderChips('stock', [{ val: '', label: `ทั้งหมด (${stocks.length})` }, ...verdicts.map(v => ({ val: 'v:' + v, label: v.toUpperCase() })), ...markets.map(m => ({ val: 'm:' + m, label: m }))]);
+  const pinCnt = countPinnedIn('stock', stocks);
+  const items = [{ val: '', label: `ทั้งหมด (${stocks.length})` }];
+  if (pinCnt > 0 || state.stock.chip === '__PINNED__') items.push({ val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})` });
+  renderChips('stock', [...items, ...verdicts.map(v => ({ val: 'v:' + v, label: v.toUpperCase() })), ...markets.map(m => ({ val: 'm:' + m, label: m }))]);
 }
 
 function renderStockList() {
@@ -4871,27 +6141,33 @@ function renderStockList() {
   const todayIso = getTodayBangkokIso();
   const q = (document.getElementById('stock-search').value || '').trim().toLowerCase();
   const chip = state.stock.chip;
-  let filtered = stocks.filter(s =>
-    (!chip.startsWith('v:') || s.verdict === chip.slice(2)) &&
-    (!chip.startsWith('m:') || s.market === chip.slice(2)) &&
-    (!q || (s._q || '').includes(q))
-  );
+  let filtered = stocks.filter(s => {
+    if (chip === '__PINNED__' && !isPinned(getPinKey('stock', s))) return false;
+    if (chip.startsWith('v:') && s.verdict !== chip.slice(2)) return false;
+    if (chip.startsWith('m:') && s.market !== chip.slice(2)) return false;
+    if (q && !(s._q || '').includes(q)) return false;
+    return true;
+  });
   filtered = sortRows(filtered, state.stock.sortKey, state.stock.sortDir);
+  filtered = floatPinned(filtered, 'stock');
   updateFilterCount('stock', filtered.length, stocks.length);
 
   const vTag = v => /buy/i.test(v) ? 'tag-green' : (/watch/i.test(v) ? 'tag-amber' : 'tag-gray');
-  const isReviewDue = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next < todayIso;
+  const isReviewDue = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next <= todayIso;
 
   if (!isMobileMode()) {
     renderSortableThead('stock', [
-      { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด / กลุ่ม' }, { key: 'verdict', label: 'Verdict / Conv.' },
+      { key: '', label: '⭐' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด / กลุ่ม' }, { key: 'verdict', label: 'Verdict / Conv.' },
       { key: 'date_reviewed', label: 'ราคา / FV (วันที่)' }, { key: '', label: 'Entry Zone' }, { key: '', label: 'Thesis & Catalyst' },
       { key: 'review_next', label: 'Risk / Review' }, { key: '', label: 'เอกสาร' }
     ]);
     document.getElementById('stock-tbody').innerHTML = filtered.map(s => {
       const docBtn = renderDocLink(s.doc_url, '📄 เปิด');
       const due = isReviewDue(s);
-      return `<tr>
+      const pKey = getPinKey('stock', s);
+      const pinned = isPinned(pKey);
+      return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></td>
         <td><b>${esc(s.ticker)}</b><br><span style="font-size:0.74rem;color:var(--muted);">${esc(s.name)}</span></td>
         <td><span class="tag tag-blue">${esc(s.market)}</span><br><span style="font-size:0.74rem;">${esc(s.sector)}</span></td>
         <td><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span> <span class="tag tag-gray">${esc(s.conviction)}</span></td>
@@ -4901,14 +6177,16 @@ function renderStockList() {
         <td style="max-width:220px;"><span class="danger-text" style="font-size:0.75rem;">⚠️ ${esc(s.key_risk)}</span><br><span style="font-size:0.73rem;">Next: ${esc(s.review_next)}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</span></td>
         <td>${docBtn || '-'}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</td></tr>';
+    }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</td></tr>';
   } else {
     document.getElementById('stock-mobile').innerHTML = filtered.map((s, idx) => {
       const docBtn = renderDocLink(s.doc_url, '📄 อ่านบทวิเคราะห์');
       const accId = 'st-acc-' + idx;
       const due = isReviewDue(s);
-      return `<div class="m-card">
-        <div class="m-card-top"><div class="m-card-title">${esc(s.ticker)} <span style="font-weight:500;font-size:0.78rem;color:var(--muted);">${esc(s.name)}</span></div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(s.market)}</span><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span></div></div>
+      const pKey = getPinKey('stock', s);
+      const pinned = isPinned(pKey);
+      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
+        <div class="m-card-top"><div class="m-card-title">${esc(s.ticker)} <span style="font-weight:500;font-size:0.78rem;color:var(--muted);">${esc(s.name)}</span></div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(s.market)}</span><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-row"><span>ราคาเดิม: <b>${esc(s.price_then)}</b></span><span>Fair Value: <span class="fv-text">${esc(s.fair_value)}</span></span></div>
         <div class="m-meta"><b>Entry:</b> ${esc(s.entry_zone)} • <b>Conviction:</b> ${esc(s.conviction)} • <b>วันที่:</b> ${esc(s.date_reviewed || '-')}</div>
         ${s.sector ? `<div class="m-meta"><b>กลุ่ม:</b> ${esc(s.sector)}</div>` : ''}
@@ -4936,18 +6214,20 @@ function renderMailChrome() {
   document.getElementById('mail-batch-sub').textContent = `Batch ล่าสุด: ${batchDate} (${mails.length} ฉบับ)`;
 
   // Mutually exclusive KPI categorization so counts always sum to mails.length
-  let actionCnt = 0, finSecCnt = 0, calCnt = 0, promoAppCnt = 0;
+  let actionCnt = 0, actionDone = 0, finSecCnt = 0, calCnt = 0, promoAppCnt = 0;
   mails.forEach(m => {
     const c = m.category || '';
-    if (/action|ดำเนินการ/i.test(c)) actionCnt++;
-    else if (/ธนาคาร|ธุรกรรม|ความปลอดภัย|security|bank/i.test(c)) finSecCnt++;
+    if (/action|ดำเนินการ/i.test(c)) {
+      actionCnt++;
+      if (isDone(getMailDoneKey(m))) actionDone++;
+    } else if (/ธนาคาร|ธุรกรรม|ความปลอดภัย|security|bank/i.test(c)) finSecCnt++;
     else if (/ปฏิทิน|calendar/i.test(c)) calCnt++;
     else promoAppCnt++;
   });
 
   document.getElementById('kpi-mail').innerHTML = `
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">อีเมลรอบล่าสุด</div><div class="value">${mails.length} ฉบับ</div><div class="sub">Batch: ${esc(batchDate)}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
-    <div class="kpi-card red"><div class="kpi-left"><div class="label">ต้องดำเนินการ</div><div class="value">${actionCnt} ฉบับ</div><div class="sub">Action Items เร่งด่วน</div></div></div>
+    <div class="kpi-card red"><div class="kpi-left"><div class="label">ต้องดำเนินการ</div><div class="value">${actionCnt - actionDone} / ${actionCnt}</div><div class="sub">${actionDone > 0 ? `จัดการแล้ว ${actionDone} ฉบับ` : 'Action Items เร่งด่วน'}</div></div></div>
     <div class="kpi-card amber"><div class="kpi-left"><div class="label">การเงิน & ความปลอดภัย</div><div class="value">${finSecCnt} ฉบับ</div><div class="sub">อัปเดตปฏิทิน ${calCnt} ฉบับ</div></div></div>
     <div class="kpi-card teal"><div class="kpi-left"><div class="label">แอป & โปรโมชั่น</div><div class="value">${promoAppCnt} ฉบับ</div><div class="sub">ข่าวสารและแจ้งเตือนทั่วไป</div></div></div>
   `;
@@ -4958,14 +6238,28 @@ function renderMailChrome() {
 function renderMailChips() {
   const mails = findMailList();
   const cats = [...new Set(mails.map(m => m.category).filter(Boolean))];
-  renderChips('mail', [{ val: '', label: `ทั้งหมด (${mails.length})` }, ...cats.map(c => ({ val: c, label: shortMailCat(c) }))]);
+  const doneCnt = mails.filter(m => isDone(getMailDoneKey(m))).length;
+  const unreadCnt = mails.length - doneCnt;
+  const items = [{ val: '', label: `ทั้งหมด (${mails.length})` }];
+  if (doneCnt > 0 || state.mail.chip === '__UNREAD__' || state.mail.chip === '__DONE__') {
+    items.push({ val: '__UNREAD__', label: `⚡ ยังไม่จัดการ (${unreadCnt})` });
+    items.push({ val: '__DONE__', label: `✓ จัดการแล้ว (${doneCnt})` });
+  }
+  renderChips('mail', [...items, ...cats.map(c => ({ val: c, label: shortMailCat(c) }))]);
 }
 
 function renderMailList() {
   const mails = findMailList();
   const q = (document.getElementById('mail-search').value || '').trim().toLowerCase();
   const chip = state.mail.chip;
-  let filtered = mails.filter(m => (!chip || m.category === chip) && (!q || (m._q || '').includes(q)));
+  let filtered = mails.filter(m => {
+    const d = isDone(getMailDoneKey(m));
+    if (chip === '__UNREAD__' && d) return false;
+    if (chip === '__DONE__' && !d) return false;
+    if (chip && !chip.startsWith('__') && m.category !== chip) return false;
+    if (q && !(m._q || '').includes(q)) return false;
+    return true;
+  });
   filtered = sortRows(filtered, state.mail.sortKey, state.mail.sortDir, (m, k) => k === 'time' ? `${m.date || ''} ${m.time || ''}`.trim() : m[k]);
   updateFilterCount('mail', filtered.length, mails.length);
 
@@ -4973,24 +6267,29 @@ function renderMailList() {
 
   if (!isMobileMode()) {
     renderSortableThead('mail', [
-      { key: 'time', label: 'วันที่ / เวลา' }, { key: 'category', label: 'หมวดหมู่' },
+      { key: '', label: '✓' }, { key: 'time', label: 'วันที่ / เวลา' }, { key: 'category', label: 'หมวดหมู่' },
       { key: 'sender', label: 'ผู้ส่ง' }, { key: 'subject', label: 'หัวข้อ & สรุป' }, { key: '', label: 'เปิดอ่าน' }
     ]);
     document.getElementById('mail-tbody').innerHTML = filtered.map(m => {
       const url = getGmailUrl(m);
-      return `<tr>
+      const dKey = getMailDoneKey(m);
+      const done = isDone(dKey);
+      return `<tr data-row-key="${esc(dKey)}" class="${done ? 'is-done' : ''}">
+        <td style="text-align:center;"><button type="button" class="done-btn" data-done-key="${esc(dKey)}" data-done-label="${esc(m.subject || m.sender || '')}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${done ? 'ยกเลิกจัดการแล้ว' : 'ทำเครื่องหมายจัดการแล้ว'}">✓</button></td>
         <td style="white-space:nowrap;">${esc(m.date)}<br><span style="font-size:0.74rem;color:var(--muted);">${esc(m.time)}</span></td>
         <td><span class="tag ${catTag(m.category)}" title="${esc(m.category)}">${esc(shortMailCat(m.category))}</span></td>
         <td><b>${esc(m.sender)}</b></td>
         <td><b>${esc(m.subject)}</b><br><span style="font-size:0.77rem;color:var(--muted);">${esc(m.summary)}</span></td>
         <td style="white-space:nowrap;"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer">✉️ เปิดอ่าน</a></td>
       </tr>`;
-    }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">ไม่พบอีเมล</td></tr>';
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">ไม่พบอีเมล</td></tr>';
   } else {
     document.getElementById('mail-mobile').innerHTML = filtered.map(m => {
       const url = getGmailUrl(m);
-      return `<div class="m-card">
-        <div class="m-card-top"><div class="m-card-title">${esc(m.sender)}</div><span class="tag ${catTag(m.category)}" title="${esc(m.category)}">${esc(shortMailCat(m.category))}</span></div>
+      const dKey = getMailDoneKey(m);
+      const done = isDone(dKey);
+      return `<div class="m-card${done ? ' is-done' : ''}" data-row-key="${esc(dKey)}">
+        <div class="m-card-top"><div style="display:flex;align-items:center;gap:7px;min-width:0;"><button type="button" class="done-btn" data-done-key="${esc(dKey)}" data-done-label="${esc(m.subject || m.sender || '')}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${done ? 'ยกเลิกจัดการแล้ว' : 'ทำเครื่องหมายจัดการแล้ว'}">✓</button><div class="m-card-title">${esc(m.sender)}</div></div><span class="tag ${catTag(m.category)}" title="${esc(m.category)}">${esc(shortMailCat(m.category))}</span></div>
         <div class="m-meta" style="margin-top:0;margin-bottom:3px;">🕒 ${esc([m.date, m.time].filter(Boolean).join(' ') || '-')}</div>
         <div style="font-size:0.83rem;font-weight:700;margin-bottom:3px;color:var(--text);">${esc(m.subject)}</div>
         <div class="m-meta">${esc(m.summary)}</div>
@@ -5025,39 +6324,53 @@ function renderWatchlistChrome() {
 function renderWatchlistChips() {
   const wl = DB.watchlist || [];
   const statuses = [...new Set(wl.map(w => w.status).filter(Boolean))];
-  renderChips('watchlist', [{ val: '', label: `ทั้งหมด (${wl.length})` }, ...statuses.map(s => ({ val: s, label: s }))]);
+  const pinCnt = countPinnedIn('watchlist', wl);
+  const items = [{ val: '', label: `ทั้งหมด (${wl.length})` }];
+  if (pinCnt > 0 || state.watchlist.chip === '__PINNED__') items.push({ val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})` });
+  renderChips('watchlist', [...items, ...statuses.map(s => ({ val: s, label: s }))]);
 }
 
 function renderWatchlistList() {
   const wl = DB.watchlist || [];
   const q = (document.getElementById('watchlist-search').value || '').trim().toLowerCase();
   const chip = state.watchlist.chip;
-  let filtered = wl.filter(w => (!chip || w.status === chip) && (!q || (w._q || '').includes(q)));
+  let filtered = wl.filter(w => {
+    if (chip === '__PINNED__' && !isPinned(getPinKey('watchlist', w))) return false;
+    if (chip && chip !== '__PINNED__' && w.status !== chip) return false;
+    if (q && !(w._q || '').includes(q)) return false;
+    return true;
+  });
   filtered = sortRows(filtered, state.watchlist.sortKey, state.watchlist.sortDir);
+  filtered = floatPinned(filtered, 'watchlist');
   updateFilterCount('watchlist', filtered.length, wl.length);
 
   const stTag = s => /deep_dived/i.test(s) ? 'tag-green' : (/pending/i.test(s) ? 'tag-amber' : 'tag-gray');
 
   if (!isMobileMode()) {
     renderSortableThead('watchlist', [
-      { key: 'date_screened', label: 'วันที่คัด' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด' },
+      { key: '', label: '⭐' }, { key: 'date_screened', label: 'วันที่คัด' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด' },
       { key: '', label: 'เกณฑ์คัดกรอง (Criteria)' }, { key: 'score', label: 'Score / Level' }, { key: 'status', label: 'สถานะ' }, { key: '', label: 'อ้างอิง' }
     ]);
     document.getElementById('watchlist-tbody').innerHTML = filtered.map(w => {
       const docBtn = renderDocLink(w.screen_doc_ref, '📄 เปิด');
-      return `<tr>
+      const pKey = getPinKey('watchlist', w);
+      const pinned = isPinned(pKey);
+      return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(w.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุด'}">${pinned ? '★' : '☆'}</button></td>
         <td style="white-space:nowrap;">${esc(w.date_screened)}</td><td><b>${esc(w.ticker)}</b></td>
         <td><span class="tag tag-blue">${esc(w.market)}</span></td><td style="max-width:300px;">${esc(w.criteria_summary)}</td>
         <td><b>${esc(w.score)}</b> <span class="tag ${/high/i.test(w.level) ? 'tag-green' : 'tag-gray'}">${esc(w.level)}</span></td>
         <td><span class="tag ${stTag(w.status)}">${esc(w.status)}</span></td>
         <td>${docBtn || '-'}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">ไม่พบรายการ</td></tr>';
+    }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่พบรายการ</td></tr>';
   } else {
     document.getElementById('watchlist-mobile').innerHTML = filtered.map(w => {
       const docBtn = renderDocLink(w.screen_doc_ref, '📄 เอกสารคัดกรอง');
-      return `<div class="m-card">
-        <div class="m-card-top"><div class="m-card-title">${esc(w.ticker)} <span class="tag tag-blue">${esc(w.market)}</span></div><span class="tag ${stTag(w.status)}">${esc(w.status)}</span></div>
+      const pKey = getPinKey('watchlist', w);
+      const pinned = isPinned(pKey);
+      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
+        <div class="m-card-top"><div class="m-card-title">${esc(w.ticker)} <span class="tag tag-blue">${esc(w.market)}</span></div><div style="display:flex;gap:5px;align-items:center;flex-shrink:0;"><span class="tag ${stTag(w.status)}">${esc(w.status)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(w.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุด'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-row"><span>คะแนน: <b>${esc(w.score)}</b> (${esc(w.level)})</span><span style="color:var(--muted);">${esc(w.date_screened)}</span></div>
         <div class="m-meta">${esc(w.criteria_summary)}</div>
         ${docBtn ? `<div class="m-actions">${docBtn}</div>` : ''}
@@ -5091,15 +6404,24 @@ function renderNoteChrome() {
 function renderNoteChips() {
   const notes = DB.note_inbox || [];
   const origins = [...new Set(notes.map(n => n.origin).filter(Boolean))];
-  renderChips('note', [{ val: '', label: `ทั้งหมด (${notes.length})` }, ...origins.map(o => ({ val: o, label: o }))]);
+  const pinCnt = countPinnedIn('note', notes);
+  const items = [{ val: '', label: `ทั้งหมด (${notes.length})` }];
+  if (pinCnt > 0 || state.note.chip === '__PINNED__') items.push({ val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})` });
+  renderChips('note', [...items, ...origins.map(o => ({ val: o, label: o }))]);
 }
 
 function renderNoteList() {
   const notes = DB.note_inbox || [];
   const q = (document.getElementById('note-search').value || '').trim().toLowerCase();
   const chip = state.note.chip;
-  let filtered = notes.filter(n => (!chip || n.origin === chip) && (!q || (n._q || '').includes(q)));
+  let filtered = notes.filter(n => {
+    if (chip === '__PINNED__' && !isPinned(getPinKey('note', n))) return false;
+    if (chip && chip !== '__PINNED__' && n.origin !== chip) return false;
+    if (q && !(n._q || '').includes(q)) return false;
+    return true;
+  });
   filtered = sortRows(filtered, state.note.sortKey, state.note.sortDir);
+  filtered = floatPinned(filtered, 'note');
   updateFilterCount('note', filtered.length, notes.length);
 
   const ps = state.note.pageSize;
@@ -5110,12 +6432,15 @@ function renderNoteList() {
 
   if (!isMobileMode()) {
     renderSortableThead('note', [
-      { key: 'captured', label: 'วันที่' }, { key: 'source_file', label: 'ชื่อไฟล์' }, { key: 'origin', label: 'ที่มา' },
+      { key: '', label: '⭐' }, { key: 'captured', label: 'วันที่' }, { key: 'source_file', label: 'ชื่อไฟล์' }, { key: 'origin', label: 'ที่มา' },
       { key: 'topic', label: 'หัวข้อสรุป' }, { key: 'processed', label: 'สถานะ' }, { key: 'links_to', label: 'ปลายทาง' }, { key: '', label: 'เปิดดู' }
     ]);
     document.getElementById('note-tbody').innerHTML = slice.map(n => {
       const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-      return `<tr>
+      const pKey = getPinKey('note', n);
+      const pinned = isPinned(pKey);
+      return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.source_file || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></td>
         <td style="white-space:nowrap;">${esc(n.captured)}</td>
         <td style="max-width:240px;overflow-wrap:break-word;"><b>${esc(n.source_file)}</b></td>
         <td><span class="tag tag-blue">${esc(n.origin)}</span></td>
@@ -5124,13 +6449,15 @@ function renderNoteList() {
         <td>${esc(n.links_to)}</td>
         <td>${docBtn || '-'}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">ไม่พบโน้ต</td></tr>';
+    }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่พบโน้ต</td></tr>';
   } else {
     document.getElementById('note-mobile').innerHTML = slice.map(n => {
-      const isDone = String(n.processed).toUpperCase() === 'Y';
+      const isProc = String(n.processed).toUpperCase() === 'Y';
       const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-      return `<div class="m-card">
-        <div class="m-card-top"><div class="m-card-title">${esc(n.source_file)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(n.origin)}</span><span class="tag ${isDone ? 'tag-green' : 'tag-amber'}">${isDone ? '✓ Y' : esc(n.processed || 'N')}</span></div></div>
+      const pKey = getPinKey('note', n);
+      const pinned = isPinned(pKey);
+      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
+        <div class="m-card-top"><div class="m-card-title">${esc(n.source_file)}</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(n.origin)}</span><span class="tag ${isProc ? 'tag-green' : 'tag-amber'}">${isProc ? '✓ Y' : esc(n.processed || 'N')}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.source_file || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-meta">${esc(n.topic)}</div>
         <div class="m-row" style="margin-top:4px;"><span>📅 ${esc(n.captured)} • 📁 ${esc(n.links_to || '-')}</span>${docBtn}</div>
       </div>`;
@@ -5148,6 +6475,279 @@ function renderNoteList() {
 }
 
 function renderNote() { renderNoteChrome(); renderNoteList(); }
+
+/* ==================== RENDER TODAY / ACTION CENTER ==================== */
+function toggleTodayShowDone() {
+  todayShowDone = !todayShowDone;
+  renderToday();
+}
+
+function computeTodayData() {
+  const todayIso = getTodayBangkokIso();
+  const briefLogs = DB.brief_log || [];
+  const briefMap = {};
+  briefLogs.forEach(b => { if (b.date) briefMap[b.date] = b; });
+
+  const sched = findWeeklySchedule();
+  const matchedSched = sched.find(r => r.date === todayIso) || null;
+  let todayRow = null;
+  let isTodayExact = false;
+  if (matchedSched) {
+    todayRow = Object.assign({ date: matchedSched.date, day_label: matchedSched.day_label }, resolveWeeklyRow(matchedSched, briefMap));
+    isTodayExact = true;
+  } else {
+    const latestLog = briefLogs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    if (latestLog) {
+      const amVol = num(latestLog.am_volume ?? latestLog.am_vol);
+      const pmVol = num(latestLog.pm_volume ?? latestLog.pm_vol);
+      const otVol = num(latestLog.ot_volume ?? latestLog.ot_vol);
+      todayRow = {
+        date: latestLog.date,
+        day_label: latestLog.date,
+        amWork: latestLog.am_work || '-',
+        amVol,
+        pmWork: latestLog.pm_work || '-',
+        pmVol,
+        overtime: latestLog.overtime || 'ไม่มี',
+        otVol,
+        total: amVol + pmVol + otVol,
+        hw: String(latestLog.home_ward).toUpperCase() === 'Y',
+        pal: String(latestLog.palliative).toUpperCase() === 'Y',
+        note: [latestLog.issue, latestLog.action].filter(Boolean).join(' • ') || '-'
+      };
+    }
+  }
+
+  const mails = findMailList();
+  const actionMails = mails.filter(m => /action|ดำเนินการ/i.test(m.category || ''));
+  const openActionMails = actionMails.filter(m => !isDone(getMailDoneKey(m)));
+  const doneActionMails = actionMails.filter(m => isDone(getMailDoneKey(m)));
+
+  const projs = DB.project_board || [];
+  const alertProjects = projs.filter(p => {
+    if (/done|complete|drop|cancel/i.test(p.phase)) return false;
+    const overdue = /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) && p.due < todayIso;
+    const blocked = !isEmptyPlaceholder(p.blocker);
+    return overdue || blocked;
+  }).map(p => ({
+    proj: p,
+    overdue: /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) && p.due < todayIso,
+    blocked: !isEmptyPlaceholder(p.blocker)
+  })).sort((a, b) => (b.overdue - a.overdue) || String(a.proj.due || '9999').localeCompare(String(b.proj.due || '9999')));
+
+  const stocks = DB.stock_master || [];
+  const dueStocks = stocks.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next <= todayIso)
+    .sort((a, b) => String(a.review_next).localeCompare(String(b.review_next)));
+
+  const w3 = findWeekly3x3();
+  const w3Week = w3?.week || w3?.week_code || DB.weekly_meta?.week_code || DB.metadata?.current_week || 'cur';
+  const rawActions = w3 ? (w3.next_actions || w3.actions || w3['3_next_actions'] || w3['Next Actions'] || []) : [];
+  const nextActions3x3 = (Array.isArray(rawActions) ? rawActions : []).map((item, idx) => {
+    const key = get3x3DoneKey(w3Week, item, idx);
+    return { item, idx, key, done: isDone(key), label: typeof item === 'string' ? item : (item?.title || item?.desc || '') };
+  });
+  const open3x3Actions = nextActions3x3.filter(a => !a.done);
+  const done3x3Actions = nextActions3x3.filter(a => a.done);
+
+  const notes = DB.note_inbox || [];
+  const unprocessedNotes = notes.filter(n => String(n.processed).toUpperCase() !== 'Y');
+
+  const pinnedItems = resolvePinnedItems();
+  const urgentCount = openActionMails.length + alertProjects.length + dueStocks.length + open3x3Actions.length + unprocessedNotes.length;
+
+  return {
+    todayIso, todayRow, isTodayExact,
+    actionMails, openActionMails, doneActionMails,
+    alertProjects, dueStocks,
+    w3Week, nextActions3x3, open3x3Actions, done3x3Actions,
+    unprocessedNotes, pinnedItems, urgentCount
+  };
+}
+
+function renderToday() {
+  const d = computeTodayData();
+  const wkDocUrl = safeUrl(DB.metadata?.current_week_doc_url || DB.weekly_meta?.doc_url || DB.weekly_doc_url || '');
+  const kpiEl = document.getElementById('kpi-today');
+  const contentEl = document.getElementById('today-content');
+  if (!kpiEl || !contentEl) return;
+
+  const doneTotal = d.doneActionMails.length + d.done3x3Actions.length;
+  const openQuick = d.openActionMails.length + d.open3x3Actions.length;
+  const alertsTotal = d.alertProjects.length + d.dueStocks.length;
+
+  kpiEl.innerHTML = `
+    <div class="kpi-card blue is-clickable" data-tab="clinic">
+      <div class="kpi-left"><div class="label">${d.isTodayExact ? 'ยอดตรวจวันนี้' : 'ยอดวันล่าสุด'}</div><div class="value">${d.todayRow ? d.todayRow.total.toLocaleString() : '0'} ราย</div><div class="sub">${d.todayRow ? (d.isTodayExact ? `เช้า ${d.todayRow.amVol} • บ่าย ${d.todayRow.pmVol}${d.todayRow.otVol ? ' • OT ' + d.todayRow.otVol : ''}` : `บันทึก ${esc(d.todayRow.date)}`) : 'ยังไม่มีตารางวันนี้'}</div></div>
+      <div class="kpi-viz">${svgBars('#0369a1')}</div>
+    </div>
+    <div class="kpi-card ${openQuick > 0 ? 'red' : 'teal'} is-clickable" data-tab="mail">
+      <div class="kpi-left"><div class="label">ต้องจัดการด่วน</div><div class="value">${openQuick} รายการ</div><div class="sub">${doneTotal > 0 ? `ติ๊กเสร็จแล้ว ${doneTotal} รายการ` : `เมล ${d.openActionMails.length} • 3x3 ${d.open3x3Actions.length}`}</div></div>
+    </div>
+    <div class="kpi-card ${alertsTotal > 0 ? 'amber' : 'teal'} is-clickable" data-tab="system">
+      <div class="kpi-left"><div class="label">เตือนระบบ &amp; หุ้น</div><div class="value">${alertsTotal} รายการ</div><div class="sub">โครงการ ${d.alertProjects.length} • หุ้นถึงรอบ ${d.dueStocks.length}</div></div>
+      <div class="kpi-viz">${svgWave('#d97706')}</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-left"><div class="label">รายการปักหมุด</div><div class="value">${d.pinnedItems.length} รายการ</div><div class="sub">${d.unprocessedNotes.length > 0 ? `โน้ตรอจัด ${d.unprocessedNotes.length} ไฟล์` : 'คลิก ⭐ เพื่อปักหมุดด่วน'}</div></div>
+    </div>
+  `;
+  animateKpiContainer('kpi-today');
+
+  // Schedule card HTML
+  let schedHtml = '';
+  if (d.todayRow) {
+    schedHtml = `
+      <div class="today-schedule-grid">
+        <div class="today-shift-box">
+          <div class="today-shift-head"><span>🌅 ช่วงเช้า</span><span class="vol-badge">${d.todayRow.amVol}</span></div>
+          <div class="today-shift-val">${esc(d.todayRow.amWork)}</div>
+        </div>
+        <div class="today-shift-box">
+          <div class="today-shift-head"><span>🌇 ช่วงบ่าย</span><span class="vol-badge">${d.todayRow.pmVol}</span></div>
+          <div class="today-shift-val">${esc(d.todayRow.pmWork)}</div>
+        </div>
+        <div class="today-shift-box">
+          <div class="today-shift-head"><span>🌙 นอกเวลา</span><span class="vol-badge">${d.todayRow.otVol}</span></div>
+          <div class="today-shift-val">${esc(d.todayRow.overtime || 'ไม่มี')}</div>
+        </div>
+      </div>
+      ${(d.todayRow.hw || d.todayRow.pal) ? `<div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;">${d.todayRow.hw ? '<span class="tag tag-green">🏠 Home Ward</span>' : ''}${d.todayRow.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
+      ${d.todayRow.note && d.todayRow.note !== '-' ? `<div class="today-note-box">💡 ${esc(d.todayRow.note)}</div>` : ''}
+    `;
+  } else {
+    schedHtml = `<p style="font-size:0.82rem;color:var(--muted);">ยังไม่มีข้อมูลตารางงานวันนี้ในระบบ</p>`;
+  }
+
+  // Action center sections
+  const sections = [];
+  const mailList = todayShowDone ? d.actionMails : d.openActionMails;
+  if (mailList.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>📧 อีเมลต้องดำเนินการ (${d.openActionMails.length} ค้าง)</span><button type="button" class="btn-sm" data-tab="mail">ดูทั้งหมด</button></div>
+      <div class="action-list">${mailList.map(m => {
+        const dKey = getMailDoneKey(m);
+        const done = isDone(dKey);
+        const url = getGmailUrl(m);
+        return `<div class="action-row${done ? ' is-done' : ''}">
+          <button type="button" class="done-btn" data-done-key="${esc(dKey)}" data-done-label="${esc(m.subject || m.sender || '')}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${done ? 'ยกเลิกจัดการแล้ว' : 'ทำเครื่องหมายจัดการแล้ว'}">✓</button>
+          <div class="action-body">
+            <div class="action-title">${esc(m.subject || '(ไม่มีหัวข้อ)')}</div>
+            <div class="action-meta">${esc(m.sender || '-')} • ${esc([m.date, m.time].filter(Boolean).join(' '))}${m.summary ? ' — ' + esc(m.summary) : ''}</div>
+          </div>
+          <div class="action-acts"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer">✉️ เปิด</a></div>
+        </div>`;
+      }).join('')}</div>
+    </div>`);
+  }
+
+  const actList = todayShowDone ? d.nextActions3x3 : d.open3x3Actions;
+  if (actList.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>🔵 3 Next Actions — ${esc(d.w3Week)} (${d.open3x3Actions.length} ค้าง)</span><button type="button" class="btn-sm" data-tab="clinic">ดู 3x3</button></div>
+      <div class="action-list">${actList.map(a => `<div class="action-row${a.done ? ' is-done' : ''}">
+        <button type="button" class="done-btn" data-done-key="${esc(a.key)}" data-done-label="${esc(a.label)}" aria-pressed="${a.done ? 'true' : 'false'}" aria-label="${a.done ? 'ยกเลิกเสร็จสิ้น' : 'ทำเครื่องหมายเสร็จสิ้น'}">✓</button>
+        <div class="action-body"><div class="action-title">${format3x3Item(a.item)}</div></div>
+      </div>`).join('')}</div>
+    </div>`);
+  }
+
+  if (d.alertProjects.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>🚀 โครงการเลยกำหนด / ติด Blocker (${d.alertProjects.length})</span><button type="button" class="btn-sm" data-tab="system">ดู Board</button></div>
+      <div class="action-list">${d.alertProjects.map(({ proj: p, overdue, blocked }) => `<div class="action-row">
+        <div class="action-body">
+          <div class="action-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}${overdue ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
+          <div class="action-meta">${blocked ? `<span class="danger-text">⚠️ ${esc(p.blocker)}</span> • ` : ''}Due: ${esc(p.due || '-')} • ${esc(p.phase || '-')}</div>
+        </div>
+        <div class="action-acts"><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
+      </div>`).join('')}</div>
+    </div>`);
+  }
+
+  if (d.dueStocks.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>📈 หุ้นถึงรอบทบทวน (${d.dueStocks.length})</span><button type="button" class="btn-sm" data-tab="stock">ดูทั้งหมด</button></div>
+      <div class="action-list">${d.dueStocks.slice(0, 8).map(s => {
+        const docBtn = renderDocLink(s.doc_url, '📄');
+        return `<div class="action-row">
+          <div class="action-body">
+            <div class="action-title">${esc(s.ticker)} <span class="tag tag-blue">${esc(s.market)}</span> <span class="overdue-badge">ถึงรอบ</span></div>
+            <div class="action-meta">Review: ${esc(s.review_next)} • Verdict: ${esc((s.verdict || '-').toUpperCase())} • FV: ${esc(s.fair_value || '-')}</div>
+          </div>
+          <div class="action-acts">
+            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(getPinKey('stock', s))}">เปิด</button>
+            ${docBtn}
+          </div>
+        </div>`;
+      }).join('')}${d.dueStocks.length > 8 ? `<div class="action-meta" style="text-align:center;">+ อีก ${d.dueStocks.length - 8} ตัวในแท็บ Stock</div>` : ''}</div>
+    </div>`);
+  }
+
+  if (d.unprocessedNotes.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>📥 โน้ตยังไม่จัดหมวด (${d.unprocessedNotes.length})</span><button type="button" class="btn-sm" data-tab="note">ไปจัดการ</button></div>
+      <div class="today-note-box">มีโน้ตใน 04_Inbox-Notes ที่ยังไม่ Processed (<code>N</code>) จำนวน <b>${d.unprocessedNotes.length}</b> ไฟล์</div>
+    </div>`);
+  }
+
+  const actionBodyHtml = sections.length
+    ? sections.join('')
+    : `<div class="inbox-zero-box"><strong>✨ Inbox Zero! ไม่มีงานด่วนค้าง</strong><span>ทุกรายการสำคัญจัดการเรียบร้อยแล้ว วันนี้โฟกัสงานหลักได้เต็มที่ค่ะ</span></div>`;
+
+  // Pinned card HTML
+  const pinnedHtml = d.pinnedItems.length
+    ? `<div class="pin-grid">${d.pinnedItems.map(p => {
+        const docBtn = p.url ? `<a class="btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">📄</a>` : '';
+        return `<div class="pin-row">
+          <span aria-hidden="true">${p.ico}</span>
+          <button type="button" class="pin-row-body" data-jump-tab="${esc(p.tab)}" data-jump-q="${esc(p.query)}" data-jump-key="${esc(p.rowKey)}">
+            <div class="pin-row-title">${esc(p.title)}</div>
+            <div class="pin-row-sub">${esc(p.sub)}</div>
+          </button>
+          ${docBtn}
+          <button type="button" class="pin-btn" data-pin-key="${esc(p.key)}" data-pin-label="${esc(p.title)}" aria-pressed="true" aria-label="ถอนหมุด">★</button>
+        </div>`;
+      }).join('')}</div>`
+    : `<p style="font-size:0.8rem;color:var(--muted);line-height:1.5;">ยังไม่มีรายการปักหมุด แตะไอคอน <b>☆</b> ในแท็บ <b>System</b>, <b>Stock</b>, <b>Watchlist</b> หรือ <b>Notes</b> เพื่อปักหมุดมาไว้ตรงนี้ได้ค่ะ</p>`;
+
+  contentEl.innerHTML = `
+    <div class="today-grid">
+      <div class="card today-span-full">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📅 ${d.isTodayExact ? 'ภารกิจคลินิกวันนี้' : 'บันทึกงานวันล่าสุด'} ${d.todayRow ? `(${esc(formatDayLabel(d.todayRow.day_label || d.todayRow.date))})` : ''}</h2>
+            <div class="card-sub">${d.isTodayExact ? 'อัปเดตจากตาราง Living Weekly + Brief Log' : 'วันนี้ยังไม่มีรายการในตารางสัปดาห์ — แสดงวันล่าสุดแทน'}</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" data-tab="clinic">🏥 ดูตารางสัปดาห์</button>
+            ${wkDocUrl ? `<a class="btn-sm primary" href="${esc(wkDocUrl)}" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>` : ''}
+          </div>
+        </div>
+        ${schedHtml}
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">⚡ ศูนย์จัดการด่วน (Action Center)</h2>
+            <div class="card-sub">รวมอีเมลเร่งด่วน, 3x3 Next Actions, โครงการติดขัด &amp; หุ้นถึงรอบ</div>
+          </div>
+          ${doneTotal > 0 ? `<button type="button" class="btn-sm" onclick="toggleTodayShowDone()">${todayShowDone ? 'ซ่อนที่เสร็จแล้ว' : `แสดงที่เสร็จแล้ว (${doneTotal})`}</button>` : ''}
+        </div>
+        ${actionBodyHtml}
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">⭐ รายการที่ปักหมุดไว้ (Pinned)</h2>
+            <div class="card-sub">เข้าถึงโปรเจกต์ หุ้น และโน้ตสำคัญในแตะเดียว</div>
+          </div>
+          <button type="button" class="btn-sm" onclick="openCmdPalette()">🔍 ค้นหาด่วน</button>
+        </div>
+        ${pinnedHtml}
+      </div>
+    </div>
+  `;
+}
 
 /* ==================== LAZY TAB RENDERING ==================== */
 function renderTabChips(tab) {
@@ -5169,7 +6769,8 @@ function renderTabList(tab) {
 }
 
 function renderTab(tab) {
-  if (tab === 'clinic') renderClinic();
+  if (tab === 'today') renderToday();
+  else if (tab === 'clinic') renderClinic();
   else if (tab === 'system') renderSystem();
   else if (tab === 'stock') renderStock();
   else if (tab === 'mail') renderMail();
@@ -5216,9 +6817,10 @@ function ensureTabRendered(tab) {
   renderTab(tab);
 }
 
-function renderAll() {
-  renderSyncStatus();
+function updateTabCounts() {
+  const urgent = computeTodayData().urgentCount;
   const counts = {
+    today: urgent,
     clinic: (DB.brief_log || []).length,
     system: (DB.project_board || []).length,
     stock: (DB.stock_master || []).length,
@@ -5227,15 +6829,23 @@ function renderAll() {
     note: (DB.note_inbox || []).length
   };
   Object.entries(counts).forEach(([k, v]) => {
-    const el1 = document.getElementById('cnt-' + k);
-    const el2 = document.getElementById('scnt-' + k);
-    const el3 = document.getElementById('pcnt-' + k);
-    if (el1) el1.textContent = v;
-    if (el2) el2.textContent = v;
-    if (el3) el3.textContent = v;
+    ['cnt-' + k, 'scnt-' + k, 'pcnt-' + k].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = v;
+      if (k === 'today') el.classList.toggle('has-urgent', v > 0);
+    });
   });
   const ptCnt = document.getElementById('page-title-count');
-  if (ptCnt && counts[activeTab] != null) ptCnt.textContent = counts[activeTab];
+  if (ptCnt && counts[activeTab] != null) {
+    ptCnt.textContent = counts[activeTab];
+    ptCnt.classList.toggle('has-urgent', activeTab === 'today' && urgent > 0);
+  }
+}
+
+function renderAll() {
+  renderSyncStatus();
+  updateTabCounts();
 
   renderedMode = isMobileMode() ? 'mobile' : 'desktop';
   TAB_ORDER.forEach(t => dirtyTabs.add(t));
@@ -5259,6 +6869,26 @@ function initDelegation() {
     const navEl = e.target.closest('#mobile-page-nav');
     if (!navEl) closePagePicker();
 
+    const doneBtn = e.target.closest('[data-done-key]');
+    if (doneBtn) {
+      e.stopPropagation();
+      toggleDone(doneBtn.getAttribute('data-done-key'), doneBtn.getAttribute('data-done-label') || '');
+      return;
+    }
+    const pinBtn = e.target.closest('[data-pin-key]');
+    if (pinBtn) {
+      e.stopPropagation();
+      togglePin(pinBtn.getAttribute('data-pin-key'), pinBtn.getAttribute('data-pin-label') || '');
+      return;
+    }
+    const jumpItemBtn = e.target.closest('[data-jump-tab]');
+    if (jumpItemBtn) {
+      const jt = jumpItemBtn.getAttribute('data-jump-tab');
+      const jq = jumpItemBtn.getAttribute('data-jump-q') || '';
+      const jk = jumpItemBtn.getAttribute('data-jump-key') || '';
+      jumpToItem({ tab: jt, query: jq, rowKey: jk });
+      return;
+    }
     const tabBtn = e.target.closest('[data-tab]');
     if (tabBtn) {
       switchTab(tabBtn.getAttribute('data-tab'));
@@ -5570,8 +7200,8 @@ function initPullToRefresh() {
   document.addEventListener('touchstart', e => {
     if (refreshing || !isMobileMode()) { tracking = false; return; }
     if (e.touches.length !== 1 || window.scrollY > 2) { tracking = false; return; }
-    const dlg = document.getElementById('sync-dialog');
-    if (dlg && dlg.open) { tracking = false; return; }
+    const openDlg = document.querySelector('dialog[open]');
+    if (openDlg) { tracking = false; return; }
     const sb = document.getElementById('sync-btn');
     if (sb && sb.classList.contains('syncing')) { tracking = false; return; }
     const target = e.target;
@@ -5643,18 +7273,88 @@ function initPullToRefresh() {
   document.addEventListener('touchcancel', onEnd, { passive: true });
 }
 
+/* ==================== URL HASH DEEP LINKING & ANDROID BACK ==================== */
+function initHistoryNavigation() {
+  try {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({ tab: activeTab, overlay: null }, '', '#' + activeTab);
+    }
+  } catch (e) {}
+
+  window.addEventListener('popstate', e => {
+    if (_suppressPopOnce) {
+      _suppressPopOnce = false;
+      return;
+    }
+    const cmdDlg = document.getElementById('cmd-dialog');
+    if (cmdDlg && cmdDlg.open) {
+      closeCmdPalette({ fromHistory: true });
+      return;
+    }
+    const syncDlg = document.getElementById('sync-dialog');
+    if (syncDlg && syncDlg.open) {
+      closeSyncDialog({ fromHistory: true });
+      return;
+    }
+    const mascotPopup = document.getElementById('mascot-popup');
+    if (mascotPopup && mascotPopup.classList.contains('is-open')) {
+      closeMascotPopup({ fromHistory: true });
+      return;
+    }
+    const pickerMenu = document.getElementById('page-picker-menu');
+    if (pickerMenu && pickerMenu.classList.contains('is-open')) {
+      closePagePicker({ fromHistory: true });
+      return;
+    }
+    const openDrawer = document.querySelector('.filter-drawer.is-open');
+    if (openDrawer && openDrawer.id) {
+      const tab = openDrawer.id.replace(/-filter-drawer$/, '');
+      toggleFilterDrawer(tab, false, { fromHistory: true });
+      return;
+    }
+    const stateTab = e.state && TAB_ORDER.includes(e.state.tab) ? e.state.tab : null;
+    const targetTab = stateTab || parseHashTab() || 'today';
+    switchTab(targetTab, { fromHistory: true });
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hTab = parseHashTab();
+    if (hTab && hTab !== activeTab) {
+      switchTab(hTab, { fromHistory: true });
+    }
+  });
+}
+
 (function init() {
+  loadLocalMarks();
   updateClock();
   setInterval(updateClock, 30000);
   try { const savedMode = localStorage.getItem('sb_view_mode'); if (savedMode) viewMode = savedMode; } catch (e) {}
   initThemeToggle();
   initSyncDialog();
+  initCmdPalette();
   initDelegation();
   initScrollTop();
   initPullToRefresh();
   applyViewMode(false);
   initTabIndicator();
   initMobileSwipe();
+
+  // Sync initial DOM active panel if opened via deep-link hash (e.g. #stock)
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'tab-' + activeTab);
+  });
+  syncTabControls(activeTab, false);
+  initHistoryNavigation();
+
+  window.addEventListener('storage', e => {
+    if (e.key === SB_DONE_KEY || e.key === SB_PIN_KEY) {
+      loadLocalMarks();
+      updateTabCounts();
+      TAB_ORDER.forEach(t => dirtyTabs.add(t));
+      ensureTabRendered(activeTab);
+    }
+  });
 
   // Instant Stale-While-Revalidate startup from localStorage cache
   let hydrated = false;

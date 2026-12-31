@@ -1,4 +1,4 @@
-const CACHE_NAME = 'second-brain-v9.15.1';
+const CACHE_NAME = 'second-brain-v9.16.0';
 const DATA_CACHE_KEY = './00_MASTER_DATA.json';
 const ASSETS = [
   './',

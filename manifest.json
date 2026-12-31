@@ -19,5 +19,42 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "☀️ Today (วันนี้)",
+      "short_name": "Today",
+      "description": "เปิดศูนย์รวมงานด่วนและภารกิจวันนี้",
+      "url": "./index.html#today",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "🏥 Clinic (คลินิก)",
+      "short_name": "Clinic",
+      "description": "ดูตารางงานสัปดาห์และประวัติคลินิก",
+      "url": "./index.html#clinic",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "📈 Stock (หุ้น)",
+      "short_name": "Stock",
+      "description": "ดูทะเบียนวิเคราะห์หุ้นเชิงลึก",
+      "url": "./index.html#stock",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "📧 Mail (อีเมล)",
+      "short_name": "Mail",
+      "description": "ดูสรุปอีเมลประจำวันและ Action items",
+      "url": "./index.html#mail",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "📥 Notes (คลังโน้ต)",
+      "short_name": "Notes",
+      "description": "สืบค้นคลังโน้ตและเอกสารทั้งหมด",
+      "url": "./index.html#note",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }
