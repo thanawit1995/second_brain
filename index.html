@@ -373,8 +373,8 @@
     background: var(--surface);
     border: 1px solid var(--card-border);
     color: var(--primary-dark);
-    padding: 7px 13px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
     white-space: nowrap; box-shadow: var(--shadow-sm);
     transition: background-color 0.15s, transform 0.15s, border-color 0.15s;
   }
@@ -383,7 +383,7 @@
   .pill-btn.primary { background: var(--primary-grad); color: #fff; border-color: transparent; }
   .pill-btn.primary:hover { filter: brightness(1.06); }
   .pill-btn.syncing .spin-icon { display: inline-block; animation: spin 0.9s linear infinite; }
-  .theme-btn { padding: 7px 10px; min-width: 36px; justify-content: center; }
+  .theme-btn { padding: 5px 8px; min-width: 30px; justify-content: center; }
   @keyframes spin { 100% { transform: rotate(360deg); } }
 
   /* Seamless Hero Greeting Row */
@@ -395,21 +395,109 @@
     padding: 0 2px;
   }
   .hero-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
-  .hero-left picture { flex-shrink: 0; display: block; line-height: 0; }
+  .hero-mascot {
+    position: relative;
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    display: block;
+    line-height: 0;
+    border-radius: 18px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hero-mascot::before {
+    content: "";
+    position: absolute;
+    inset: 14% 8% 4%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(56, 189, 248, 0) 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hero-mascot picture { position: relative; z-index: 1; display: block; line-height: 0; }
   .hero-avatar {
-    width: 96px; height: 96px;
+    width: 116px; height: 116px;
     object-fit: contain;
     object-position: bottom center;
-    filter: drop-shadow(0 8px 16px rgba(15, 76, 129, 0.16));
+    transform-origin: 50% 92%;
+    filter: drop-shadow(0 8px 16px rgba(15, 76, 129, 0.18));
     margin-bottom: -8px;
+    will-change: transform;
+  }
+  .mascot-sparkle {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    line-height: 1;
+    font-size: 0.78rem;
+    opacity: 0.85;
+  }
+  .mascot-sparkle.s1 {
+    top: 6%;
+    right: 2%;
+    color: #f59e0b;
+    text-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+  }
+  .mascot-sparkle.s2 {
+    top: 16%;
+    left: 2%;
+    font-size: 0.66rem;
+    color: #38bdf8;
+    text-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-avatar {
+      animation: mascotIdle 4.2s ease-in-out infinite;
+      transition: filter 0.2s ease;
+    }
+    .hero-mascot:hover .hero-avatar {
+      filter: drop-shadow(0 10px 20px rgba(2, 132, 199, 0.28));
+    }
+    .hero-mascot.is-cheering .hero-avatar {
+      animation: mascotCheer 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .hero-mascot .mascot-sparkle {
+      animation: mascotSparkle 3.2s ease-in-out infinite;
+    }
+    .hero-mascot .mascot-sparkle.s2 { animation-delay: 1.6s; }
+    .hero-mascot.is-cheering .mascot-sparkle {
+      animation: mascotSparkleBurst 0.65s ease-out 1;
+    }
+  }
+  @keyframes mascotIdle {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
+    25%      { transform: translate3d(0, -3.5px, 0) rotate(-1.6deg) scale(1.008, 1.016); }
+    50%      { transform: translate3d(0, -1px, 0) rotate(0.4deg) scale(1, 1.006); }
+    75%      { transform: translate3d(0, -4px, 0) rotate(1.8deg) scale(1.008, 1.018); }
+  }
+  @keyframes mascotCheer {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
+    22%  { transform: translate3d(0, 3px, 0) rotate(-2deg) scale(1.05, 0.94); }
+    52%  { transform: translate3d(0, -10px, 0) rotate(3.5deg) scale(0.98, 1.05); }
+    76%  { transform: translate3d(0, 1px, 0) rotate(-1.5deg) scale(1.02, 0.98); }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
+  }
+  @keyframes mascotSparkle {
+    0%, 100% { opacity: 0.25; transform: translate3d(0, 2px, 0) scale(0.75) rotate(0deg); }
+    50%      { opacity: 0.95; transform: translate3d(0, -4px, 0) scale(1.12) rotate(18deg); }
+  }
+  @keyframes mascotSparkleBurst {
+    0%   { opacity: 1; transform: translate3d(0, 0, 0) scale(0.9) rotate(0deg); }
+    55%  { opacity: 1; transform: translate3d(0, -9px, 0) scale(1.45) rotate(35deg); }
+    100% { opacity: 0.4; transform: translate3d(0, -3px, 0) scale(0.85) rotate(45deg); }
   }
   @media (min-width: 768px) {
     .hero-left { gap: 14px; }
     .hero-avatar {
-      width: 156px; height: 156px;
-      margin-top: -12px;
-      margin-bottom: -14px;
+      width: 182px; height: 182px;
+      margin-top: -18px;
+      margin-bottom: -18px;
     }
+    .mascot-sparkle { font-size: 0.96rem; }
+    .mascot-sparkle.s2 { font-size: 0.8rem; }
   }
   .hero-bubble {
     flex: 1;
@@ -506,8 +594,8 @@
     position: static;
     flex-shrink: 0;
     background: var(--surface); color: var(--muted); border: 1px solid var(--card-border);
-    padding: 7px 13px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
-    cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 11px; border-radius: 999px; font-size: 0.77rem; font-weight: 700;
+    cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
     box-shadow: var(--shadow-sm);
     transition: color 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
   }
@@ -642,8 +730,8 @@
 
   .btn-sm {
     background: var(--surface-solid); color: var(--primary-dark); border: 1px solid var(--border);
-    padding: 6px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
-    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 700;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
     white-space: nowrap; transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
   }
   .btn-sm:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-light); }
@@ -783,6 +871,25 @@
     color: var(--text-body);
     line-height: 1.45;
   }
+  .m-card-expandable {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+  }
+  .m-card-expandable:hover, .m-card-expandable.is-expanded { border-color: var(--primary); }
+  @media (prefers-reduced-motion: no-preference) {
+    .m-card-expandable:active { transform: scale(0.992); }
+  }
+  .m-card-top-right { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .card-chev {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; font-size: 0.78rem; color: var(--muted);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+  }
+  .m-card-expandable[aria-expanded="true"] .card-chev { transform: rotate(180deg); color: var(--primary-dark); }
+  .acc-note-label { font-size: 0.69rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 3px; }
+  .mobile-only-hint { display: inline; }
+  body.mode-desktop .mobile-only-hint { display: none; }
 
   body.mode-desktop .mobile-list { display: none !important; }
   body.mode-desktop .table-wrap { display: block !important; }
@@ -1132,23 +1239,26 @@
 
     /* Hide duplicate global search on mobile to save vertical space */
     .global-search { display: none; }
-    .topbar { justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
-    .top-actions { gap: 5px; }
-    .pill-btn { padding: 6px 11px; font-size: 0.74rem; gap: 4px; }
+    .topbar { justify-content: flex-end; gap: 4px; margin-bottom: 6px; }
+    .top-actions { gap: 4px; }
+    .pill-btn { padding: 4px 9px; font-size: 0.7rem; gap: 3px; line-height: 1.2; }
+    .theme-btn { padding: 4px 7px; min-width: 28px; }
 
-    .hero-banner { gap: 8px; margin-bottom: 8px; align-items: center; }
-    .hero-left { gap: 8px; }
-    .hero-avatar { width: 64px; height: 64px; margin-bottom: -4px; }
-    .hero-bubble { padding: 8px 11px; border-radius: 14px 14px 14px 4px; }
+    .hero-banner { gap: 6px; margin-bottom: 8px; align-items: flex-end; }
+    .hero-left { gap: 6px; align-items: flex-end; }
+    .hero-mascot { margin-left: -4px; margin-top: -2px; margin-bottom: -10px; }
+    .hero-avatar { width: 104px; height: 104px; margin-bottom: 0; }
+    .hero-bubble { padding: 8px 10px; border-radius: 14px 14px 14px 4px; }
     .hero-bubble h1 { font-size: 0.92rem; line-height: 1.2; }
     .hero-meta-row { gap: 2px 8px; margin-top: 3px; font-size: 0.7rem; line-height: 1.3; }
     .hero-meta-pill { white-space: normal; }
+    .sync-pill-btn { padding: 1px 6px; margin-left: -2px; font-size: 0.68rem; }
 
-    .mobile-nav-wrap { padding: calc(2px + env(safe-area-inset-top, 0px)) 10px 2px; margin: 0 -10px 10px; }
-    .nav-tabs { gap: 5px; padding: 4px 2px 6px; }
-    .tab-btn { padding: 6px 11px; font-size: 0.74rem; gap: 4px; }
-    .tab-btn-inner { gap: 4px; }
-    .tab-btn .count { padding: 1px 5px; font-size: 0.67rem; }
+    .mobile-nav-wrap { padding: calc(2px + env(safe-area-inset-top, 0px)) 10px 2px; margin: 0 -10px 8px; }
+    .nav-tabs { gap: 4px; padding: 3px 2px 4px; }
+    .tab-btn { padding: 4px 9px; font-size: 0.71rem; gap: 3px; }
+    .tab-btn-inner { gap: 3px; }
+    .tab-btn .count { padding: 0 5px; font-size: 0.64rem; }
 
     .kpi-grid { gap: 8px; margin-bottom: 10px; }
     .kpi-card {
@@ -1192,32 +1302,45 @@
     .card { padding: 11px 12px; border-radius: 16px; margin-bottom: 10px; }
     .card-header { margin-bottom: 8px; gap: 6px; }
     .card-title { font-size: 0.9rem; }
+    .btn-sm { padding: 4px 9px; font-size: 0.69rem; gap: 3px; line-height: 1.2; }
+    .chip-row { gap: 4px; padding: 1px 2px 3px; }
+    .chip { padding: 3px 9px; font-size: 0.69rem; }
     .search-box { flex: 1 1 100%; min-width: 0; }
-    .sort-select { flex: 1; min-width: 0; }
-    .m-card { padding: 9px 10px; border-radius: 12px; }
-    .m-card-top { gap: 6px; margin-bottom: 4px; }
+    .search-box input { padding: 6px 32px 6px 12px; font-size: 0.78rem; }
+    .sort-select { flex: 1; min-width: 0; padding: 4px 9px; font-size: 0.71rem; }
+    .acc-btn { padding: 5px 9px; font-size: 0.71rem; margin-top: 5px; }
+    .vol-badge { padding: 1px 7px; font-size: 0.68rem; }
+    .m-card { padding: 8px 10px; border-radius: 12px; }
+    .m-card-top { gap: 5px; margin-bottom: 4px; }
     .m-card-title { font-size: 0.83rem; }
-    .m-row { font-size: 0.76rem; }
+    .m-row { font-size: 0.75rem; padding: 3px 0; }
     .m-meta { font-size: 0.73rem; }
+    .quick-bar { gap: 6px; margin-top: 8px; }
+    .q-btn { padding: 7px 10px; border-radius: 12px; font-size: 0.72rem; gap: 5px; }
+    .footer-tools { margin-top: 10px; font-size: 0.7rem; }
+  }
+  @media (max-width: 359px) {
+    .hero-avatar { width: 92px; height: 92px; }
   }
 
-  /* Touch-friendly target sizing on coarse pointers */
+  /* Touch-friendly yet compact target sizing on coarse pointers */
   @media (pointer: coarse) {
-    .tab-btn, .pill-btn, .btn-sm, .acc-btn { min-height: 40px; }
-    .chip { min-height: 36px; display: inline-flex; align-items: center; }
-    .clear-x { width: 38px; height: 38px; right: 2px; }
-    .search-box input { padding-right: 42px; min-height: 42px; }
-    .sort-select { min-height: 40px; }
-    .sync-pill-btn { min-height: 36px; }
-    .scroll-top-btn { width: 44px; height: 44px; }
+    .pill-btn, .btn-sm { min-height: 30px; }
+    .tab-btn, .acc-btn { min-height: 32px; }
+    .chip { min-height: 28px; display: inline-flex; align-items: center; }
+    .clear-x { width: 30px; height: 30px; right: 2px; }
+    .search-box input { padding-right: 34px; min-height: 34px; }
+    .sort-select { min-height: 32px; }
+    .sync-pill-btn { min-height: 22px; }
+    .scroll-top-btn { width: 38px; height: 38px; font-size: 0.95rem; }
   }
 
   /* Reduced motion safeguards */
   @media (prefers-reduced-motion: reduce) {
     .nav-tab-indicator { transition: none !important; }
-    .pill-btn.syncing .spin-icon, .skeleton-shimmer { animation: none !important; }
-    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo { transition: none !important; }
-    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo { transform: none !important; }
+    .pill-btn.syncing .spin-icon, .skeleton-shimmer, .hero-avatar, .mascot-sparkle { animation: none !important; }
+    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo, .m-card-expandable, .card-chev { transition: none !important; }
+    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo, .m-card-expandable:active { transform: none !important; }
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
@@ -1309,10 +1432,14 @@
       <!-- Hero Greeting Banner -->
       <section class="hero-banner">
         <div class="hero-left">
-          <picture>
-            <source type="image/webp" srcset="assets/avatar.webp">
-            <img class="hero-avatar" src="assets/avatar.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="156" height="156" fetchpriority="high" decoding="async">
-          </picture>
+          <button type="button" class="hero-mascot" id="hero-mascot" aria-label="แตะทักทายผู้ช่วยส่วนตัว" onclick="cheerMascot(true)">
+            <span class="mascot-sparkle s1" aria-hidden="true">✦</span>
+            <span class="mascot-sparkle s2" aria-hidden="true">✧</span>
+            <picture>
+              <source type="image/webp" srcset="assets/avatar.webp">
+              <img class="hero-avatar" src="assets/avatar.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="182" height="182" fetchpriority="high" decoding="async">
+            </picture>
+          </button>
           <div class="hero-bubble">
             <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
             <div class="hero-meta-row">
@@ -1346,10 +1473,10 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title" id="weekly-title">📅 ตารางงานสัปดาห์นี้</h2>
-                <div class="card-sub" id="weekly-sub">Living Weekly Schedule</div>
+                <div class="card-sub" id="weekly-sub">Living Weekly Schedule<span class="mobile-only-hint"> • แตะการ์ดวันเพื่อดูสรุป</span></div>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm" id="toggle-all-btn" onclick="toggleAllWeekly()">📖 ขยายทั้งหมด</button>
+                <button type="button" class="btn-sm" id="toggle-all-btn" aria-expanded="false" onclick="toggleAllWeekly()">📖 ขยายทั้งหมด</button>
                 <a class="btn-sm primary" id="weekly-doc-link" href="https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>
               </div>
             </div>
@@ -1617,7 +1744,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.11.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.12.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -1844,6 +1971,28 @@ function showToast(msg, durationMs = 2800) {
   t.classList.add('is-visible');
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => { t.classList.remove('is-visible'); }, durationMs);
+}
+
+const MASCOT_CHEERS = [
+  '✨ สวัสดีค่ะหมอธนวิชญ์ พร้อมช่วยจัดระเบียบงานวันนี้ค่ะ!',
+  '📋 แตะที่การ์ดวันในตารางสัปดาห์เพื่อดูสรุปประเด็นได้เลยนะคะ',
+  '🔄 ดึงหน้าจอลงบนมือถือเพื่อซิงก์ข้อมูลล่าสุดได้ทันทีค่ะ',
+  '💪 สู้ๆ นะคะหมอ ทุกอย่างพร้อมอยู่ใน Second Brain แล้วค่ะ!'
+];
+let mascotCheerIdx = 0;
+function cheerMascot(showMessage = false) {
+  const el = document.getElementById('hero-mascot');
+  if (el && !prefersReducedMotion()) {
+    el.classList.remove('is-cheering');
+    void el.offsetWidth;
+    el.classList.add('is-cheering');
+    clearTimeout(el._cheerTimer);
+    el._cheerTimer = setTimeout(() => el.classList.remove('is-cheering'), 680);
+  }
+  if (showMessage) {
+    showToast(MASCOT_CHEERS[mascotCheerIdx % MASCOT_CHEERS.length], 2600);
+    mascotCheerIdx++;
+  }
 }
 
 function parseBangkokDate(str) {
@@ -3205,18 +3354,47 @@ function resolveWeeklyRow(r, briefMap) {
   return { amVol, pmVol, otVol, total, amWork, pmWork, overtime, note, hw, pal };
 }
 
+function syncWeeklyToggleAllBtn() {
+  const btn = document.getElementById('toggle-all-btn');
+  if (!btn) return;
+  const bodies = document.querySelectorAll('#weekly-mobile .acc-body');
+  if (bodies.length) {
+    expandAllWeekly = Array.prototype.every.call(bodies, b => b.classList.contains('open'));
+  }
+  btn.textContent = expandAllWeekly ? '⚡ ย่อกระชับ' : '📖 ขยายทั้งหมด';
+  btn.setAttribute('aria-expanded', expandAllWeekly ? 'true' : 'false');
+}
+
+function toggleAccordionTrigger(trigger) {
+  const id = trigger.getAttribute('data-acc-target');
+  const body = document.getElementById(id);
+  if (!body) return;
+  const isOpen = body.classList.toggle('open');
+  trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  trigger.classList.toggle('is-expanded', isOpen);
+  if (trigger.closest && trigger.closest('#weekly-mobile')) {
+    syncWeeklyToggleAllBtn();
+  }
+}
+
 function toggleAllWeekly() {
+  const btn = document.getElementById('toggle-all-btn');
   expandAllWeekly = !expandAllWeekly;
-  document.getElementById('toggle-all-btn').textContent = expandAllWeekly ? '⚡ ย่อกระชับ' : '📖 ขยายทั้งหมด';
   if (isMobileMode()) {
     const bodies = document.querySelectorAll('#weekly-mobile .acc-body');
     if (bodies.length) {
       bodies.forEach(body => body.classList.toggle('open', expandAllWeekly));
-      document.querySelectorAll('#weekly-mobile .acc-btn').forEach(btn => {
-        btn.setAttribute('aria-expanded', expandAllWeekly ? 'true' : 'false');
+      document.querySelectorAll('#weekly-mobile [data-acc-target]').forEach(el => {
+        el.setAttribute('aria-expanded', expandAllWeekly ? 'true' : 'false');
+        el.classList.toggle('is-expanded', expandAllWeekly);
       });
+      syncWeeklyToggleAllBtn();
       return;
     }
+  }
+  if (btn) {
+    btn.textContent = expandAllWeekly ? '⚡ ย่อกระชับ' : '📖 ขยายทั้งหมด';
+    btn.setAttribute('aria-expanded', expandAllWeekly ? 'true' : 'false');
   }
   renderWeekly();
 }
@@ -3279,20 +3457,23 @@ function renderWeekly() {
       const x = resolveWeeklyRow(r, briefMap);
       const isToday = r.date === todayIso;
       const accId = 'w-acc-' + idx;
-      const isOpen = expandAllWeekly || isToday;
-      return `<div class="m-card${isToday ? ' is-today' : ''}">
+      const isOpen = expandAllWeekly;
+      return `<div class="m-card m-card-expandable${isToday ? ' is-today' : ''}${isOpen ? ' is-expanded' : ''}" role="button" tabindex="0" data-acc-target="${accId}" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${accId}">
         <div class="m-card-top">
           <div class="m-card-title">${esc(formatDayLabel(r.day_label || r.date))}${isToday ? '<span class="today-badge">วันนี้</span>' : ''}</div>
-          <span class="vol-badge total">รวม ${x.total} ราย</span>
+          <div class="m-card-top-right">
+            <span class="vol-badge total">รวม ${x.total} ราย</span>
+            <span class="card-chev" aria-hidden="true">▾</span>
+          </div>
         </div>
         <div class="m-row"><span>🌅 เช้า: <b>${esc(x.amWork)}</b></span><span class="vol-badge">${x.amVol} ราย</span></div>
         <div class="m-row"><span>🌇 บ่าย: <b>${esc(x.pmWork)}</b></span><span class="vol-badge">${x.pmVol} ราย</span></div>
         ${(x.otVol > 0 || (x.overtime !== 'ไม่มี' && x.overtime !== '-')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(x.overtime)}</b></span><span class="vol-badge">${x.otVol} ราย</span></div>` : ''}
         ${x.hw || x.pal ? `<div class="m-meta">${x.hw ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${x.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
-        <button type="button" class="acc-btn" data-acc-target="${accId}" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${accId}"><span>💡 สรุปประเด็น & การดำเนินการ</span><span class="acc-chev" aria-hidden="true">▾</span></button>
-        <div class="acc-body ${isOpen ? 'open' : ''}" id="${accId}"><div class="acc-inner"><div class="acc-content">${esc(x.note)}</div></div></div>
+        <div class="acc-body ${isOpen ? 'open' : ''}" id="${accId}"><div class="acc-inner"><div class="acc-content"><div class="acc-note-label">💡 สรุปประเด็น & การดำเนินการ</div>${esc(x.note)}</div></div></div>
       </div>`;
     }).join('');
+    syncWeeklyToggleAllBtn();
   }
 }
 
@@ -3966,14 +4147,15 @@ function initDelegation() {
       }
       return;
     }
-    const accBtn = e.target.closest('[data-acc-target]');
-    if (accBtn) {
-      const id = accBtn.getAttribute('data-acc-target');
-      const body = document.getElementById(id);
-      if (body) {
-        const isOpen = body.classList.toggle('open');
-        accBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    const accTrigger = e.target.closest('[data-acc-target]');
+    if (accTrigger) {
+      if (swipeDragActive) return;
+      if (accTrigger.tagName !== 'BUTTON') {
+        if (e.target.closest('a, button, input, select, textarea')) return;
+        const sel = window.getSelection ? window.getSelection().toString().trim() : '';
+        if (sel) return;
       }
+      toggleAccordionTrigger(accTrigger);
       return;
     }
     const projBtn = e.target.closest('[data-jump-proj]');
@@ -4009,6 +4191,15 @@ function initDelegation() {
         }
       }, delayMs);
       showToast(`🚀 กรองโครงการ ${pid} ในแท็บระบบ`, 2200);
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const t = e.target;
+    if (t && t.matches && t.matches('.m-card-expandable[data-acc-target]')) {
+      e.preventDefault();
+      toggleAccordionTrigger(t);
     }
   });
 
@@ -4054,6 +4245,7 @@ async function syncData(silent) {
       renderSyncStatus();
     }
     if (!silent) {
+      cheerMascot(false);
       const nextUpdated = DB?.metadata?.last_updated || '-';
       const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));
       if (prevUpdated && nextUpdated === prevUpdated && hoursOld !== null && hoursOld >= 24) {
