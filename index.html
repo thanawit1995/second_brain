@@ -555,7 +555,7 @@
     background: none;
     border: none;
     padding: 0;
-    margin: 0 0 -24px;
+    margin: -8px 0 -16px;
     cursor: pointer;
     display: block;
     line-height: 0;
@@ -574,7 +574,7 @@
   }
   .hero-mascot picture { position: relative; z-index: 1; display: block; line-height: 0; }
   .hero-avatar {
-    width: 112px; height: 112px;
+    width: 124px; height: 124px;
     object-fit: contain;
     object-position: bottom center;
     transform-origin: 50% 92%;
@@ -583,8 +583,8 @@
   }
   .mascot-status-dot {
     position: absolute;
-    right: 6px;
-    bottom: 26px;
+    right: 8px;
+    bottom: 18px;
     z-index: 3;
     width: 10px;
     height: 10px;
@@ -669,12 +669,12 @@
   }
   @media (min-width: 768px) {
     .hero-left { gap: 16px; }
-    .hero-mascot { margin-bottom: -24px; }
+    .hero-mascot { margin-top: -14px; margin-bottom: -18px; }
     .hero-avatar {
-      width: 176px; height: 176px;
-      margin-top: -6px;
+      width: 188px; height: 188px;
+      margin-top: 0;
     }
-    .mascot-status-dot { right: 14px; bottom: 26px; width: 12px; height: 12px; }
+    .mascot-status-dot { right: 16px; bottom: 20px; width: 12px; height: 12px; }
     .mascot-sparkle { font-size: 0.96rem; }
     .mascot-sparkle.s2 { font-size: 0.8rem; }
   }
@@ -1968,9 +1968,9 @@
 
     .hero-banner { gap: 6px; margin-bottom: 8px; align-items: flex-end; }
     .hero-left { gap: 6px; align-items: flex-end; }
-    .hero-mascot { margin-left: -4px; margin-top: 0; margin-bottom: -24px; }
-    .hero-avatar { width: 112px; height: 112px; margin-bottom: 0; }
-    .mascot-status-dot { right: 6px; bottom: 26px; }
+    .hero-mascot { margin-left: -6px; margin-top: -8px; margin-bottom: -16px; }
+    .hero-avatar { width: 124px; height: 124px; margin-bottom: 0; }
+    .mascot-status-dot { right: 8px; bottom: 18px; }
     .hero-right-col { gap: 5px; }
     .hero-bubble { padding: 8px 10px; border-radius: 14px 14px 14px 4px; }
     .hero-bubble h1 { font-size: 0.92rem; line-height: 1.2; }
@@ -2004,7 +2004,7 @@
     .footer-tools { margin-top: 10px; font-size: 0.7rem; }
   }
   @media (max-width: 359px) {
-    .hero-avatar { width: 96px; height: 96px; }
+    .hero-avatar { width: 108px; height: 108px; }
     .page-title-text { font-size: 1.65rem; }
   }
 
@@ -2501,7 +2501,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.14.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.14.1 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
