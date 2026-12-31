@@ -55,9 +55,8 @@
     --radius: 20px;
     --shadow: 0 8px 26px rgba(14, 116, 144, 0.07);
     --shadow-sm: 0 3px 10px rgba(14, 116, 144, 0.06);
-    --sky-opacity: 0.16;
-    --sky-filter: grayscale(0.85) contrast(0.95);
-    --sky-blend: multiply;
+    --sky-opacity: 0.13;
+    --sky-filter: grayscale(1);
     --th-bg: rgba(241, 245, 249, 0.86);
     --th-hover: rgba(224, 242, 254, 0.85);
     --tr-hover: rgba(241, 245, 249, 0.72);
@@ -128,9 +127,8 @@
       --today-border: #38bdf8;
       --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
       --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.28);
-      --sky-opacity: 0.10;
-      --sky-filter: grayscale(0.85);
-      --sky-blend: screen;
+      --sky-opacity: 0.09;
+      --sky-filter: grayscale(1);
       --th-bg: rgba(30, 41, 59, 0.92);
       --th-hover: rgba(14, 116, 144, 0.32);
       --tr-hover: rgba(30, 41, 59, 0.62);
@@ -198,9 +196,8 @@
     --today-border: #38bdf8;
     --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
     --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.28);
-    --sky-opacity: 0.10;
-    --sky-filter: grayscale(0.85);
-    --sky-blend: screen;
+    --sky-opacity: 0.09;
+    --sky-filter: grayscale(1);
     --th-bg: rgba(30, 41, 59, 0.92);
     --th-hover: rgba(14, 116, 144, 0.32);
     --tr-hover: rgba(30, 41, 59, 0.62);
@@ -348,6 +345,7 @@
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
+    contain: strict;
     background: var(--bg-c2);
   }
   .bg-layer {
@@ -362,7 +360,6 @@
   }
   .bg-peer {
     display: none;
-    box-shadow: 0 0 28px rgba(15, 23, 42, 0.08);
   }
 
   /* Universal high-contrast keyboard focus ring */
@@ -489,13 +486,13 @@
     top: 0; left: 0; right: 0;
     height: 240px;
     overflow: hidden;
+    contain: strict;
     pointer-events: none;
     z-index: 0;
   }
   .ambient-sky img {
     width: 100%; height: 100%; object-fit: cover; opacity: var(--sky-opacity);
     filter: var(--sky-filter);
-    mix-blend-mode: var(--sky-blend);
     -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 25%, transparent 100%);
     mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 25%, transparent 100%);
   }
@@ -639,6 +636,10 @@
     .hero-mascot.is-cheering .mascot-sparkle {
       animation: mascotSparkleBurst 0.65s ease-out 1;
     }
+  }
+  body.is-swiping .hero-avatar,
+  body.is-swiping .mascot-sparkle {
+    animation-play-state: paused !important;
   }
   @keyframes mascotIdle {
     0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
@@ -1092,7 +1093,7 @@
   }
   body.mode-mobile .tab-stage.is-animating { overflow: hidden; }
 
-  .tab-panel { display: none; width: 100%; }
+  .tab-panel { display: none; width: 100%; contain: layout style; }
   .tab-panel.active { display: block; position: relative; }
   body.mode-mobile .tab-panel.swipe-peer {
     display: block;
@@ -1108,7 +1109,8 @@
   body.mode-mobile .tab-stage.is-animating .tab-panel.swipe-peer {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    will-change: transform, opacity;
+    will-change: transform;
+    contain: layout style paint;
   }
 
   /* Seamless KPI Cards */
@@ -2501,7 +2503,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.14.2 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.15.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -2739,13 +2741,21 @@ const TAB_META = {
   note:      { title: 'Notes',     webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
 };
 
+const SWIPE_EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
 let bgSlideActive = false;
 let bgPeerTab = null;
+let bgCurEl = null;
+let bgPeerEl = null;
+
+function getBgLayers() {
+  if (!bgCurEl) bgCurEl = document.getElementById('bg-current');
+  if (!bgPeerEl) bgPeerEl = document.getElementById('bg-peer');
+  return [bgCurEl, bgPeerEl];
+}
 
 function setBgCurrent(tabId) {
   const safeTab = TAB_META[tabId] ? tabId : 'clinic';
-  const bgCur = document.getElementById('bg-current');
-  const bgPeer = document.getElementById('bg-peer');
+  const [bgCur, bgPeer] = getBgLayers();
   if (bgCur) {
     bgCur.style.transition = '';
     bgCur.style.transform = '';
@@ -2761,8 +2771,7 @@ function setBgCurrent(tabId) {
 }
 
 function resetBgEdge() {
-  const bgCur = document.getElementById('bg-current');
-  const bgPeer = document.getElementById('bg-peer');
+  const [bgCur, bgPeer] = getBgLayers();
   if (bgCur) {
     bgCur.style.transition = 'none';
     bgCur.style.transform = 'translate3d(0, 0, 0)';
@@ -2775,12 +2784,11 @@ function resetBgEdge() {
   bgPeerTab = null;
 }
 
-function updateBgDrag(clampedDx, stageWidth, dir, targetTab) {
-  const bgCur = document.getElementById('bg-current');
-  const bgPeer = document.getElementById('bg-peer');
+function updateBgDrag(clampedDx, stageWidth, dir, targetTab, cachedVw) {
+  const [bgCur, bgPeer] = getBgLayers();
   if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
   bgSlideActive = true;
-  const vw = window.innerWidth || stageWidth || 1;
+  const vw = cachedVw || window.innerWidth || stageWidth || 1;
   const bgDx = (clampedDx / (stageWidth || 1)) * vw;
   if (bgPeerTab !== targetTab) {
     bgPeer.style.background = `var(--tab-bg-${targetTab})`;
@@ -2794,8 +2802,7 @@ function updateBgDrag(clampedDx, stageWidth, dir, targetTab) {
 }
 
 function primeBgSlide(fromTab, targetTab, dir) {
-  const bgCur = document.getElementById('bg-current');
-  const bgPeer = document.getElementById('bg-peer');
+  const [bgCur, bgPeer] = getBgLayers();
   if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
   const vw = window.innerWidth || 1;
   bgSlideActive = true;
@@ -2811,19 +2818,41 @@ function primeBgSlide(fromTab, targetTab, dir) {
 }
 
 function animateBgSlide(dir, durationMs, commit) {
-  const bgCur = document.getElementById('bg-current');
-  const bgPeer = document.getElementById('bg-peer');
+  const [bgCur, bgPeer] = getBgLayers();
   if (!bgCur || !bgPeer) return;
   const vw = window.innerWidth || 1;
-  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-  bgCur.style.transition = `transform ${durationMs}ms ${ease}`;
-  bgPeer.style.transition = `transform ${durationMs}ms ${ease}`;
+  bgCur.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
+  bgPeer.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
   if (commit) {
     bgCur.style.transform = `translate3d(${(-dir * vw).toFixed(2)}px, 0, 0)`;
     bgPeer.style.transform = 'translate3d(0, 0, 0)';
   } else {
     bgCur.style.transform = 'translate3d(0, 0, 0)';
     bgPeer.style.transform = `translate3d(${(dir * vw).toFixed(2)}px, 0, 0)`;
+  }
+}
+
+function previewHeaderForTab(tabId) {
+  const meta = TAB_META[tabId] || TAB_META.clinic;
+  const titleEl = document.getElementById('page-title-text');
+  if (titleEl && titleEl.textContent !== meta.title) {
+    titleEl.textContent = meta.title;
+  }
+  const cntSrc = document.getElementById('cnt-' + tabId);
+  const ptCnt = document.getElementById('page-title-count');
+  if (ptCnt && cntSrc) ptCnt.textContent = cntSrc.textContent;
+
+  document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
+    const sel = dot.getAttribute('data-dot-tab') === tabId;
+    dot.classList.toggle('active', sel);
+    dot.setAttribute('aria-selected', sel ? 'true' : 'false');
+    dot.setAttribute('tabindex', sel ? '0' : '-1');
+  });
+  const srcWebp = document.getElementById('mascot-src-webp');
+  const img = document.getElementById('mascot-img');
+  if (srcWebp && srcWebp.getAttribute('srcset') !== meta.webp) {
+    srcWebp.setAttribute('srcset', meta.webp);
+    if (img) img.setAttribute('src', meta.png);
   }
 }
 
@@ -2837,8 +2866,9 @@ function applyTabTheme(tabId, dir = 0, animate = true) {
   }
   const titleEl = document.getElementById('page-title-text');
   if (titleEl) {
+    const titleChanged = titleEl.textContent !== meta.title;
     titleEl.textContent = meta.title;
-    if (animate && dir !== 0 && !prefersReducedMotion()) {
+    if (titleChanged && animate && dir !== 0 && !prefersReducedMotion()) {
       titleEl.classList.remove('is-sliding-next', 'is-sliding-prev');
       void titleEl.offsetWidth;
       titleEl.classList.add(dir > 0 ? 'is-sliding-next' : 'is-sliding-prev');
@@ -3206,6 +3236,7 @@ function applyViewMode(persist = false) {
     TAB_ORDER.forEach(t => dirtyTabs.add(t));
     renderedMode = newMode;
     ensureTabRendered(activeTab);
+    scheduleIdleTabPrewarm();
   }
   requestAnimationFrame(() => {
     if (!swipeDragActive && !tabTransition) {
@@ -3348,140 +3379,8 @@ function initTabIndicator() {
   }
 }
 
-function getBoardTargets(panel) {
-  if (!panel) return { kpiCards: [], mainCards: [], progFills: [], kpiViz: [] };
-  const kpiSelector = isMobileMode() ? ':scope > .kpi-grid' : ':scope > .kpi-grid > .kpi-card';
-  return {
-    kpiCards: Array.from(panel.querySelectorAll(kpiSelector)),
-    mainCards: Array.from(panel.querySelectorAll(':scope > .card')).slice(0, 2),
-    progFills: Array.from(panel.querySelectorAll(':scope > .kpi-grid .prog-fill')),
-    kpiViz: Array.from(panel.querySelectorAll(':scope > .kpi-grid .kpi-viz'))
-  };
-}
-
-function clearBoardStyles(panel) {
-  if (!panel) return;
-  if (panel._boardClearTimer) {
-    clearTimeout(panel._boardClearTimer);
-    panel._boardClearTimer = null;
-  }
-  const { kpiCards, mainCards, progFills, kpiViz } = getBoardTargets(panel);
-  kpiCards.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
-  mainCards.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
-  progFills.forEach(el => { el.classList.remove('is-entering'); el.style.transition = ''; el.style.transform = ''; el.style.transformOrigin = ''; });
-  kpiViz.forEach(el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; });
-}
-
-function applyBoardDragProgress(panel, dir, progress, isTapPrime = false, cachedTargets = null) {
-  if (!panel) return;
-  if (panel._boardClearTimer) {
-    clearTimeout(panel._boardClearTimer);
-    panel._boardClearTimer = null;
-  }
-  const p = Math.max(0, Math.min(1, progress));
-  const easeOut = 1 - Math.pow(1 - p, 2);
-  const { kpiCards, mainCards, progFills, kpiViz } = cachedTargets || getBoardTargets(panel);
-
-  kpiCards.forEach((el, idx) => {
-    const r = Math.floor(idx / 2);
-    const c = idx % 2;
-    const colOrder = dir >= 0 ? c : (1 - c);
-    const tx = dir * (16 + colOrder * 10 + r * 4) * (1 - easeOut);
-    const ty = (12 + r * 4) * (1 - easeOut);
-    const sc = 0.94 + 0.06 * easeOut;
-    const op = isTapPrime ? 0.01 : (0.38 + 0.62 * easeOut);
-    el.style.transition = 'none';
-    el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
-    el.style.opacity = op.toFixed(3);
-  });
-
-  mainCards.forEach((el, j) => {
-    const tx = dir * (18 + j * 8) * (1 - easeOut);
-    const ty = (16 + j * 6) * (1 - easeOut);
-    const sc = 0.975 + 0.025 * easeOut;
-    const op = isTapPrime ? 0.01 : (0.48 + 0.52 * easeOut);
-    el.style.transition = 'none';
-    el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
-    el.style.opacity = op.toFixed(3);
-  });
-
-  progFills.forEach(el => {
-    const sx = 0.30 + 0.70 * easeOut;
-    el.classList.remove('is-entering');
-    el.style.transition = 'none';
-    el.style.transformOrigin = 'left center';
-    el.style.transform = `scaleX(${sx.toFixed(4)})`;
-  });
-
-  kpiViz.forEach(el => {
-    const ty = 5 * (1 - easeOut);
-    const sc = 0.86 + 0.14 * easeOut;
-    const op = isTapPrime ? 0.01 : (0.35 + 0.65 * easeOut);
-    el.style.transition = 'none';
-    el.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
-    el.style.opacity = op.toFixed(3);
-  });
-}
-
-function settleBoardEntrance(panel, dir, fromDrag) {
-  if (!panel) return;
-  if (panel._boardClearTimer) {
-    clearTimeout(panel._boardClearTimer);
-    panel._boardClearTimer = null;
-  }
-  const mult = fromDrag ? 0.75 : 1;
-  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-  const { kpiCards, mainCards, progFills, kpiViz } = getBoardTargets(panel);
-  let maxEnd = 0;
-
-  kpiCards.forEach((el, idx) => {
-    const r = Math.floor(idx / 2);
-    const c = idx % 2;
-    const colOrder = dir >= 0 ? c : (1 - c);
-    const delay = Math.round((20 + colOrder * 45 + r * 35) * mult);
-    const dur = 360;
-    maxEnd = Math.max(maxEnd, delay + dur);
-    el.style.transition = `transform ${dur}ms ${ease} ${delay}ms, opacity 280ms ease-out ${delay}ms`;
-    el.style.transform = 'translate3d(0, 0, 0) scale(1)';
-    el.style.opacity = '1';
-  });
-
-  mainCards.forEach((el, j) => {
-    const delay = Math.round((95 + j * 55) * mult);
-    const dur = 390;
-    maxEnd = Math.max(maxEnd, delay + dur);
-    el.style.transition = `transform ${dur}ms ${ease} ${delay}ms, opacity 310ms ease-out ${delay}ms`;
-    el.style.transform = 'translate3d(0, 0, 0) scale(1)';
-    el.style.opacity = '1';
-  });
-
-  progFills.forEach(el => {
-    const delay = Math.round(120 * mult);
-    const dur = 460;
-    maxEnd = Math.max(maxEnd, delay + dur);
-    el.classList.remove('is-entering');
-    el.style.transformOrigin = 'left center';
-    el.style.transition = `transform ${dur}ms ${ease} ${delay}ms`;
-    el.style.transform = 'scaleX(1)';
-  });
-
-  kpiViz.forEach(el => {
-    const delay = Math.round(110 * mult);
-    const dur = 360;
-    maxEnd = Math.max(maxEnd, delay + dur);
-    el.style.transition = `transform ${dur}ms ${ease} ${delay}ms, opacity 280ms ease-out ${delay}ms`;
-    el.style.transform = 'translate3d(0, 0, 0) scale(1)';
-    el.style.opacity = '1';
-  });
-
-  panel._boardClearTimer = setTimeout(() => {
-    panel._boardClearTimer = null;
-    clearBoardStyles(panel);
-  }, Math.max(580, maxEnd + 80));
-}
-
 let lastThemedTab = 'clinic';
-function syncTabControls(tabId) {
+function syncTabControls(tabId, animate = true) {
   const fromIdx = TAB_ORDER.indexOf(lastThemedTab);
   const toIdx = TAB_ORDER.indexOf(tabId);
   const dir = (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) ? (toIdx > fromIdx ? 1 : -1) : 0;
@@ -3504,7 +3403,7 @@ function syncTabControls(tabId) {
   updateGlobalClear();
   closeMascotPopup();
   closePagePicker();
-  applyTabTheme(tabId, dir, dir !== 0);
+  applyTabTheme(tabId, dir, animate && dir !== 0);
 }
 
 function clearPanelInlineStyles(panel) {
@@ -3526,14 +3425,13 @@ function finishActiveTransition() {
   if (t.onEnd && t.toPanel) {
     t.toPanel.removeEventListener('transitionend', t.onEnd);
   }
-  const { fromPanel, toPanel, toTab, tabStage, scrolledPast } = t;
+  const { fromPanel, toPanel, toTab, tabStage, scrolledPast, fromSlide } = t;
   // Capture target scroll position BEFORE collapsing fromPanel or clearing minHeight to prevent scroll-jump to 0
   const targetY = scrolledPast > 0 ? Math.max(0, Math.round(window.scrollY - scrolledPast)) : null;
 
   if (fromPanel) {
     fromPanel.classList.remove('active', 'swipe-peer');
     clearPanelInlineStyles(fromPanel);
-    clearBoardStyles(fromPanel);
   }
   if (toPanel) {
     toPanel.classList.remove('swipe-peer');
@@ -3544,18 +3442,19 @@ function finishActiveTransition() {
     tabStage.classList.remove('is-animating');
     tabStage.style.minHeight = '';
   }
+  document.body.classList.remove('is-swiping');
   clearTabPillPreview();
   setBgCurrent(toTab || activeTab);
   if (toTab) {
     activeTab = toTab;
-    syncTabControls(toTab);
+    syncTabControls(toTab, !fromSlide);
   }
   if (targetY !== null) {
     window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
   }
 }
 
-function startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPast, durationMs }) {
+function startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPast, durationMs, fromSlide }) {
   const onEnd = e => {
     if (e.target === toPanel && e.propertyName === 'transform') {
       finishActiveTransition();
@@ -3563,39 +3462,39 @@ function startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPas
   };
   toPanel.addEventListener('transitionend', onEnd);
   const timer = setTimeout(finishActiveTransition, durationMs + 70);
-  tabTransition = { fromPanel, toPanel, toTab, tabStage, scrolledPast, onEnd, timer };
+  tabTransition = { fromPanel, toPanel, toTab, tabStage, scrolledPast, onEnd, timer, fromSlide: !!fromSlide };
 }
 
-function runPanelSlideTransition({ fromPanel, toPanel, toTab, dir, stageWidth, scrolledPast, durationMs, fromDrag }) {
+function runPanelSlideTransition({ fromPanel, toPanel, toTab, dir, stageWidth, fromHeight, toHeight, scrolledPast, durationMs }) {
   const tabStage = document.getElementById('tab-stage');
   if (tabStage) {
     tabStage.classList.add('is-animating');
-    const minH = Math.max(
-      fromPanel.offsetHeight,
-      scrolledPast + Math.min(toPanel.offsetHeight, window.innerHeight)
-    );
+    const fH = typeof fromHeight === 'number' ? fromHeight : fromPanel.offsetHeight;
+    const tH = typeof toHeight === 'number' ? toHeight : toPanel.offsetHeight;
+    const minH = Math.max(fH, scrolledPast + Math.min(tH, window.innerHeight));
     tabStage.style.minHeight = minH + 'px';
   }
-  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-  fromPanel.style.transition = `transform ${durationMs}ms ${ease}, opacity ${durationMs}ms ease-out`;
+  document.body.classList.add('is-swiping');
+  fromPanel.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
   fromPanel.style.transform = `translate3d(${(-dir * (stageWidth + SWIPE_GAP)).toFixed(2)}px, 0, 0)`;
-  fromPanel.style.opacity = '0.78';
 
-  toPanel.style.transition = `transform ${durationMs}ms ${ease}, opacity ${durationMs}ms ease-out`;
+  toPanel.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
   toPanel.style.transform = 'translate3d(0, 0, 0)';
-  toPanel.style.opacity = '1';
 
   animateBgSlide(dir, durationMs, true);
 
   activeTab = toTab;
-  syncTabControls(toTab);
+  previewHeaderForTab(toTab);
+  closeMascotPopup();
+  closePagePicker();
   clearTabPillPreview();
   const nav = document.getElementById('mobile-nav-tabs');
-  if (nav) nav.classList.remove('indicator-instant');
-  positionTabIndicator(toTab, { instant: false, scroll: true });
-  settleBoardEntrance(toPanel, dir, fromDrag);
+  if (nav && nav.offsetParent !== null) {
+    nav.classList.remove('indicator-instant');
+    positionTabIndicator(toTab, { instant: false, scroll: true });
+  }
 
-  startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPast, durationMs });
+  startTransitionGuard({ fromPanel, toPanel, toTab, tabStage, scrolledPast, durationMs, fromSlide: true });
 }
 
 function switchTab(tabId, opts = {}) {
@@ -3615,8 +3514,6 @@ function switchTab(tabId, opts = {}) {
   const toIdx = TAB_ORDER.indexOf(tabId);
   const dir = toIdx > fromIdx ? 1 : -1;
 
-  clearBoardStyles(fromPanel);
-  clearBoardStyles(toPanel);
   clearTabPillPreview();
 
   if (!isMobileMode() || opts.instant || prefersReducedMotion() || !fromPanel || !toPanel) {
@@ -3634,15 +3531,17 @@ function switchTab(tabId, opts = {}) {
 
   const tabStage = document.getElementById('tab-stage');
   const stageWidth = tabStage ? (tabStage.clientWidth || window.innerWidth) : window.innerWidth;
+  const fromHeight = fromPanel.offsetHeight;
   const wrap = document.querySelector('.mobile-nav-wrap');
-  const navGap = wrap ? (parseFloat(getComputedStyle(wrap).marginBottom) || 10) : 10;
+  const navVisible = !!(wrap && wrap.offsetParent !== null);
+  const navGap = navVisible ? (parseFloat(getComputedStyle(wrap).marginBottom) || 10) : 10;
   const stageRect = tabStage ? tabStage.getBoundingClientRect() : { top: 0 };
-  const scrolledPast = Math.max(0, Math.round((getStickyNavBottom() + navGap) - stageRect.top));
+  const scrolledPast = Math.max(0, Math.round(((navVisible ? getStickyNavBottom() : 0) + navGap) - stageRect.top));
 
+  document.body.classList.add('is-swiping');
   if (tabStage) tabStage.classList.add('is-animating');
   fromPanel.style.transition = 'none';
   fromPanel.style.transform = 'translate3d(0, 0, 0)';
-  fromPanel.style.opacity = '1';
 
   toPanel.classList.add('swipe-peer');
   toPanel.style.position = 'absolute';
@@ -3651,25 +3550,12 @@ function switchTab(tabId, opts = {}) {
   toPanel.style.width = '100%';
   toPanel.style.transition = 'none';
   toPanel.style.transform = `translate3d(${(dir * (stageWidth + SWIPE_GAP)).toFixed(2)}px, 0, 0)`;
-  toPanel.style.opacity = '1';
 
+  const toHeight = toPanel.offsetHeight;
   primeBgSlide(fromTab, tabId, dir);
-  applyBoardDragProgress(toPanel, dir, 0, true);
   void toPanel.offsetWidth;
 
-  runPanelSlideTransition({ fromPanel, toPanel, toTab: tabId, dir, stageWidth, scrolledPast, durationMs: 310, fromDrag: false });
-}
-
-function hasHorizontalScrollAncestor(el, boundary) {
-  let cur = el;
-  while (cur && cur !== boundary && cur !== document.body) {
-    if (cur.scrollWidth > cur.clientWidth + 2) {
-      const ox = getComputedStyle(cur).overflowX;
-      if (ox === 'auto' || ox === 'scroll') return true;
-    }
-    cur = cur.parentElement;
-  }
-  return false;
+  runPanelSlideTransition({ fromPanel, toPanel, toTab: tabId, dir, stageWidth, fromHeight, toHeight, scrolledPast, durationMs: 260 });
 }
 
 function shouldIgnoreSwipeStart(target, touchX) {
@@ -3682,18 +3568,16 @@ function shouldIgnoreSwipeStart(target, touchX) {
   if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && target === activeEl) {
     return true;
   }
-  const chipRow = target ? target.closest('.chip-row') : null;
-  if (chipRow && chipRow.scrollWidth > chipRow.clientWidth + 2) return true;
-  const tabStage = document.getElementById('tab-stage');
-  if (target && tabStage && hasHorizontalScrollAncestor(target, tabStage)) return true;
+  const scrollable = target && target.closest('.table-wrap, .chip-row');
+  if (scrollable && scrollable.scrollWidth > scrollable.clientWidth + 2) return true;
   return false;
 }
 
-/* Zero-reflow 60fps swipe renderer using cached button rects & board targets */
+/* Zero-reflow 60/120fps compositor-only swipe renderer */
 function renderDragFrame() {
   if (!drag || drag.axis !== 'h') return;
   drag.rafId = 0;
-  const tabStage = document.getElementById('tab-stage');
+  const tabStage = drag.stageEl;
   const activePanel = drag.activePanel;
   const nav = drag.navEl;
   const ind = drag.indEl;
@@ -3702,20 +3586,19 @@ function renderDragFrame() {
   const dx = drag.lastX - drag.startX;
   const dir = dx < 0 ? 1 : -1;
   const targetIdx = drag.activeIdx + dir;
-  const stageWidth = drag.stageWidth || window.innerWidth;
+  const stageWidth = drag.stageWidth || window.innerWidth || 1;
 
   if (dx === 0 || targetIdx < 0 || targetIdx >= TAB_ORDER.length) {
     if (drag.peerPanel) {
       drag.peerPanel.classList.remove('swipe-peer');
       clearPanelInlineStyles(drag.peerPanel);
-      clearBoardStyles(drag.peerPanel);
       drag.peerPanel = null;
       drag.peerTab = null;
-      drag.peerTargets = null;
+      drag.peerHeight = 0;
       drag.peerBtnRect = null;
     }
-    clearTabPillPreview();
-    if (ind && drag.activeBtnRect) {
+    if (drag.navVisible) clearTabPillPreview();
+    if (drag.navVisible && ind && drag.activeBtnRect) {
       ind.style.transform = `translate3d(${drag.activeBtnRect.left.toFixed(2)}px, ${drag.activeBtnRect.top.toFixed(2)}px, 0)`;
       ind.style.width = `${drag.activeBtnRect.width.toFixed(2)}px`;
       ind.style.height = `${drag.activeBtnRect.height.toFixed(2)}px`;
@@ -3723,12 +3606,11 @@ function renderDragFrame() {
     const rubberX = dx === 0 ? 0 : Math.sign(dx) * Math.min(48, Math.abs(dx) * 0.24);
     drag.dir = 0; drag.clampedDx = 0; drag.progress = 0; drag.rubberX = rubberX;
     if (!drag.edgeHeightSet) {
-      tabStage.style.minHeight = activePanel.offsetHeight + 'px';
+      tabStage.style.minHeight = drag.activePanelHeight + 'px';
       drag.edgeHeightSet = true;
     }
     activePanel.style.transition = 'none';
     activePanel.style.transform = `translate3d(${rubberX.toFixed(2)}px, 0, 0)`;
-    activePanel.style.opacity = '1';
     resetBgEdge();
     return;
   }
@@ -3742,7 +3624,6 @@ function renderDragFrame() {
   if (drag.peerPanel && drag.peerPanel !== peerPanel) {
     drag.peerPanel.classList.remove('swipe-peer');
     clearPanelInlineStyles(drag.peerPanel);
-    clearBoardStyles(drag.peerPanel);
   }
 
   const isNewPeer = drag.peerPanel !== peerPanel;
@@ -3752,28 +3633,29 @@ function renderDragFrame() {
 
   if (isNewPeer) {
     ensureTabRendered(targetTab);
-    clearBoardStyles(peerPanel);
     peerPanel.classList.add('swipe-peer');
     peerPanel.style.position = 'absolute';
     peerPanel.style.top = drag.scrolledPast + 'px';
     peerPanel.style.left = '0';
     peerPanel.style.width = '100%';
     peerPanel.style.transition = 'none';
+    drag.peerHeight = peerPanel.offsetHeight;
     const minH = Math.max(
       drag.activePanelHeight,
-      drag.scrolledPast + Math.min(peerPanel.offsetHeight, window.innerHeight)
+      drag.scrolledPast + Math.min(drag.peerHeight, drag.vh)
     );
     tabStage.style.minHeight = minH + 'px';
-    drag.peerTargets = getBoardTargets(peerPanel);
-    const toBtn = getMobileTabBtn(targetTab);
-    if (toBtn && toBtn.offsetWidth > 0) {
-      drag.peerBtnRect = { left: toBtn.offsetLeft, top: toBtn.offsetTop, width: toBtn.offsetWidth, height: toBtn.offsetHeight };
-      const desired = toBtn.offsetLeft - (drag.navClientWidth - toBtn.offsetWidth) / 2;
-      drag.targetNavScroll = Math.max(0, Math.min(drag.navMaxScroll, desired));
-      drag.toBtnEl = toBtn;
-    } else {
-      drag.peerBtnRect = null;
-      drag.toBtnEl = null;
+    if (drag.navVisible) {
+      const toBtn = getMobileTabBtn(targetTab);
+      if (toBtn && toBtn.offsetWidth > 0) {
+        drag.peerBtnRect = { left: toBtn.offsetLeft, top: toBtn.offsetTop, width: toBtn.offsetWidth, height: toBtn.offsetHeight };
+        const desired = toBtn.offsetLeft - (drag.navClientWidth - toBtn.offsetWidth) / 2;
+        drag.targetNavScroll = Math.max(0, Math.min(drag.navMaxScroll, desired));
+        drag.toBtnEl = toBtn;
+      } else {
+        drag.peerBtnRect = null;
+        drag.toBtnEl = null;
+      }
     }
   }
 
@@ -3782,19 +3664,16 @@ function renderDragFrame() {
   drag.clampedDx = clampedDx;
   drag.progress = progress;
 
-  updateBgDrag(clampedDx, stageWidth, dir, targetTab);
+  updateBgDrag(clampedDx, stageWidth, dir, targetTab, drag.vw);
 
   const peerOffset = clampedDx + dir * (stageWidth + SWIPE_GAP);
   activePanel.style.transition = 'none';
   activePanel.style.transform = `translate3d(${clampedDx.toFixed(2)}px, 0, 0)`;
-  activePanel.style.opacity = (1 - progress * 0.18).toFixed(3);
 
   peerPanel.style.transition = 'none';
   peerPanel.style.transform = `translate3d(${peerOffset.toFixed(2)}px, 0, 0)`;
-  peerPanel.style.opacity = '1';
 
-  // Purely write cached indicator geometry (zero synchronous layout reads)
-  if (ind && nav && drag.activeBtnRect && drag.peerBtnRect) {
+  if (drag.navVisible && ind && nav && drag.activeBtnRect && drag.peerBtnRect) {
     const a = drag.activeBtnRect, b = drag.peerBtnRect;
     const p = Math.max(0, Math.min(1, progress));
     const left = a.left + (b.left - a.left) * p;
@@ -3814,11 +3693,10 @@ function renderDragFrame() {
       drag.toBtnEl.classList.remove('pill-dim');
     }
   }
-  applyBoardDragProgress(peerPanel, dir, progress, false, drag.peerTargets);
 }
 
 function finishDragOrSnap(d, isCancel) {
-  const tabStage = document.getElementById('tab-stage');
+  const tabStage = d.stageEl || document.getElementById('tab-stage');
   const activePanel = d.activePanel;
   const stageWidth = d.stageWidth || window.innerWidth;
   if (d.navEl) d.navEl.classList.remove('indicator-instant');
@@ -3828,12 +3706,13 @@ function finishDragOrSnap(d, isCancel) {
     if (!activePanel || Math.abs(d.rubberX) < 0.5 || prefersReducedMotion()) {
       clearPanelInlineStyles(activePanel);
       if (tabStage) { tabStage.classList.remove('is-animating'); tabStage.style.minHeight = ''; }
+      document.body.classList.remove('is-swiping');
       return;
     }
-    const dur = 240;
-    activePanel.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    const dur = 210;
+    activePanel.style.transition = `transform ${dur}ms ${SWIPE_EASE}`;
     activePanel.style.transform = 'translate3d(0, 0, 0)';
-    startTransitionGuard({ fromPanel: null, toPanel: activePanel, toTab: activeTab, tabStage, scrolledPast: 0, durationMs: dur });
+    startTransitionGuard({ fromPanel: null, toPanel: activePanel, toTab: activeTab, tabStage, scrolledPast: 0, durationMs: dur, fromSlide: true });
     return;
   }
 
@@ -3852,47 +3731,56 @@ function finishDragOrSnap(d, isCancel) {
   );
 
   if (shouldCommit) {
-    const dur = prefersReducedMotion() ? 0 : Math.round(Math.max(210, Math.min(310, (1 - d.progress) * 330)));
+    const dur = prefersReducedMotion() ? 0 : Math.round(Math.max(180, Math.min(265, (1 - d.progress) * 280)));
     if (dur === 0) {
       const targetY = d.scrolledPast > 0 ? Math.max(0, Math.round(window.scrollY - d.scrolledPast)) : null;
       d.peerPanel.classList.remove('swipe-peer');
       d.peerPanel.classList.add('active');
       clearPanelInlineStyles(d.peerPanel);
-      clearBoardStyles(d.peerPanel);
       activePanel.classList.remove('active');
       clearPanelInlineStyles(activePanel);
-      clearBoardStyles(activePanel);
       if (tabStage) { tabStage.classList.remove('is-animating'); tabStage.style.minHeight = ''; }
+      document.body.classList.remove('is-swiping');
       clearTabPillPreview();
       setBgCurrent(d.peerTab);
       activeTab = d.peerTab;
       syncTabControls(d.peerTab);
-      positionTabIndicator(d.peerTab, { instant: true, scroll: true });
+      if (d.navVisible) positionTabIndicator(d.peerTab, { instant: true, scroll: true });
       if (targetY !== null) window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
       return;
     }
-    runPanelSlideTransition({ fromPanel: activePanel, toPanel: d.peerPanel, toTab: d.peerTab, dir: d.dir, stageWidth, scrolledPast: d.scrolledPast, durationMs: dur, fromDrag: true });
+    runPanelSlideTransition({
+      fromPanel: activePanel,
+      toPanel: d.peerPanel,
+      toTab: d.peerTab,
+      dir: d.dir,
+      stageWidth,
+      fromHeight: d.activePanelHeight,
+      toHeight: d.peerHeight,
+      scrolledPast: d.scrolledPast,
+      durationMs: dur
+    });
   } else {
-    const dur = prefersReducedMotion() ? 0 : 240;
-    clearTabPillPreview();
-    positionTabIndicator(activeTab, { instant: dur === 0, scroll: true });
+    const dur = prefersReducedMotion() ? 0 : 210;
+    if (d.navVisible) {
+      clearTabPillPreview();
+      positionTabIndicator(activeTab, { instant: dur === 0, scroll: true });
+    }
     if (dur === 0 || Math.abs(d.clampedDx) < 0.5) {
       setBgCurrent(activeTab);
       d.peerPanel.classList.remove('swipe-peer');
       clearPanelInlineStyles(d.peerPanel);
-      clearBoardStyles(d.peerPanel);
       clearPanelInlineStyles(activePanel);
       if (tabStage) { tabStage.classList.remove('is-animating'); tabStage.style.minHeight = ''; }
+      document.body.classList.remove('is-swiping');
       return;
     }
-    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    activePanel.style.transition = `transform ${dur}ms ${ease}, opacity ${dur}ms ease-out`;
+    activePanel.style.transition = `transform ${dur}ms ${SWIPE_EASE}`;
     activePanel.style.transform = 'translate3d(0, 0, 0)';
-    activePanel.style.opacity = '1';
-    d.peerPanel.style.transition = `transform ${dur}ms ${ease}`;
+    d.peerPanel.style.transition = `transform ${dur}ms ${SWIPE_EASE}`;
     d.peerPanel.style.transform = `translate3d(${(d.dir * (stageWidth + SWIPE_GAP)).toFixed(2)}px, 0, 0)`;
     animateBgSlide(d.dir, dur, false);
-    startTransitionGuard({ fromPanel: d.peerPanel, toPanel: activePanel, toTab: activeTab, tabStage, scrolledPast: 0, durationMs: dur });
+    startTransitionGuard({ fromPanel: d.peerPanel, toPanel: activePanel, toTab: activeTab, tabStage, scrolledPast: 0, durationMs: dur, fromSlide: true });
   }
 }
 
@@ -3917,12 +3805,12 @@ function initMobileSwipe() {
     drag = {
       startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastY: t.clientY,
       axis: null, history: [{ x: t.clientX, t: performance.now() }], rafId: 0,
-      activeIdx: -1, activePanel: null, activePanelHeight: 0,
-      peerTab: null, peerPanel: null, peerTargets: null,
-      navEl: null, indEl: null, fromBtnEl: null, toBtnEl: null,
+      stageEl: stage, activeIdx: -1, activePanel: null, activePanelHeight: 0,
+      peerTab: null, peerPanel: null, peerHeight: 0,
+      navVisible: false, navEl: null, indEl: null, fromBtnEl: null, toBtnEl: null,
       activeBtnRect: null, peerBtnRect: null, navClientWidth: 0, navMaxScroll: 0,
       targetNavScroll: 0, lastLit: null, edgeHeightSet: false,
-      dir: 0, clampedDx: 0, progress: 0, stageWidth: 0, scrolledPast: 0, startNavScroll: 0, rubberX: 0
+      dir: 0, clampedDx: 0, progress: 0, stageWidth: 0, vw: 0, scrolledPast: 0, startNavScroll: 0, rubberX: 0
     };
   }, { passive: true });
 
@@ -3936,42 +3824,47 @@ function initMobileSwipe() {
     drag.lastY = t.clientY;
 
     if (!drag.axis) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
       if (Math.abs(dy) >= Math.abs(dx) / 1.15) { drag.axis = 'v'; drag = null; return; }
       drag.axis = 'h';
+      drag.startX = t.clientX;
       swipeDragActive = true;
       finishActiveTransition();
-
-      const tabStage = document.getElementById('tab-stage');
-      const nav = document.getElementById('mobile-nav-tabs');
-      const ind = document.getElementById('nav-tab-indicator');
-      const wrap = document.querySelector('.mobile-nav-wrap');
-      const navGap = wrap ? (parseFloat(getComputedStyle(wrap).marginBottom) || 10) : 10;
 
       drag.activeIdx = TAB_ORDER.indexOf(activeTab);
       drag.activePanel = document.getElementById('tab-' + activeTab);
       drag.activePanelHeight = drag.activePanel ? drag.activePanel.offsetHeight : 0;
-      clearBoardStyles(drag.activePanel);
-      drag.stageWidth = tabStage ? (tabStage.clientWidth || window.innerWidth) : window.innerWidth;
-      const stageRect = tabStage ? tabStage.getBoundingClientRect() : { top: 0 };
-      drag.scrolledPast = Math.max(0, Math.round((getStickyNavBottom() + navGap) - stageRect.top));
+      drag.stageWidth = stage.clientWidth || window.innerWidth;
+      drag.vw = window.innerWidth || drag.stageWidth || 1;
+      const stageRect = stage.getBoundingClientRect();
 
-      drag.navEl = nav;
-      drag.indEl = ind;
-      drag.fromBtnEl = getMobileTabBtn(activeTab);
-      if (nav) {
-        nav.classList.add('has-indicator', 'indicator-instant');
-        drag.startNavScroll = nav.scrollLeft;
-        drag.navClientWidth = nav.clientWidth;
-        drag.navMaxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+      const wrap = document.querySelector('.mobile-nav-wrap');
+      drag.navVisible = !!(wrap && wrap.offsetParent !== null);
+      if (drag.navVisible) {
+        const navGap = parseFloat(getComputedStyle(wrap).marginBottom) || 10;
+        drag.scrolledPast = Math.max(0, Math.round((getStickyNavBottom() + navGap) - stageRect.top));
+        const nav = document.getElementById('mobile-nav-tabs');
+        const ind = document.getElementById('nav-tab-indicator');
+        drag.navEl = nav;
+        drag.indEl = ind;
+        drag.fromBtnEl = getMobileTabBtn(activeTab);
+        if (nav) {
+          nav.classList.add('has-indicator', 'indicator-instant');
+          drag.startNavScroll = nav.scrollLeft;
+          drag.navClientWidth = nav.clientWidth;
+          drag.navMaxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+        }
+        if (drag.fromBtnEl && drag.fromBtnEl.offsetWidth > 0) {
+          drag.activeBtnRect = {
+            left: drag.fromBtnEl.offsetLeft, top: drag.fromBtnEl.offsetTop,
+            width: drag.fromBtnEl.offsetWidth, height: drag.fromBtnEl.offsetHeight
+          };
+        }
+      } else {
+        drag.scrolledPast = Math.max(0, Math.round(10 - stageRect.top));
       }
-      if (drag.fromBtnEl && drag.fromBtnEl.offsetWidth > 0) {
-        drag.activeBtnRect = {
-          left: drag.fromBtnEl.offsetLeft, top: drag.fromBtnEl.offsetTop,
-          width: drag.fromBtnEl.offsetWidth, height: drag.fromBtnEl.offsetHeight
-        };
-      }
-      if (tabStage) tabStage.classList.add('is-animating');
+      document.body.classList.add('is-swiping');
+      stage.classList.add('is-animating');
     }
 
     if (e.cancelable) e.preventDefault();
@@ -5273,6 +5166,39 @@ function renderTab(tab) {
   else if (tab === 'note') renderNote();
 }
 
+let _prewarmHandle = 0;
+let _prewarmIsIdle = false;
+
+function scheduleIdleTabPrewarm() {
+  if (_prewarmHandle) {
+    if (_prewarmIsIdle && typeof cancelIdleCallback === 'function') cancelIdleCallback(_prewarmHandle);
+    else clearTimeout(_prewarmHandle);
+    _prewarmHandle = 0;
+  }
+  const hasDirty = TAB_ORDER.some(t => t !== activeTab && dirtyTabs.has(t));
+  if (!hasDirty) return;
+  const run = () => {
+    _prewarmHandle = 0;
+    if (swipeDragActive || tabTransition) {
+      _prewarmIsIdle = false;
+      _prewarmHandle = setTimeout(run, 180);
+      return;
+    }
+    const nextTab = TAB_ORDER.find(t => t !== activeTab && dirtyTabs.has(t));
+    if (nextTab) ensureTabRendered(nextTab);
+    if (TAB_ORDER.some(t => t !== activeTab && dirtyTabs.has(t))) {
+      scheduleIdleTabPrewarm();
+    }
+  };
+  if (typeof requestIdleCallback === 'function') {
+    _prewarmIsIdle = true;
+    _prewarmHandle = requestIdleCallback(run, { timeout: 1200 });
+  } else {
+    _prewarmIsIdle = false;
+    _prewarmHandle = setTimeout(run, 90);
+  }
+}
+
 function ensureTabRendered(tab) {
   if (!dirtyTabs.has(tab)) return;
   dirtyTabs.delete(tab);
@@ -5309,6 +5235,7 @@ function renderAll() {
       positionTabIndicator(activeTab, { instant: true, scroll: false });
     }
   });
+  scheduleIdleTabPrewarm();
 }
 
 /* ==================== GLOBAL EVENT DELEGATION ==================== */
@@ -5739,11 +5666,14 @@ function initPullToRefresh() {
   applyTabTheme(activeTab, 0, false);
   syncWeeklyViewControls();
   TAB_ORDER.forEach(t => syncFilterDrawerUi(t));
+  window._preloadedOutfits = [];
   const preloadOutfits = () => {
     Object.values(TAB_META).forEach(m => {
       const img = new Image();
       img.decoding = 'async';
       img.src = m.webp;
+      if (typeof img.decode === 'function') img.decode().catch(() => {});
+      window._preloadedOutfits.push(img);
     });
   };
   if (window.requestIdleCallback) window.requestIdleCallback(preloadOutfits, { timeout: 2500 });
