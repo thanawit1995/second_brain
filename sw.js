@@ -1,5 +1,18 @@
-const CACHE_NAME = 'second-brain-v9.9.8';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'second-brain-v9.10.0';
+const DATA_CACHE_KEY = './00_MASTER_DATA.json';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './assets/sky.webp',
+  './assets/sky.jpg',
+  './assets/avatar.webp',
+  './assets/avatar.png',
+  './icon-192.png',
+  './icon-512.png',
+  './favicon.png',
+  './apple-touch-icon.png'
+];
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -17,18 +30,53 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // JSON data: Network-First with cache write so offline fallback works
   if (url.pathname.endsWith('00_MASTER_DATA.json')) {
-    event.respondWith(fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request)));
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).then(res => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(DATA_CACHE_KEY, clone)).catch(() => {});
+        }
+        return res;
+      }).catch(() =>
+        caches.match(DATA_CACHE_KEY).then(r => r || caches.match(event.request, { ignoreSearch: true }))
+      )
+    );
     return;
   }
+
+  // Navigation / HTML: Network-First with fallback to cached index.html
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(event.request).then(res => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      }).catch(() =>
+        caches.match(event.request).then(r => r || caches.match('./index.html'))
+      )
+    );
+    return;
+  }
+
+  // Static assets (assets/, icons, manifest): Cache-First
   event.respondWith(
-    fetch(event.request).then(res => {
-      if (res && res.status === 200 && event.request.method === 'GET') {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
-      }
-      return res;
-    }).catch(() => caches.match(event.request))
+    caches.match(event.request).then(cached => {
+      if (cached) return cached;
+      return fetch(event.request).then(res => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      });
+    })
   );
 });

@@ -22,7 +22,7 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.1.2';
+const SYNC_VERSION = '6.1.3';
 const SCHEMA_VERSION = '6.1-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
@@ -643,28 +643,83 @@ function classifyTable_(sample) {
   return null;
 }
 
-function normalizeEmailDigest_(rows, warnings) {
+function normalizeNoteRow_(row, warnings) {
+  const out = Object.assign({}, row);
+  if (out.captured) out.captured = normalizeIsoDate_(out.captured, warnings, 'NOTE_INBOX.captured');
+  const docUrl = cleanDocValue_(out.doc_url);
+  const linksTo = cleanDocValue_(out.links_to);
+  const topic = cleanDocValue_(out.topic);
+  const origin = cleanDocValue_(out.origin);
+  if (isPlaceholder_(docUrl) && /^https?:\/\//i.test(linksTo) && /^(?:y|n|yes|no|ใช่|ไม่)$/i.test(topic)) {
+    out.doc_url = linksTo;
+    out.links_to = cleanDocValue_(out.processed);
+    out.processed = normalizeYesNo_(topic, 'N');
+    out.topic = origin;
+    out.origin = /lecture|slide/i.test(origin) ? 'lecture' : (/notability/i.test(origin) ? 'notability' : 'other');
+    if (warnings) warnings.push('NOTE_INBOX[' + (out.source_file || '?') + ']: แก้ไขคอลัมน์เลื่อนอัตโนมัติ');
+  } else if (out.processed !== undefined && cleanDocValue_(out.processed) !== '') {
+    out.processed = normalizeYesNo_(out.processed, 'N');
+  }
+  return out;
+}
+
+function normalizeWatchlistRow_(row, warnings) {
+  const out = Object.assign({}, row);
+  const ctx = out.ticker ? ('WATCHLIST[' + cleanDocValue_(out.ticker) + ']') : 'WATCHLIST';
+  if (out.date_screened) out.date_screened = normalizeIsoDate_(out.date_screened, warnings, ctx + '.date_screened');
+  if (out.score !== undefined) out.score = normalizeVolume_(out.score, '-', warnings, ctx + '.score');
+  const rawLevel = cleanDocValue_(out.level);
+  if (/^(?:deep_dived|pending_deep_dive|passed|dropped)$/i.test(rawLevel)) {
+    const rawStatus = cleanDocValue_(out.status);
+    if (rawLevel.toLowerCase() === 'deep_dived' && (!rawStatus || /^pending/i.test(rawStatus))) {
+      out.status = 'deep_dived';
+    }
+    const sc = Number(out.score);
+    out.level = (Number.isFinite(sc) && sc >= 85) ? 'High' : ((Number.isFinite(sc) && sc >= 75) ? 'Medium' : 'Low');
+    if (warnings) warnings.push(ctx + ': แก้ไขค่า level "' + rawLevel + '" → "' + out.level + '" (status: "' + (out.status || '') + '")');
+  }
+  return out;
+}
+
+function normalizeEmailDigest_(rows, warnings, opts) {
   if (!rows || !rows.length) return [];
+  const propagateBatch = Boolean(opts && opts.propagateMissingBatch);
   const norm = rows.map(function (e) {
     const copy = Object.assign({}, e);
     if (copy.date) copy.date = normalizeIsoDate_(copy.date, warnings, 'EMAIL_DIGEST.date');
     if (copy.digest_batch) copy.digest_batch = normalizeIsoDate_(copy.digest_batch, warnings, 'EMAIL_DIGEST.digest_batch');
     return copy;
   });
-  const batches = norm.map(function (e) { return e.digest_batch || e.date || ''; }).filter(Boolean).sort();
+  const explicitBatches = norm.map(function (e) { return cleanDocValue_(e.digest_batch); }).filter(function (b) { return !isPlaceholder_(b); }).sort();
+  if (propagateBatch && explicitBatches.length) {
+    const latestExplicit = explicitBatches[explicitBatches.length - 1];
+    norm.forEach(function (e) {
+      if (isPlaceholder_(e.digest_batch)) e.digest_batch = latestExplicit;
+    });
+  }
+  const batches = norm.map(function (e) {
+    const db = cleanDocValue_(e.digest_batch);
+    return !isPlaceholder_(db) ? db : cleanDocValue_(e.date);
+  }).filter(function (b) { return !isPlaceholder_(b); }).sort();
   const latest = batches.length ? batches[batches.length - 1] : '';
-  const filtered = latest ? norm.filter(function (e) { return (e.digest_batch || e.date) === latest; }) : norm;
+  const filtered = latest ? norm.filter(function (e) {
+    const db = cleanDocValue_(e.digest_batch);
+    return (!isPlaceholder_(db) ? db : cleanDocValue_(e.date)) === latest;
+  }) : norm;
   return filtered.map(function (e) {
+    const tid = cleanDocValue_(e.thread_id);
+    const rawUrl = cleanDocValue_(e.gmail_url);
+    const fallbackUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://mail.google.com/mail/u/0/#inbox';
     return {
-      thread_id: e.thread_id || '',
+      thread_id: tid,
       date: e.date || '',
       time: e.time || '',
-      digest_batch: e.digest_batch || e.date || '',
+      digest_batch: !isPlaceholder_(e.digest_batch) ? e.digest_batch : (e.date || ''),
       category: e.category || 'ทั่วไป',
       sender: e.sender || '-',
       subject: e.subject || '-',
       summary: e.summary || '-',
-      gmail_url: e.thread_id ? ('https://mail.google.com/mail/u/0/#all/' + e.thread_id) : (e.gmail_url || 'https://mail.google.com/mail/u/0/#inbox')
+      gmail_url: !isPlaceholder_(tid) ? ('https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(tid)) : fallbackUrl
     };
   });
 }
@@ -693,11 +748,13 @@ function extractMasterData_(doc, warnings) {
       return normalizeProjectRow_(r, warnings);
     }), warnings);
   }
+  if (out.watchlist.length) {
+    out.watchlist = out.watchlist.map(function (w) {
+      return normalizeWatchlistRow_(w, warnings);
+    });
+  }
   out.note_inbox_recent = (out.note_inbox_recent || []).map(function (n) {
-    if (!n.captured) return n;
-    const copy = Object.assign({}, n);
-    copy.captured = normalizeIsoDate_(copy.captured, warnings, 'NOTE_INBOX.captured');
-    return copy;
+    return normalizeNoteRow_(n, warnings);
   });
   if (out.email_digest.length) {
     out.email_digest = normalizeEmailDigest_(out.email_digest, warnings);
@@ -712,7 +769,7 @@ function extractEmailDigestFromDoc_(doc, warnings) {
     if (!parsed.length) return;
     if (classifyTable_(parsed[0]) === 'email_digest') rows = rows.concat(parsed);
   });
-  return normalizeEmailDigest_(rows, warnings);
+  return normalizeEmailDigest_(rows, warnings, { propagateMissingBatch: true });
 }
 
 function resolveEmailDigestFile_(props) {
@@ -849,7 +906,7 @@ function extractWeeklyData_(doc, file, warnings) {
       const dayLabel = cellAt(row, col.day);
       const dm = dayLabel.match(/(\d{4}-\d{2}-\d{2})/);
       const iso = dm ? normalizeIsoDate_(dm[1], warnings, weekCode + '.date') : '';
-      const isWeekend = dayLabel.indexOf('วันหยุด') !== -1 || dayLabel.indexOf('เสาร์') !== -1 || dayLabel.indexOf('อาทิตย์') !== -1 || r >= 6;
+      const isWeekend = dayLabel.indexOf('สุดสัปดาห์') !== -1 || dayLabel.indexOf('เสาร์') !== -1 || dayLabel.indexOf('อาทิตย์') !== -1 || r >= 6;
 
       let amWork = cellAt(row, col.am_work);
       if (!amWork || amWork === '-') amWork = isWeekend ? 'วันหยุดสุดสัปดาห์' : '-';
@@ -859,8 +916,14 @@ function extractWeeklyData_(doc, file, warnings) {
       const otText = cellAt(row, col.overtime) || 'ไม่มี';
       let otVol = '-';
       if (otText !== 'ไม่มี' && otText !== '-') {
-        const om = otText.match(/(\d+)\s*(?:ราย|เคส)?/);
-        otVol = om ? om[1] : otText;
+        const unitMatch = otText.match(/(\d+)\s*(?:ราย|เคส)/);
+        if (unitMatch) {
+          otVol = unitMatch[1];
+        } else {
+          const withoutTimes = otText.replace(/\b\d{1,2}[:.]\d{2}(?:\s*[-–—]\s*\d{1,2}[:.]\d{2})?/g, ' ');
+          const bareNum = withoutTimes.match(/\b(\d+)\b/);
+          otVol = bareNum ? bareNum[1] : '-';
+        }
       }
 
       const hwPal = cellAt(row, col.hw_pal);
@@ -1266,29 +1329,50 @@ function readScheduleSheetWeek_(mondayUtc) {
   }
   if (typeof SpreadsheetApp === 'undefined') return byDate;
 
-  let ss;
-  try {
-    ss = SpreadsheetApp.openById(SCHEDULE_SHEET_ID);
-  } catch (e) {
-    Logger.log('เปิดชีตตารางงานไม่สำเร็จ: ' + e);
-    return byDate;
-  }
-
-  const sheetByKey = {};
-  ss.getSheets().forEach(function (sh) {
-    sheetByKey[sh.getName().replace(/\s+/g, '')] = sh;
-  });
-
+  const props = (typeof PropertiesService !== 'undefined' && PropertiesService.getScriptProperties)
+    ? PropertiesService.getScriptProperties()
+    : null;
+  const ssCache = {};
+  const sheetMapCache = {};
   const gridCache = {};
+  const missingLogged = {};
+
   for (let i = 0; i < 7; i++) {
     const dt = addUtcDays_(mondayUtc, i);
     const iso = formatUtcYmd_(dt);
-    const key = THAI_MONTHS_SHORT[dt.getUTCMonth()] + String(dt.getUTCFullYear() + 543).slice(-2);
-    const sh = sheetByKey[key];
-    if (!sh) continue;
+    const beYear = dt.getUTCFullYear() + 543;
+    const key = THAI_MONTHS_SHORT[dt.getUTCMonth()] + String(beYear).slice(-2);
+    const propKey = 'SCHEDULE_SHEET_ID_' + beYear;
+    const sheetId = (props && props.getProperty(propKey)) || SCHEDULE_SHEET_ID;
 
-    if (!gridCache[key]) gridCache[key] = parseScheduleGrid_(sh.getDataRange().getDisplayValues());
-    const parsed = gridCache[key];
+    if (!(sheetId in ssCache)) {
+      try {
+        const ss = SpreadsheetApp.openById(sheetId);
+        ssCache[sheetId] = ss;
+        const map = {};
+        ss.getSheets().forEach(function (sh) {
+          map[sh.getName().replace(/\s+/g, '')] = sh;
+        });
+        sheetMapCache[sheetId] = map;
+      } catch (e) {
+        Logger.log('เปิดชีตตารางงาน (' + sheetId + ') ไม่สำเร็จ: ' + e);
+        ssCache[sheetId] = null;
+        sheetMapCache[sheetId] = {};
+      }
+    }
+
+    const sh = sheetMapCache[sheetId][key];
+    if (!sh) {
+      if (!missingLogged[key]) {
+        missingLogged[key] = true;
+        Logger.log('ไม่พบแท็บ "' + key + '" ในชีตตารางงาน (ตรวจสอบ ' + propKey + ')');
+      }
+      continue;
+    }
+
+    const gKey = sheetId + ':' + key;
+    if (!gridCache[gKey]) gridCache[gKey] = parseScheduleGrid_(sh.getDataRange().getDisplayValues());
+    const parsed = gridCache[gKey];
     const row = parsed.rowsByDay[dt.getUTCDate()];
     if (!row) continue;
 
@@ -1529,7 +1613,7 @@ function getRemoteSha_(headers, deadlineMs) {
 function pushPayloadToGitHub_(payload, deadlineMs) {
   const headers = githubHeaders_();
   const apiUrl = 'https://api.github.com/repos/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/contents/' + GITHUB_FILE_PATH;
-  const json = JSON.stringify(payload, null, 2);
+  const json = JSON.stringify(payload);
   const content = Utilities.base64Encode(json, Utilities.Charset.UTF_8);
   const bytes = Utilities.newBlob(json).getBytes().length;
   if (bytes > 50 * 1024 * 1024) throw new Error('00_MASTER_DATA.json ใหญ่เกินไป (' + bytes + ' bytes)');

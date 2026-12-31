@@ -383,7 +383,7 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.2|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.1.3|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -840,6 +840,111 @@ test('Level 1A: PROJECT_BOARD smart dedupe merges duplicate proj_id rows and cle
   assert.strictEqual(coc[0].due, '2026-11-30');
   assert.strictEqual(coc[0].last_update, '2026-12-12');
   assert.ok(out.metadata.sync.warnings.some(w => w.includes('พบ proj_id ซ้ำใน PROJECT_BOARD: COC-001')));
+});
+
+test('v6.1.3: OT time-range regex extracts patient count, not clock hour, and weekday holiday is not weekend', () => {
+  const header = ['วัน / วันที่', 'งานเช้า (am_work)', 'ยอดเช้า (am_vol)', 'งานบ่าย (pm_work)', 'ยอดบ่าย (pm_vol)',
+    'เวรนอกเวลา (overtime / ot_vol)', 'รวม (ราย)', 'Home Ward / Palliative', 'ปัญหาคอขวด (Issues) & การดำเนินการ (Actions)'];
+  const wDoc = doc('2026-12-25_SYS_Weekly-Work-W52', [
+    para('2026-12-25_SYS_Weekly-Work-W52\n'),
+    table([
+      header,
+      ['จันทร์ 21 ธ.ค. 2569 (2026-12-21)', 'รพ.สต.', '20', 'OPD', '10', 'OPD นอกเวลา (16:30-20:30) 12 ราย', '42', 'N / N', '-'],
+      ['อังคาร 22 ธ.ค. 2569 (2026-12-22)', 'รพ.สต.', '18', 'OPD', '9', 'OPD นอกเวลา (16:30-20:30)', '27', 'N / N', '-'],
+      ['พุธ 23 ธ.ค. 2569 (2026-12-23)', 'รพ.สต.', '15', 'OPD', '8', 'OPD นอกเวลา 9', '32', 'N / N', '-'],
+      ['พฤหัสบดี 24 ธ.ค. 2569 (2026-12-24) — วันหยุดนักขัตฤกษ์', '-', '-', '-', '-', '-', '-', 'N / N', 'หยุดพิเศษ'],
+      ['ศุกร์ 25 ธ.ค. 2569 (2026-12-25)', 'รพ.สต.', '22', 'OPD', '11', '-', '33', 'N / N', '-'],
+      ['เสาร์ 26 ธ.ค. 2569 (2026-12-26)', '-', '-', '-', '-', '-', '-', 'N / N', '-'],
+      ['อาทิตย์ 27 ธ.ค. 2569 (2026-12-27)', '-', '-', '-', '-', '-', '-', 'N / N', '-']
+    ])
+  ]);
+  const env = makeEnv({ docs: {}, base: syntheticBase() });
+  const parsed = env.sandbox.extractWeeklyData_(wDoc, null, []);
+  assert.strictEqual(parsed.schedule[0].ot_volume, '12', 'explicit unit wins over clock hour');
+  assert.strictEqual(parsed.schedule[1].ot_volume, '-', 'clock time without count stays "-"');
+  assert.strictEqual(parsed.schedule[2].ot_volume, '9', 'bare count after stripping times works');
+  assert.strictEqual(parsed.schedule[3].am_work, '-', 'weekday holiday must not become วันหยุดสุดสัปดาห์');
+  assert.strictEqual(parsed.schedule[5].am_work, 'วันหยุดสุดสัปดาห์', 'Saturday still defaults to weekend');
+});
+
+test('v6.1.3: email digest guards placeholder thread_id and dedicated doc keeps rows missing digest_batch', () => {
+  const emailDoc = doc('00_EMAIL_DIGEST_LATEST', [
+    table([
+      ['thread_id', 'date', 'time', 'digest_batch', 'category', 'sender', 'subject', 'summary', 'gmail_url'],
+      ['-', '2026-12-30', '23:45', '', 'action', 'Boss', 'No batch cell', 'late night', 'javascript:alert(1)'],
+      ['abc/def 1', '2026-12-31', '05:00', '2026-12-31', 'news', 'App', 'With id', 'morning', '-']
+    ])
+  ]);
+  const env = makeEnv({ docs: {}, base: syntheticBase() });
+  const emails = env.sandbox.extractEmailDigestFromDoc_(emailDoc, []);
+  assert.strictEqual(emails.length, 2, 'previous-night row without digest_batch retained in dedicated doc');
+  assert.strictEqual(emails[0].gmail_url, 'https://mail.google.com/mail/u/0/#inbox', 'placeholder thread_id and unsafe url fall back to #inbox');
+  assert.strictEqual(emails[1].gmail_url, 'https://mail.google.com/mail/u/0/#all/abc%2Fdef%201', 'thread_id is URL-encoded');
+});
+
+test('v6.1.3: NOTE_INBOX and WATCHLIST defensive normalizers repair shifted/corrupted rows', () => {
+  const master = syntheticMaster();
+  master.body.content.push(table([
+    ['captured', 'source_file', 'origin', 'topic', 'processed', 'links_to', 'doc_url'],
+    ['2026-11-15', 'lumbar CSF 4th year.pdf', 'Lecture slides on lumbar puncture and CSF analysis (CMU)', 'Y', 'Internal medicine', 'https://drive.google.com/file/d/1ABC/view', '-']
+  ]));
+  master.body.content.push(table([
+    ['date_screened', 'ticker', 'market', 'criteria_summary', 'score', 'level', 'status', 'screen_doc_ref'],
+    ['2026-12-02', 'KKP', 'SET', 'P/E<10', '88', 'deep_dived', 'pending_deep_dive', 'https://docs.google.com/document/d/KKP/edit']
+  ]));
+  const env = makeEnv({ docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const out = decodePut(env.calls.puts[0]);
+
+  const repairedNote = out.note_inbox.find(n => n.source_file === 'lumbar CSF 4th year.pdf');
+  assert.ok(repairedNote);
+  assert.strictEqual(repairedNote.origin, 'lecture');
+  assert.strictEqual(repairedNote.topic, 'Lecture slides on lumbar puncture and CSF analysis (CMU)');
+  assert.strictEqual(repairedNote.processed, 'Y');
+  assert.strictEqual(repairedNote.links_to, 'Internal medicine');
+  assert.strictEqual(repairedNote.doc_url, 'https://drive.google.com/file/d/1ABC/view');
+
+  const kkp = out.watchlist.find(w => w.ticker === 'KKP');
+  assert.ok(kkp);
+  assert.strictEqual(kkp.level, 'High');
+  assert.strictEqual(kkp.status, 'deep_dived');
+
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('NOTE_INBOX[lumbar CSF 4th year.pdf]')));
+  assert.ok(out.metadata.sync.warnings.some(w => w.includes('WATCHLIST[KKP]')));
+});
+
+test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indentation)', () => {
+  const env = makeEnv({ docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() }, base: syntheticBase(), weeklyFile });
+  const status = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(status.status, 'ok');
+  const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
+  assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.1.3');
+});
+
+test('v6.1.3: readScheduleSheetWeek_ supports SCHEDULE_SHEET_ID_<BE_YEAR> override', () => {
+  const janSheet = [
+    ['', 'ตารางงานแพทย์ (มกราคม 2570)'],
+    [],
+    ['', '', '', 'เช้า 08.30-12.00 น.', 'บ่าย 13.00-16.30 น.', 'รายชื่อแพทย์'],
+    ['', 'วัน', '', 'ลง รพ.สต.', 'OPD GP', 'นพ.ธนวิชญ์'],
+    ['', '1', 'ศ', 'ธนวิชญ์', 'ธนวิชญ์', '10']
+  ];
+  const env = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    sheets: [{ name: 'ม.ค.70', values: janSheet }],
+    props: { SCHEDULE_SHEET_ID_2570: 'sheet-2570-id' }
+  });
+  // Verify SpreadsheetApp.openById receives the overridden 2570 sheet ID
+  let openedId = '';
+  const origOpen = env.sandbox.SpreadsheetApp.openById;
+  env.sandbox.SpreadsheetApp.openById = id => { openedId = id; return origOpen(id); };
+  const week = env.sandbox.readScheduleSheetWeek_(env.sandbox.parseUtcYmd_('2026-12-28'));
+  assert.strictEqual(openedId, 'sheet-2570-id');
+  assert.deepStrictEqual(Array.from(week['2027-01-01'].am), ['รพ.สต.']);
+  assert.ok(env.calls.logs.some(l => l.includes('ไม่พบแท็บ "ธ.ค.69"')), 'logs warning for missing tab');
 });
 
 if (process.env.FIXTURE_DIR) {
