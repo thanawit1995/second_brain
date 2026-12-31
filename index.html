@@ -13,9 +13,15 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <style>
+  @property --bg-c1 { syntax: '<color>'; inherits: true; initial-value: #d7effe; }
+  @property --bg-c2 { syntax: '<color>'; inherits: true; initial-value: #ebf7fd; }
+  @property --bg-c3 { syntax: '<color>'; inherits: true; initial-value: #ecfaf4; }
   :root {
     color-scheme: light dark;
-    --bg-grad: linear-gradient(160deg, #dff1fd 0%, #eef8fc 32%, #f1fbf7 68%, #f8fafc 100%);
+    --bg-c1: #d7effe;
+    --bg-c2: #ebf7fd;
+    --bg-c3: #ecfaf4;
+    --bg-grad: linear-gradient(160deg, var(--bg-c1) 0%, var(--bg-c2) 44%, var(--bg-c3) 100%);
     --surface: rgba(255, 255, 255, 0.92);
     --surface-solid: #ffffff;
     --surface-soft: rgba(248, 250, 252, 0.94);
@@ -72,13 +78,16 @@
     --gmail-bg: rgba(254,242,242,0.96); --gmail-fg: #991b1b; --gmail-border: #fecaca;
     --toast-bg: #0f172a; --toast-fg: #f8fafc;
     --shimmer-a: rgba(226,232,240,0.65); --shimmer-b: rgba(241,245,249,0.95);
+    --mascot-glow: rgba(56, 189, 248, 0.24);
   }
   :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
   :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
 
   @media (prefers-color-scheme: dark) {
     :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-      --bg-grad: linear-gradient(160deg, #0b1220 0%, #0f172a 48%, #0d1b24 100%);
+      --bg-c1: #091424;
+      --bg-c2: #0d1b2c;
+      --bg-c3: #0b1e24;
       --surface: rgba(22, 32, 50, 0.94);
       --surface-solid: #1e293b;
       --surface-soft: rgba(15, 23, 42, 0.88);
@@ -134,10 +143,13 @@
       --gmail-bg: rgba(127, 29, 29, 0.42); --gmail-fg: #fecaca; --gmail-border: rgba(248, 113, 113, 0.42);
       --toast-bg: #1e293b; --toast-fg: #f8fafc;
       --shimmer-a: rgba(30,41,59,0.85); --shimmer-b: rgba(51,65,85,0.85);
+      --mascot-glow: rgba(56, 189, 248, 0.2);
     }
   }
   :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-    --bg-grad: linear-gradient(160deg, #0b1220 0%, #0f172a 48%, #0d1b24 100%);
+    --bg-c1: #091424;
+    --bg-c2: #0d1b2c;
+    --bg-c3: #0b1e24;
     --surface: rgba(22, 32, 50, 0.94);
     --surface-solid: #1e293b;
     --surface-soft: rgba(15, 23, 42, 0.88);
@@ -193,6 +205,104 @@
     --gmail-bg: rgba(127, 29, 29, 0.42); --gmail-fg: #fecaca; --gmail-border: rgba(248, 113, 113, 0.42);
     --toast-bg: #1e293b; --toast-fg: #f8fafc;
     --shimmer-a: rgba(30,41,59,0.85); --shimmer-b: rgba(51,65,85,0.85);
+    --mascot-glow: rgba(56, 189, 248, 0.2);
+  }
+
+  /* Per-tab page themes (light) */
+  body[data-theme-tab="system"] {
+    --bg-c1: #e5e7ff; --bg-c2: #f0f1ff; --bg-c3: #f7f5ff;
+    --primary: #4f46e5; --primary-dark: #3730a3; --primary-light: #e0e7ff;
+    --primary-grad: linear-gradient(135deg, #4338ca, #6366f1);
+    --focus-ring: #4f46e5; --mascot-glow: rgba(99, 102, 241, 0.24);
+  }
+  body[data-theme-tab="stock"] {
+    --bg-c1: #d7f5ea; --bg-c2: #ebfbf4; --bg-c3: #f5fdf8;
+    --primary: #047857; --primary-dark: #065f46; --primary-light: #d1fae5;
+    --primary-grad: linear-gradient(135deg, #065f46, #059669);
+    --focus-ring: #047857; --mascot-glow: rgba(16, 185, 129, 0.26);
+  }
+  body[data-theme-tab="mail"] {
+    --bg-c1: #ffe4e8; --bg-c2: #fff1f3; --bg-c3: #fff8f5;
+    --primary: #be123c; --primary-dark: #9f1239; --primary-light: #ffe4e6;
+    --primary-grad: linear-gradient(135deg, #9f1239, #e11d48);
+    --focus-ring: #be123c; --mascot-glow: rgba(244, 63, 94, 0.24);
+  }
+  body[data-theme-tab="watchlist"] {
+    --bg-c1: #fef0c7; --bg-c2: #fff8e6; --bg-c3: #fffdf5;
+    --primary: #b45309; --primary-dark: #92400e; --primary-light: #fef3c7;
+    --primary-grad: linear-gradient(135deg, #92400e, #d97706);
+    --focus-ring: #b45309; --mascot-glow: rgba(245, 158, 11, 0.28);
+  }
+  body[data-theme-tab="note"] {
+    --bg-c1: #efe2ff; --bg-c2: #f6f0ff; --bg-c3: #fbf8ff;
+    --primary: #6d28d9; --primary-dark: #5b21b6; --primary-light: #ede9fe;
+    --primary-grad: linear-gradient(135deg, #5b21b6, #7c3aed);
+    --focus-ring: #6d28d9; --mascot-glow: rgba(139, 92, 246, 0.25);
+  }
+
+  /* Per-tab page themes (dark — system preference) */
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="system"] {
+      --bg-c1: #111026; --bg-c2: #161632; --bg-c3: #12182b;
+      --primary: #818cf8; --primary-dark: #a5b4fc; --primary-light: rgba(79, 70, 229, 0.32);
+      --primary-grad: linear-gradient(135deg, #3730a3, #4f46e5);
+      --focus-ring: #818cf8; --mascot-glow: rgba(129, 140, 248, 0.22);
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="stock"] {
+      --bg-c1: #081c18; --bg-c2: #0d2420; --bg-c3: #0b1b1c;
+      --primary: #34d399; --primary-dark: #6ee7b7; --primary-light: rgba(5, 150, 105, 0.3);
+      --primary-grad: linear-gradient(135deg, #065f46, #047857);
+      --focus-ring: #34d399; --mascot-glow: rgba(52, 211, 153, 0.2);
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="mail"] {
+      --bg-c1: #210f17; --bg-c2: #26131c; --bg-c3: #1a121d;
+      --primary: #fb7185; --primary-dark: #fda4af; --primary-light: rgba(225, 29, 72, 0.28);
+      --primary-grad: linear-gradient(135deg, #9f1239, #be123c);
+      --focus-ring: #fb7185; --mascot-glow: rgba(251, 113, 133, 0.2);
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="watchlist"] {
+      --bg-c1: #1f170a; --bg-c2: #241c0f; --bg-c3: #191610;
+      --primary: #fbbf24; --primary-dark: #fcd34d; --primary-light: rgba(217, 119, 6, 0.28);
+      --primary-grad: linear-gradient(135deg, #92400e, #b45309);
+      --focus-ring: #fbbf24; --mascot-glow: rgba(251, 191, 36, 0.2);
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body[data-theme-tab="note"] {
+      --bg-c1: #171026; --bg-c2: #1d1430; --bg-c3: #141426;
+      --primary: #a78bfa; --primary-dark: #c4b5fd; --primary-light: rgba(124, 58, 237, 0.3);
+      --primary-grad: linear-gradient(135deg, #5b21b6, #6d28d9);
+      --focus-ring: #a78bfa; --mascot-glow: rgba(167, 139, 250, 0.22);
+    }
+  }
+  /* Per-tab page themes (dark — explicit toggle) */
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="system"] {
+    --bg-c1: #111026; --bg-c2: #161632; --bg-c3: #12182b;
+    --primary: #818cf8; --primary-dark: #a5b4fc; --primary-light: rgba(79, 70, 229, 0.32);
+    --primary-grad: linear-gradient(135deg, #3730a3, #4f46e5);
+    --focus-ring: #818cf8; --mascot-glow: rgba(129, 140, 248, 0.22);
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="stock"] {
+    --bg-c1: #081c18; --bg-c2: #0d2420; --bg-c3: #0b1b1c;
+    --primary: #34d399; --primary-dark: #6ee7b7; --primary-light: rgba(5, 150, 105, 0.3);
+    --primary-grad: linear-gradient(135deg, #065f46, #047857);
+    --focus-ring: #34d399; --mascot-glow: rgba(52, 211, 153, 0.2);
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="mail"] {
+    --bg-c1: #210f17; --bg-c2: #26131c; --bg-c3: #1a121d;
+    --primary: #fb7185; --primary-dark: #fda4af; --primary-light: rgba(225, 29, 72, 0.28);
+    --primary-grad: linear-gradient(135deg, #9f1239, #be123c);
+    --focus-ring: #fb7185; --mascot-glow: rgba(251, 113, 133, 0.2);
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="watchlist"] {
+    --bg-c1: #1f170a; --bg-c2: #241c0f; --bg-c3: #191610;
+    --primary: #fbbf24; --primary-dark: #fcd34d; --primary-light: rgba(217, 119, 6, 0.28);
+    --primary-grad: linear-gradient(135deg, #92400e, #b45309);
+    --focus-ring: #fbbf24; --mascot-glow: rgba(251, 191, 36, 0.2);
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body[data-theme-tab="note"] {
+    --bg-c1: #171026; --bg-c2: #1d1430; --bg-c3: #141426;
+    --primary: #a78bfa; --primary-dark: #c4b5fd; --primary-light: rgba(124, 58, 237, 0.3);
+    --primary-grad: linear-gradient(135deg, #5b21b6, #6d28d9);
+    --focus-ring: #a78bfa; --mascot-glow: rgba(167, 139, 250, 0.22);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -215,6 +325,7 @@
     z-index: -1;
     pointer-events: none;
     background: var(--bg-grad);
+    transition: --bg-c1 0.45s ease, --bg-c2 0.45s ease, --bg-c3 0.45s ease;
   }
 
   /* Universal high-contrast keyboard focus ring */
@@ -413,9 +524,10 @@
     position: absolute;
     inset: 14% 8% 4%;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(56, 189, 248, 0) 70%);
+    background: radial-gradient(circle, var(--mascot-glow) 0%, transparent 70%);
     pointer-events: none;
     z-index: 0;
+    transition: background 0.45s ease;
   }
   .hero-mascot picture { position: relative; z-index: 1; display: block; line-height: 0; }
   .hero-avatar {
@@ -425,8 +537,24 @@
     transform-origin: 50% 92%;
     filter: drop-shadow(0 8px 16px rgba(15, 76, 129, 0.18));
     margin-bottom: -8px;
-    will-change: transform;
+    will-change: transform, opacity;
   }
+  .mascot-status-dot {
+    position: absolute;
+    right: 6px;
+    bottom: 2px;
+    z-index: 3;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: #10b981;
+    border: 2px solid var(--surface-solid);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    transition: background-color 0.25s ease;
+  }
+  .mascot-status-dot.status-stale,
+  .mascot-status-dot.status-warn { background: #f59e0b; }
+  .mascot-status-dot.status-offline { background: #ef4444; }
   .mascot-sparkle {
     position: absolute;
     z-index: 2;
@@ -445,8 +573,8 @@
     top: 16%;
     left: 2%;
     font-size: 0.66rem;
-    color: #38bdf8;
-    text-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    color: var(--primary);
+    text-shadow: 0 0 8px var(--mascot-glow);
   }
   @media (prefers-reduced-motion: no-preference) {
     .hero-avatar {
@@ -458,6 +586,9 @@
     }
     .hero-mascot.is-cheering .hero-avatar {
       animation: mascotCheer 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .hero-mascot.is-swapping .hero-avatar {
+      animation: mascotOutfitSwap 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1;
     }
     .hero-mascot .mascot-sparkle {
       animation: mascotSparkle 3.2s ease-in-out infinite;
@@ -480,6 +611,11 @@
     76%  { transform: translate3d(0, 1px, 0) rotate(-1.5deg) scale(1.02, 0.98); }
     100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
   }
+  @keyframes mascotOutfitSwap {
+    0%   { opacity: 0.45; transform: translate3d(0, 5px, 0) scale(0.92) rotate(-2deg); }
+    55%  { opacity: 1;    transform: translate3d(0, -5px, 0) scale(1.03) rotate(1.2deg); }
+    100% { opacity: 1;    transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  }
   @keyframes mascotSparkle {
     0%, 100% { opacity: 0.25; transform: translate3d(0, 2px, 0) scale(0.75) rotate(0deg); }
     50%      { opacity: 0.95; transform: translate3d(0, -4px, 0) scale(1.12) rotate(18deg); }
@@ -493,15 +629,21 @@
     .hero-left { gap: 14px; }
     .hero-avatar {
       width: 182px; height: 182px;
-      margin-top: -18px;
-      margin-bottom: -18px;
+      margin-top: -8px;
+      margin-bottom: -14px;
     }
+    .mascot-status-dot { right: 14px; bottom: 0; width: 12px; height: 12px; }
     .mascot-sparkle { font-size: 0.96rem; }
     .mascot-sparkle.s2 { font-size: 0.8rem; }
   }
-  .hero-bubble {
+
+  /* Hero bubble + side popup stack */
+  .hero-bubble-stack {
     flex: 1;
     min-width: 0;
+    position: relative;
+  }
+  .hero-bubble {
     background: var(--surface);
     border: 1px solid var(--card-border);
     border-radius: 18px 18px 18px 4px;
@@ -531,23 +673,249 @@
     gap: 4px;
     white-space: nowrap;
   }
-  .sync-pill-btn {
-    background: transparent;
-    border: 1px solid transparent;
-    font: inherit;
-    color: inherit;
-    padding: 2px 8px;
-    margin-left: -4px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s;
+  .mascot-popup {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    min-height: 100%;
+    z-index: 45;
+    background: var(--surface-solid);
+    border: 1.5px solid var(--primary);
+    border-radius: 16px 16px 16px 4px;
+    padding: 9px 11px;
+    box-shadow: 0 12px 30px rgba(15, 76, 129, 0.22);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    transform-origin: left bottom;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(-8px, 4px, 0) scale(0.94);
+    transition:
+      opacity 0.2s ease,
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.24s;
   }
-  .sync-pill-btn:hover { background: var(--primary-light); border-color: var(--border); }
-  .sync-pill-btn.sync-fresh { color: var(--sync-fresh-fg); font-weight: 700; }
-  .sync-pill-btn.sync-stale { color: var(--sync-stale-fg); background: var(--sync-stale-bg); font-weight: 700; }
-  .sync-pill-btn.sync-offline { color: var(--sync-off-fg); background: var(--sync-off-bg); font-weight: 700; }
+  .mascot-popup::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    bottom: 12px;
+    width: 12px;
+    height: 12px;
+    background: var(--surface-solid);
+    border-left: 1.5px solid var(--primary);
+    border-bottom: 1.5px solid var(--primary);
+    transform: rotate(45deg);
+    border-bottom-left-radius: 2px;
+  }
+  .mascot-popup.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 0.2s ease,
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+  @media (min-width: 768px) {
+    .mascot-popup {
+      right: auto;
+      min-width: 310px;
+      max-width: 440px;
+      padding: 12px 14px;
+    }
+  }
+  .mp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mp-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--primary-dark);
+  }
+  .mp-close {
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    color: var(--muted);
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mp-close:hover { background: var(--primary-light); color: var(--primary-dark); }
+  .mp-status {
+    font-size: 0.74rem;
+    line-height: 1.35;
+    padding: 5px 8px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--text-body);
+    font-weight: 600;
+  }
+  .mp-status.sync-fresh { color: var(--sync-fresh-fg); }
+  .mp-status.sync-stale { color: var(--sync-stale-fg); background: var(--sync-stale-bg); }
+  .mp-status.sync-offline { color: var(--sync-off-fg); background: var(--sync-off-bg); }
+  .mp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-  /* Mobile Sticky Tabs */
+  /* Mobile top-left large title navigation (replaces mobile chip bar) */
+  .mobile-page-nav {
+    display: none;
+    position: relative;
+    min-width: 0;
+  }
+  body.mode-mobile .mobile-page-nav { display: block; }
+  body.mode-desktop .mobile-page-nav { display: none !important; }
+  body.mode-mobile .mobile-nav-wrap { display: none !important; }
+
+  .page-title-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    text-align: left;
+    color: var(--primary-dark);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .page-title-text {
+    display: inline-block;
+    font-size: clamp(1.38rem, 6vw, 1.62rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    color: var(--primary-dark);
+    will-change: transform, opacity;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .page-title-text.is-sliding-next { animation: titleSlideNext 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+    .page-title-text.is-sliding-prev { animation: titleSlidePrev 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+  }
+  @keyframes titleSlideNext {
+    from { opacity: 0.25; transform: translate3d(12px, 0, 0); }
+    to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+  }
+  @keyframes titleSlidePrev {
+    from { opacity: 0.25; transform: translate3d(-12px, 0, 0); }
+    to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+  }
+  .page-title-count {
+    font-size: 0.69rem;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: var(--count-bg);
+    color: var(--primary-dark);
+    line-height: 1.4;
+  }
+  .page-title-chev {
+    font-size: 0.72rem;
+    color: var(--muted);
+    transition: transform 0.2s ease;
+  }
+  .page-title-btn[aria-expanded="true"] .page-title-chev { transform: rotate(180deg); color: var(--primary-dark); }
+  .page-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 5px;
+    padding-left: 1px;
+  }
+  .page-dot {
+    border: none;
+    padding: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+    cursor: pointer;
+    position: relative;
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.28s ease;
+  }
+  .page-dot::after {
+    content: "";
+    position: absolute;
+    inset: -7px -3px;
+  }
+  .page-dot.active {
+    width: 22px;
+    background: var(--primary-grad);
+  }
+  .page-picker-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 70;
+    min-width: 196px;
+    padding: 6px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transform-origin: top left;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s;
+  }
+  .page-picker-menu.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+  }
+  .picker-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-body);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 7px 10px;
+    border-radius: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .picker-item:hover { background: var(--surface-soft); color: var(--primary-dark); }
+  .picker-item.active {
+    background: var(--primary-grad);
+    color: #fff;
+  }
+  .picker-item .count {
+    font-size: 0.7rem;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: var(--count-bg);
+    color: var(--count-fg);
+  }
+  .picker-item.active .count { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+  /* Mobile Sticky Tabs (fallback only when forced desktop isn't active below 960px) */
   .mobile-nav-wrap {
     position: sticky; top: 0; z-index: 40;
     background: var(--surface-nav);
@@ -742,7 +1110,229 @@
   .btn-sm.gmail { background: var(--gmail-bg); color: var(--gmail-fg); border-color: var(--gmail-border); }
   .btn-sm.gmail:hover { filter: brightness(0.96); }
 
-  body.mode-desktop #toggle-all-btn { display: none; }
+  body.mode-desktop #toggle-all-btn,
+  body.mode-desktop #weekly-view-btn { display: none; }
+
+  /* Interactive Weekly Stacked Bar Chart */
+  .wk-chart-wrap {
+    margin-bottom: 10px;
+    padding: 8px 10px 6px;
+    border-radius: 14px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+  }
+  .wk-chart-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 0.67rem;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .wk-legend-items { display: inline-flex; align-items: center; gap: 9px; }
+  .wk-leg-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+  .wk-leg-dot.am { background: #0ea5e9; }
+  .wk-leg-dot.pm { background: #14b8a6; }
+  .wk-leg-dot.ot { background: #f59e0b; }
+  .wk-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    align-items: end;
+    padding: 2px 0;
+  }
+  .wk-bar-col {
+    background: transparent;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    padding: 4px 2px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text);
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+  }
+  .wk-bar-col:hover { background: var(--surface-solid); }
+  .wk-bar-col.is-today { background: var(--today-bg); }
+  .wk-bar-col.is-selected {
+    background: var(--surface-solid);
+    border-color: var(--primary);
+    box-shadow: 0 3px 10px rgba(15, 76, 129, 0.12);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wk-bar-col:active { transform: scale(0.96); }
+  }
+  .wk-bar-val {
+    font-size: 0.69rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--primary-dark);
+  }
+  .wk-bar-val.is-zero { color: var(--muted); font-weight: 600; opacity: 0.65; }
+  .wk-bar-track {
+    height: 76px;
+    width: 100%;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .wk-bar-stack {
+    width: 18px;
+    border-radius: 6px 6px 3px 3px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column-reverse;
+    transform-origin: bottom center;
+  }
+  @media (min-width: 768px) {
+    .wk-bar-track { height: 68px; }
+    .wk-bar-stack { width: 24px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wk-bar-stack { animation: wkBarGrow 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--bi, 0) * 35ms) both; }
+  }
+  @keyframes wkBarGrow {
+    from { transform: scaleY(0.15); opacity: 0.6; }
+    to   { transform: scaleY(1);    opacity: 1; }
+  }
+  .wk-seg.am { background: #0ea5e9; width: 100%; }
+  .wk-seg.pm { background: #14b8a6; width: 100%; }
+  .wk-seg.ot { background: #f59e0b; width: 100%; }
+  .wk-bar-zero {
+    width: 16px;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border);
+    opacity: 0.7;
+  }
+  .wk-bar-day {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-body);
+    line-height: 1.1;
+  }
+  .wk-bar-col.is-today .wk-bar-day,
+  .wk-bar-col.is-selected .wk-bar-day { color: var(--primary-dark); }
+  .wk-bar-date {
+    font-size: 0.6rem;
+    color: var(--muted);
+    line-height: 1;
+  }
+  .wk-dots { display: flex; gap: 3px; height: 5px; align-items: center; }
+  .wk-dot { width: 5px; height: 5px; border-radius: 99px; display: inline-block; }
+  .wk-dot.hw { background: #10b981; }
+  .wk-dot.pal { background: #3b82f6; }
+  .wk-chart-detail {
+    margin-top: 8px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-soft);
+    font-size: 0.75rem;
+    color: var(--text-body);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wk-chart-detail { animation: listFadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  }
+  .wk-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-weight: 800;
+    color: var(--text);
+    font-size: 0.8rem;
+  }
+  .wk-detail-note {
+    margin-top: 3px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    background: var(--surface-soft);
+    font-size: 0.72rem;
+    line-height: 1.42;
+  }
+  body.mode-desktop .wk-chart-detail { display: none; }
+
+  /* Collapsible mobile search/sort/chip drawer */
+  .filter-toggle-btn { display: none; position: relative; }
+  body.mode-mobile .filter-toggle-btn { display: inline-flex; }
+  .filter-toggle-btn.has-active {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+  .filter-toggle-btn.has-active::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--primary);
+    margin-left: 2px;
+  }
+  .active-filter-strip {
+    display: none;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  body.mode-mobile .active-filter-strip.has-items { display: flex; }
+  .af-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filter-drawer { display: block; }
+  body.mode-mobile .filter-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    margin-bottom: 0;
+    transition:
+      grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease,
+      margin-bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.24s;
+  }
+  body.mode-mobile .filter-drawer.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    margin-bottom: 8px;
+    transition:
+      grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.2s ease,
+      margin-bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+  body.mode-mobile .filter-drawer-inner { overflow: hidden; min-height: 0; }
+  body.mode-mobile .filter-drawer-inner > .filter-bar { margin-bottom: 0; padding-top: 2px; }
 
   .filter-bar { margin-bottom: 10px; display: flex; flex-direction: column; gap: 7px; }
   .search-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -895,6 +1485,8 @@
   body.mode-desktop .table-wrap { display: block !important; }
   body.mode-mobile .table-wrap { display: none !important; }
   body.mode-mobile .mobile-list { display: flex !important; }
+  body.mode-mobile #weekly-mobile.is-hidden { display: none !important; }
+  .wk-chart-wrap.is-hidden { display: none !important; }
 
   /* Tags & Badges */
   .tag { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; }
@@ -1230,6 +1822,64 @@
   .dlg-cnt-cell span { font-size: 0.69rem; color: var(--muted); }
   .dlg-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border-soft); }
 
+  /* Compact unified 2x2 KPI Summary Board (mobile mode) */
+  body.mode-mobile .kpi-grid {
+    gap: 1px;
+    background: var(--border-soft);
+    border: 1px solid var(--card-border);
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    margin-bottom: 10px;
+  }
+  body.mode-mobile .kpi-card {
+    position: relative;
+    display: block;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 7px 10px;
+    min-height: 0;
+  }
+  body.mode-mobile .kpi-card.blue  { box-shadow: inset 3px 0 0 #0ea5e9; }
+  body.mode-mobile .kpi-card.teal  { box-shadow: inset 3px 0 0 #10b981; }
+  body.mode-mobile .kpi-card.amber { box-shadow: inset 3px 0 0 #f59e0b; }
+  body.mode-mobile .kpi-card.red   { box-shadow: inset 3px 0 0 #ef4444; }
+  body.mode-mobile .kpi-card .label {
+    padding-right: 30px;
+    font-size: 0.6rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.mode-mobile .kpi-card .value {
+    font-size: clamp(0.95rem, 3.9vw, 1.08rem);
+    line-height: 1.18;
+    margin: 1px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.mode-mobile .kpi-card .sub {
+    font-size: 0.62rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.mode-mobile .kpi-viz {
+    position: absolute;
+    top: 6px;
+    right: 7px;
+    width: 28px;
+    height: 16px;
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  body.mode-mobile .kpi-viz svg { width: 100%; height: 100%; }
+  body.mode-mobile .prog-bar { height: 4px; margin-top: 4px; }
+
   /* Compact Mobile Overrides (< 768px) */
   @media (max-width: 767px) {
     .main-area {
@@ -1239,65 +1889,25 @@
 
     /* Hide duplicate global search on mobile to save vertical space */
     .global-search { display: none; }
-    .topbar { justify-content: flex-end; gap: 4px; margin-bottom: 6px; }
-    .top-actions { gap: 4px; }
+    .topbar { justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 8px; flex-wrap: nowrap; }
+    .top-actions { gap: 4px; flex-shrink: 0; padding-top: 2px; }
     .pill-btn { padding: 4px 9px; font-size: 0.7rem; gap: 3px; line-height: 1.2; }
     .theme-btn { padding: 4px 7px; min-width: 28px; }
 
     .hero-banner { gap: 6px; margin-bottom: 8px; align-items: flex-end; }
     .hero-left { gap: 6px; align-items: flex-end; }
-    .hero-mascot { margin-left: -4px; margin-top: -2px; margin-bottom: -10px; }
+    .hero-mascot { margin-left: -4px; margin-top: 2px; margin-bottom: -10px; }
     .hero-avatar { width: 104px; height: 104px; margin-bottom: 0; }
     .hero-bubble { padding: 8px 10px; border-radius: 14px 14px 14px 4px; }
     .hero-bubble h1 { font-size: 0.92rem; line-height: 1.2; }
     .hero-meta-row { gap: 2px 8px; margin-top: 3px; font-size: 0.7rem; line-height: 1.3; }
     .hero-meta-pill { white-space: normal; }
-    .sync-pill-btn { padding: 1px 6px; margin-left: -2px; font-size: 0.68rem; }
 
     .mobile-nav-wrap { padding: calc(2px + env(safe-area-inset-top, 0px)) 10px 2px; margin: 0 -10px 8px; }
     .nav-tabs { gap: 4px; padding: 3px 2px 4px; }
     .tab-btn { padding: 4px 9px; font-size: 0.71rem; gap: 3px; }
     .tab-btn-inner { gap: 3px; }
     .tab-btn .count { padding: 0 5px; font-size: 0.64rem; }
-
-    .kpi-grid { gap: 8px; margin-bottom: 10px; }
-    .kpi-card {
-      position: relative;
-      display: block;
-      padding: 10px 11px;
-      border-radius: 14px;
-    }
-    .kpi-card .label {
-      padding-right: 42px;
-      font-size: 0.68rem;
-      line-height: 1.25;
-    }
-    .kpi-card .value {
-      font-size: clamp(1rem, 4.2vw, 1.2rem);
-      line-height: 1.2;
-      margin: 3px 0 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .kpi-card .sub {
-      font-size: 0.69rem;
-      line-height: 1.3;
-      white-space: normal;
-      overflow: visible;
-      text-overflow: unset;
-      overflow-wrap: break-word;
-    }
-    .kpi-viz {
-      position: absolute;
-      top: 9px;
-      right: 9px;
-      width: 38px;
-      height: 22px;
-      pointer-events: none;
-      opacity: 0.92;
-    }
-    .kpi-viz svg { width: 100%; height: 100%; }
 
     .card { padding: 11px 12px; border-radius: 16px; margin-bottom: 10px; }
     .card-header { margin-bottom: 8px; gap: 6px; }
@@ -1321,6 +1931,7 @@
   }
   @media (max-width: 359px) {
     .hero-avatar { width: 92px; height: 92px; }
+    .page-title-text { font-size: 1.28rem; }
   }
 
   /* Touch-friendly yet compact target sizing on coarse pointers */
@@ -1331,16 +1942,16 @@
     .clear-x { width: 30px; height: 30px; right: 2px; }
     .search-box input { padding-right: 34px; min-height: 34px; }
     .sort-select { min-height: 32px; }
-    .sync-pill-btn { min-height: 22px; }
     .scroll-top-btn { width: 38px; height: 38px; font-size: 0.95rem; }
   }
 
   /* Reduced motion safeguards */
   @media (prefers-reduced-motion: reduce) {
+    body::before { transition: none !important; }
     .nav-tab-indicator { transition: none !important; }
-    .pill-btn.syncing .spin-icon, .skeleton-shimmer, .hero-avatar, .mascot-sparkle { animation: none !important; }
-    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo, .m-card-expandable, .card-chev { transition: none !important; }
-    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo, .m-card-expandable:active { transform: none !important; }
+    .pill-btn.syncing .spin-icon, .skeleton-shimmer, .hero-avatar, .mascot-sparkle, .wk-bar-stack, .wk-chart-detail, .page-title-text { animation: none !important; }
+    .pill-btn, .btn-sm, .q-btn, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo, .m-card-expandable, .card-chev, .page-dot, .page-title-chev, .wk-bar-col, .mascot-popup, .page-picker-menu, body.mode-mobile .filter-drawer { transition: none !important; }
+    .pill-btn:hover, .q-btn:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo, .m-card-expandable:active, .wk-bar-col:active { transform: none !important; }
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
@@ -1414,6 +2025,29 @@
     <div class="main-inner">
       <!-- Top Utility Bar -->
       <div class="topbar">
+        <div class="mobile-page-nav" id="mobile-page-nav">
+          <button type="button" class="page-title-btn" id="page-title-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-picker-menu" onclick="togglePagePicker()">
+            <span class="page-title-text" id="page-title-text">คลินิก</span>
+            <span class="page-title-count" id="page-title-count">0</span>
+            <span class="page-title-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="page-dots" id="page-dots" role="tablist" aria-label="เลือกหมวดหมู่">
+            <button type="button" class="page-dot active" role="tab" aria-selected="true" aria-label="คลินิก" data-dot-tab="clinic" onclick="switchTab('clinic')"></button>
+            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="ระบบ" data-dot-tab="system" onclick="switchTab('system')"></button>
+            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="หุ้น" data-dot-tab="stock" onclick="switchTab('stock')"></button>
+            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="เมล" data-dot-tab="mail" onclick="switchTab('mail')"></button>
+            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Watchlist" data-dot-tab="watchlist" onclick="switchTab('watchlist')"></button>
+            <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="โน้ต" data-dot-tab="note" onclick="switchTab('note')"></button>
+          </div>
+          <div class="page-picker-menu" id="page-picker-menu" role="menu" aria-label="เมนูหมวดหมู่ทั้งหมด">
+            <button type="button" class="picker-item active" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 คลินิก</span><span class="count" id="pcnt-clinic">0</span></button>
+            <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="switchTab('system');closePagePicker();"><span>🚀 ระบบ</span><span class="count" id="pcnt-system">0</span></button>
+            <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="switchTab('stock');closePagePicker();"><span>📈 หุ้น</span><span class="count" id="pcnt-stock">0</span></button>
+            <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="switchTab('mail');closePagePicker();"><span>📧 เมล</span><span class="count" id="pcnt-mail">0</span></button>
+            <button type="button" class="picker-item" role="menuitem" data-picker-tab="watchlist" onclick="switchTab('watchlist');closePagePicker();"><span>🔭 Watchlist</span><span class="count" id="pcnt-watchlist">0</span></button>
+            <button type="button" class="picker-item" role="menuitem" data-picker-tab="note" onclick="switchTab('note');closePagePicker();"><span>📥 โน้ต</span><span class="count" id="pcnt-note">0</span></button>
+          </div>
+        </div>
         <div class="global-search">
           <span class="gs-icon" aria-hidden="true">🔍</span>
           <input type="text" id="global-search" aria-label="ค้นหาในแท็บปัจจุบัน" placeholder="ค้นหาในแท็บปัจจุบัน (Ctrl + K)..." oninput="syncGlobalSearch(this.value)">
@@ -1432,26 +2066,39 @@
       <!-- Hero Greeting Banner -->
       <section class="hero-banner">
         <div class="hero-left">
-          <button type="button" class="hero-mascot" id="hero-mascot" aria-label="แตะทักทายผู้ช่วยส่วนตัว" onclick="cheerMascot(true)">
+          <button type="button" class="hero-mascot" id="hero-mascot" aria-label="แตะผู้ช่วยส่วนตัวเพื่อดูเวลาอัปเดต" aria-expanded="false" aria-controls="mascot-popup" onclick="toggleMascotPopup()">
             <span class="mascot-sparkle s1" aria-hidden="true">✦</span>
             <span class="mascot-sparkle s2" aria-hidden="true">✧</span>
             <picture>
-              <source type="image/webp" srcset="assets/avatar.webp">
-              <img class="hero-avatar" src="assets/avatar.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="182" height="182" fetchpriority="high" decoding="async">
+              <source id="mascot-src-webp" type="image/webp" srcset="assets/avatar-clinic.webp">
+              <img id="mascot-img" class="hero-avatar" src="assets/avatar-clinic.png" alt="ผู้ช่วยส่วนตัว Second Brain" width="182" height="182" fetchpriority="high" decoding="async">
             </picture>
+            <span class="mascot-status-dot" id="mascot-status-dot" aria-hidden="true"></span>
           </button>
-          <div class="hero-bubble">
-            <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
-            <div class="hero-meta-row">
-              <span class="hero-meta-pill" id="live-date">📅 -</span>
-              <span class="hero-meta-pill" id="live-time">🕒 -</span>
-              <button type="button" class="hero-meta-pill sync-pill-btn" id="header-sub" aria-haspopup="dialog" onclick="openSyncDialog()">🔄 อัปเดต: -</button>
+          <div class="hero-bubble-stack">
+            <div class="hero-bubble">
+              <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
+              <div class="hero-meta-row">
+                <span class="hero-meta-pill" id="live-date">📅 -</span>
+                <span class="hero-meta-pill" id="live-time">🕒 -</span>
+              </div>
+            </div>
+            <div class="mascot-popup" id="mascot-popup" role="dialog" aria-label="สถานะการอัปเดตข้อมูล">
+              <div class="mp-head">
+                <span class="mp-title">สถานะการซิงก์ข้อมูล</span>
+                <button type="button" class="mp-close" aria-label="ปิดกล่องข้อความ" onclick="closeMascotPopup()">✕</button>
+              </div>
+              <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
+              <div class="mp-actions">
+                <button type="button" class="btn-sm primary" onclick="syncData(false);closeMascotPopup();">🔄 ซิงก์ตอนนี้</button>
+                <button type="button" class="btn-sm" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Mobile Sticky Tabs -->
+      <!-- Mobile Sticky Tabs (hidden in mobile mode, kept for desktop-mode fallback on narrow screens) -->
       <div class="mobile-nav-wrap">
         <div class="nav-tabs" id="mobile-nav-tabs" role="tablist" aria-label="หมวดหมู่แดชบอร์ด">
           <span class="nav-tab-indicator" id="nav-tab-indicator" aria-hidden="true"></span>
@@ -1473,14 +2120,16 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title" id="weekly-title">📅 ตารางงานสัปดาห์นี้</h2>
-                <div class="card-sub" id="weekly-sub">Living Weekly Schedule<span class="mobile-only-hint"> • แตะการ์ดวันเพื่อดูสรุป</span></div>
+                <div class="card-sub" id="weekly-sub">Living Weekly Schedule</div>
               </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm" id="toggle-all-btn" aria-expanded="false" onclick="toggleAllWeekly()">📖 ขยายทั้งหมด</button>
+              <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn-sm" id="weekly-view-btn" onclick="toggleWeeklyView()">📋 รายการ</button>
+                <button type="button" class="btn-sm" id="toggle-all-btn" aria-expanded="false" onclick="toggleAllWeekly()" style="display:none;">📖 ขยายทั้งหมด</button>
                 <a class="btn-sm primary" id="weekly-doc-link" href="https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>
               </div>
             </div>
-            <div class="mobile-list" id="weekly-mobile"></div>
+            <div class="wk-chart-wrap" id="weekly-chart"></div>
+            <div class="mobile-list is-hidden" id="weekly-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางงานสัปดาห์นี้" tabindex="0">
               <table>
                 <thead>
@@ -1516,8 +2165,13 @@
           <div class="card" id="clinic-log-card">
             <div class="card-header">
               <h2 class="card-title">📊 ประวัติภาระงานคลินิกรายวัน (Brief Log)</h2>
-              <span class="filter-count" id="clinic-count" aria-live="polite">0 รายการ</span>
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                <span class="filter-count" id="clinic-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="clinic-filter-btn" aria-expanded="false" aria-controls="clinic-filter-drawer" onclick="toggleFilterDrawer('clinic')">🔍 กรอง/เรียง</button>
+              </div>
             </div>
+            <div class="active-filter-strip" id="clinic-active-strip"></div>
+            <div class="filter-drawer" id="clinic-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1535,6 +2189,7 @@
               </div>
               <div class="chip-row" id="clinic-chips" data-chip-tab="clinic"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="clinic-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางประวัติภาระงานคลินิก" tabindex="0">
               <table>
@@ -1552,11 +2207,14 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">🚀 กระดานโครงการพัฒนาระบบปฐมภูมิ (Project Board)</h2>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="system-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="system-filter-btn" aria-expanded="false" aria-controls="system-filter-drawer" onclick="toggleFilterDrawer('system')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary" href="https://docs.google.com/document/d/1GIDMD2eewys27z4-MGpc0leYDUEwSx1tofT6ZjDSLA0/edit" target="_blank" rel="noopener noreferrer">📄 SYS Rolling</a>
               </div>
             </div>
+            <div class="active-filter-strip" id="system-active-strip"></div>
+            <div class="filter-drawer" id="system-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1573,6 +2231,7 @@
               </div>
               <div class="chip-row" id="system-chips" data-chip-tab="system"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="system-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางกระดานโครงการพัฒนาระบบ" tabindex="0">
               <table>
@@ -1589,11 +2248,14 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">📈 ทะเบียนวิเคราะห์หุ้นเชิงลึก (Stock Master)</h2>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="stock-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="stock-filter-btn" aria-expanded="false" aria-controls="stock-filter-drawer" onclick="toggleFilterDrawer('stock')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary" href="https://docs.google.com/document/d/1TNI4IgchHbbEwcVVUuG1Uo_Uwa7VuYqFJA-2Uwqi8ps/edit" target="_blank" rel="noopener noreferrer">📄 Stock Rolling</a>
               </div>
             </div>
+            <div class="active-filter-strip" id="stock-active-strip"></div>
+            <div class="filter-drawer" id="stock-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1610,6 +2272,7 @@
               </div>
               <div class="chip-row" id="stock-chips" data-chip-tab="stock"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="stock-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางวิเคราะห์หุ้นเชิงลึก" tabindex="0">
               <table>
@@ -1629,11 +2292,14 @@
                 <h2 class="card-title">📧 สรุปอีเมลประจำวัน (Email Digest Log)</h2>
                 <div class="card-sub" id="mail-batch-sub">รอบล่าสุด</div>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="mail-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="mail-filter-btn" aria-expanded="false" aria-controls="mail-filter-drawer" onclick="toggleFilterDrawer('mail')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm gmail" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer">✉️ กล่องจดหมาย</a>
               </div>
             </div>
+            <div class="active-filter-strip" id="mail-active-strip"></div>
+            <div class="filter-drawer" id="mail-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1650,6 +2316,7 @@
               </div>
               <div class="chip-row" id="mail-chips" data-chip-tab="mail"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="mail-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางสรุปอีเมลประจำวัน" tabindex="0">
               <table>
@@ -1666,8 +2333,13 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">🔭 รายการหุ้นรอ Deep Dive (Watchlist)</h2>
-              <span class="filter-count" id="watchlist-count" aria-live="polite">0 รายการ</span>
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                <span class="filter-count" id="watchlist-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="watchlist-filter-btn" aria-expanded="false" aria-controls="watchlist-filter-drawer" onclick="toggleFilterDrawer('watchlist')">🔍 กรอง/เรียง</button>
+              </div>
             </div>
+            <div class="active-filter-strip" id="watchlist-active-strip"></div>
+            <div class="filter-drawer" id="watchlist-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1685,6 +2357,7 @@
               </div>
               <div class="chip-row" id="watchlist-chips" data-chip-tab="watchlist"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="watchlist-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตาราง Watchlist" tabindex="0">
               <table>
@@ -1701,11 +2374,14 @@
           <div class="card" id="note-log-card">
             <div class="card-header">
               <h2 class="card-title">📥 คลังโน้ต & เอกสาร (Note Inbox Log)</h2>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="note-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm filter-toggle-btn" id="note-filter-btn" aria-expanded="false" aria-controls="note-filter-drawer" onclick="toggleFilterDrawer('note')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary" href="https://drive.google.com/drive/folders/18ZAUf5D_Zww3smFVIooLC54rP4iKauWL" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
               </div>
             </div>
+            <div class="active-filter-strip" id="note-active-strip"></div>
+            <div class="filter-drawer" id="note-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
@@ -1723,6 +2399,7 @@
               </div>
               <div class="chip-row" id="note-chips" data-chip-tab="note"></div>
             </div>
+            </div></div>
             <div class="mobile-list" id="note-mobile"></div>
             <div class="table-wrap" role="region" aria-label="ตารางคลังโน้ตและเอกสาร" tabindex="0">
               <table>
@@ -1744,7 +2421,7 @@
       </div>
 
       <div class="footer-tools">
-        <div>Second Brain v9.12.0 • Pastel Healthcare UI</div>
+        <div>Second Brain v9.13.0 • Pastel Healthcare UI</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <label class="btn-sm" style="cursor:pointer;">
             📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event)">
@@ -1973,14 +2650,78 @@ function showToast(msg, durationMs = 2800) {
   window._toastTimer = setTimeout(() => { t.classList.remove('is-visible'); }, durationMs);
 }
 
-const MASCOT_CHEERS = [
-  '✨ สวัสดีค่ะหมอธนวิชญ์ พร้อมช่วยจัดระเบียบงานวันนี้ค่ะ!',
-  '📋 แตะที่การ์ดวันในตารางสัปดาห์เพื่อดูสรุปประเด็นได้เลยนะคะ',
-  '🔄 ดึงหน้าจอลงบนมือถือเพื่อซิงก์ข้อมูลล่าสุดได้ทันทีค่ะ',
-  '💪 สู้ๆ นะคะหมอ ทุกอย่างพร้อมอยู่ใน Second Brain แล้วค่ะ!'
-];
-let mascotCheerIdx = 0;
-function cheerMascot(showMessage = false) {
+const TAB_META = {
+  clinic:    { title: 'คลินิก',    webp: 'assets/avatar-clinic.webp',    png: 'assets/avatar-clinic.png' },
+  system:    { title: 'ระบบ',      webp: 'assets/avatar-system.webp',    png: 'assets/avatar-system.png' },
+  stock:     { title: 'หุ้น',      webp: 'assets/avatar-stock.webp',     png: 'assets/avatar-stock.png' },
+  mail:      { title: 'เมล',       webp: 'assets/avatar-mail.webp',      png: 'assets/avatar-mail.png' },
+  watchlist: { title: 'Watchlist', webp: 'assets/avatar-watchlist.webp', png: 'assets/avatar-watchlist.png' },
+  note:      { title: 'โน้ต',      webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
+};
+
+function applyTabTheme(tabId, dir = 0, animate = true) {
+  const meta = TAB_META[tabId] || TAB_META.clinic;
+  if (document.body && document.body.dataset) {
+    document.body.dataset.themeTab = tabId;
+  }
+  const titleEl = document.getElementById('page-title-text');
+  if (titleEl) {
+    titleEl.textContent = meta.title;
+    if (animate && dir !== 0 && !prefersReducedMotion()) {
+      titleEl.classList.remove('is-sliding-next', 'is-sliding-prev');
+      void titleEl.offsetWidth;
+      titleEl.classList.add(dir > 0 ? 'is-sliding-next' : 'is-sliding-prev');
+    }
+  }
+  const cntSrc = document.getElementById('cnt-' + tabId);
+  const ptCnt = document.getElementById('page-title-count');
+  if (ptCnt && cntSrc) ptCnt.textContent = cntSrc.textContent;
+
+  document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
+    const sel = dot.getAttribute('data-dot-tab') === tabId;
+    dot.classList.toggle('active', sel);
+    dot.setAttribute('aria-selected', sel ? 'true' : 'false');
+    dot.setAttribute('tabindex', sel ? '0' : '-1');
+  });
+  document.querySelectorAll('#page-picker-menu .picker-item').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('data-picker-tab') === tabId);
+  });
+
+  const srcWebp = document.getElementById('mascot-src-webp');
+  const img = document.getElementById('mascot-img');
+  const mascotBtn = document.getElementById('hero-mascot');
+  const curWebp = srcWebp ? srcWebp.getAttribute('srcset') : '';
+  if (curWebp !== meta.webp) {
+    if (srcWebp) srcWebp.setAttribute('srcset', meta.webp);
+    if (img) img.setAttribute('src', meta.png);
+    if (mascotBtn && animate && !prefersReducedMotion()) {
+      mascotBtn.classList.remove('is-swapping');
+      void mascotBtn.offsetWidth;
+      mascotBtn.classList.add('is-swapping');
+      clearTimeout(mascotBtn._swapTimer);
+      mascotBtn._swapTimer = setTimeout(() => mascotBtn.classList.remove('is-swapping'), 420);
+    }
+  }
+}
+
+function togglePagePicker() {
+  const menu = document.getElementById('page-picker-menu');
+  const btn = document.getElementById('page-title-btn');
+  if (!menu) return;
+  const open = !menu.classList.contains('is-open');
+  if (open) closeMascotPopup();
+  menu.classList.toggle('is-open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function closePagePicker() {
+  const menu = document.getElementById('page-picker-menu');
+  const btn = document.getElementById('page-title-btn');
+  if (menu) menu.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function cheerMascot() {
   const el = document.getElementById('hero-mascot');
   if (el && !prefersReducedMotion()) {
     el.classList.remove('is-cheering');
@@ -1989,10 +2730,30 @@ function cheerMascot(showMessage = false) {
     clearTimeout(el._cheerTimer);
     el._cheerTimer = setTimeout(() => el.classList.remove('is-cheering'), 680);
   }
-  if (showMessage) {
-    showToast(MASCOT_CHEERS[mascotCheerIdx % MASCOT_CHEERS.length], 2600);
-    mascotCheerIdx++;
-  }
+}
+
+function openMascotPopup() {
+  const popup = document.getElementById('mascot-popup');
+  const btn = document.getElementById('hero-mascot');
+  if (!popup) return;
+  closePagePicker();
+  popup.classList.add('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+}
+
+function closeMascotPopup() {
+  const popup = document.getElementById('mascot-popup');
+  const btn = document.getElementById('hero-mascot');
+  if (popup) popup.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleMascotPopup() {
+  cheerMascot();
+  const popup = document.getElementById('mascot-popup');
+  if (!popup) return;
+  if (popup.classList.contains('is-open')) closeMascotPopup();
+  else openMascotPopup();
 }
 
 function parseBangkokDate(str) {
@@ -2019,28 +2780,40 @@ function formatSyncAge(dt) {
 
 function renderSyncStatus() {
   const el = document.getElementById('header-sub');
-  if (!el) return;
+  const dot = document.getElementById('mascot-status-dot');
   const meta = DB.metadata || {};
   const lastUpdated = meta.last_updated || '-';
   const dt = parseBangkokDate(lastUpdated);
   const age = formatSyncAge(dt);
   const warnings = Array.isArray(meta.sync?.warnings) ? meta.sync.warnings : [];
   const warnSuffix = warnings.length ? ` • ⚠️ ${warnings.length} เตือน` : '';
-  el.classList.remove('sync-fresh', 'sync-stale', 'sync-offline');
+  if (dot) dot.classList.remove('status-stale', 'status-offline', 'status-warn');
+  if (el) el.classList.remove('sync-fresh', 'sync-stale', 'sync-offline');
   if (lastSyncSource === 'cache') {
-    el.classList.add('sync-offline');
-    el.textContent = `📦 แคชออฟไลน์: ${lastUpdated}${warnSuffix}`;
+    if (el) {
+      el.classList.add('sync-offline');
+      el.textContent = `📦 แคชออฟไลน์: ${lastUpdated}${warnSuffix}`;
+    }
+    if (dot) dot.classList.add('status-offline');
   } else if (lastSyncSource === 'import') {
-    el.classList.add('sync-fresh');
-    el.textContent = `📤 นำเข้า: ${lastUpdated}${warnSuffix}`;
+    if (el) {
+      el.classList.add('sync-fresh');
+      el.textContent = `📤 นำเข้า: ${lastUpdated}${warnSuffix}`;
+    }
+    if (dot && warnings.length) dot.classList.add('status-warn');
   } else if (age.hoursOld !== null && age.hoursOld >= 24) {
-    el.classList.add('sync-stale');
-    el.textContent = `⚠️ อัปเดต: ${lastUpdated} (ค้าง ${age.label})${warnSuffix}`;
+    if (el) {
+      el.classList.add('sync-stale');
+      el.textContent = `⚠️ อัปเดต: ${lastUpdated} (ค้าง ${age.label})${warnSuffix}`;
+    }
+    if (dot) dot.classList.add('status-stale');
   } else {
-    el.classList.add('sync-fresh');
-    el.textContent = `🔄 อัปเดต: ${lastUpdated}${age.label ? ' (' + age.label + ')' : ''}${warnSuffix}`;
+    if (el) {
+      el.classList.add('sync-fresh');
+      el.textContent = `🔄 อัปเดต: ${lastUpdated}${age.label ? ' (' + age.label + ')' : ''}${warnSuffix}`;
+    }
+    if (dot && warnings.length) dot.classList.add('status-warn');
   }
-  el.title = 'แตะเพื่อดูรายละเอียดการซิงก์และคำเตือน';
 }
 
 /* ==================== DARK MODE TOGGLE ==================== */
@@ -2406,8 +3179,9 @@ function initTabIndicator() {
 
 function getBoardTargets(panel) {
   if (!panel) return { kpiCards: [], mainCards: [], progFills: [], kpiViz: [] };
+  const kpiSelector = isMobileMode() ? ':scope > .kpi-grid' : ':scope > .kpi-grid > .kpi-card';
   return {
-    kpiCards: Array.from(panel.querySelectorAll(':scope > .kpi-grid > .kpi-card')),
+    kpiCards: Array.from(panel.querySelectorAll(kpiSelector)),
     mainCards: Array.from(panel.querySelectorAll(':scope > .card')).slice(0, 2),
     progFills: Array.from(panel.querySelectorAll(':scope > .kpi-grid .prog-fill')),
     kpiViz: Array.from(panel.querySelectorAll(':scope > .kpi-grid .kpi-viz'))
@@ -2535,7 +3309,12 @@ function settleBoardEntrance(panel, dir, fromDrag) {
   }, Math.max(580, maxEnd + 80));
 }
 
+let lastThemedTab = 'clinic';
 function syncTabControls(tabId) {
+  const fromIdx = TAB_ORDER.indexOf(lastThemedTab);
+  const toIdx = TAB_ORDER.indexOf(tabId);
+  const dir = (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) ? (toIdx > fromIdx ? 1 : -1) : 0;
+  lastThemedTab = tabId;
   document.querySelectorAll('[data-tab]').forEach(b => {
     const isSel = b.getAttribute('data-tab') === tabId;
     b.classList.toggle('active', isSel);
@@ -2552,6 +3331,9 @@ function syncTabControls(tabId) {
   const gs = document.getElementById('global-search');
   if (gs) gs.value = curSearch;
   updateGlobalClear();
+  closeMascotPopup();
+  closePagePicker();
+  applyTabTheme(tabId, dir, dir !== 0);
 }
 
 function clearPanelInlineStyles(panel) {
@@ -2717,9 +3499,15 @@ function hasHorizontalScrollAncestor(el, boundary) {
 function shouldIgnoreSwipeStart(target, touchX) {
   if (!isMobileMode()) return true;
   if (touchX < 12 || touchX > window.innerWidth - 12) return true;
-  if (target && target.closest('input, textarea, select, option, .nav-tabs, .mobile-nav-wrap, .chip-row, dialog')) {
+  if (target && target.closest('.nav-tabs, .mobile-nav-wrap, dialog, #mascot-popup, .page-picker-menu')) {
     return true;
   }
+  const activeEl = document.activeElement;
+  if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && target === activeEl) {
+    return true;
+  }
+  const chipRow = target ? target.closest('.chip-row') : null;
+  if (chipRow && chipRow.scrollWidth > chipRow.clientWidth + 2) return true;
   const tabStage = document.getElementById('tab-stage');
   if (target && tabStage && hasHorizontalScrollAncestor(target, tabStage)) return true;
   return false;
@@ -3032,6 +3820,56 @@ function initMobileSwipe() {
 }
 
 /* ==================== FILTERING, SORTING & EVENT DELEGATION ==================== */
+const DEFAULT_SORTS = {
+  clinic: 'date:desc',
+  system: 'proj_id:asc',
+  stock: 'date_reviewed:desc',
+  mail: 'time:desc',
+  watchlist: 'score:desc',
+  note: 'captured:desc'
+};
+
+function toggleFilterDrawer(tab, forceOpen) {
+  const drawer = document.getElementById(tab + '-filter-drawer');
+  const btn = document.getElementById(tab + '-filter-btn');
+  if (!drawer) return;
+  const open = (typeof forceOpen === 'boolean') ? forceOpen : !drawer.classList.contains('is-open');
+  drawer.classList.toggle('is-open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  syncFilterDrawerUi(tab);
+}
+
+function syncFilterDrawerUi(tab) {
+  const btn = document.getElementById(tab + '-filter-btn');
+  const drawer = document.getElementById(tab + '-filter-drawer');
+  const strip = document.getElementById(tab + '-active-strip');
+  const st = state[tab];
+  if (!st) return;
+  const q = (document.getElementById(tab + '-search')?.value || '').trim();
+  const chip = st.chip || '';
+  const sortVal = st.sortKey + ':' + st.sortDir;
+  const sortChanged = !!(DEFAULT_SORTS[tab] && sortVal !== DEFAULT_SORTS[tab]);
+  const isActive = !!(q || chip || sortChanged);
+  if (btn) btn.classList.toggle('has-active', isActive);
+  if (!strip) return;
+  const isOpen = !!(drawer && drawer.classList.contains('is-open'));
+  if (isOpen || (!q && !chip)) {
+    strip.innerHTML = '';
+    strip.classList.remove('has-items');
+    return;
+  }
+  const pills = [];
+  if (q) {
+    pills.push(`<button type="button" class="af-chip" onclick="clearSearch('${tab}')">🔍 "${esc(q.slice(0, 18))}" ✕</button>`);
+  }
+  if (chip) {
+    const label = chip === '__HW__' ? 'Home Ward' : (chip === '__PAL__' ? 'Palliative' : (chip === '__OT__' ? 'มี OT' : chip.replace(/^[vm]:/, '')));
+    pills.push(`<button type="button" class="af-chip" onclick="setChip('${tab}','')">🏷️ ${esc(label)} ✕</button>`);
+  }
+  strip.innerHTML = pills.join('');
+  strip.classList.add('has-items');
+}
+
 function onFilterInput(tab, fromGlobal = false) {
   const inp = document.getElementById(tab + '-search');
   const clr = document.getElementById(tab + '-clear');
@@ -3042,6 +3880,7 @@ function onFilterInput(tab, fromGlobal = false) {
     if (gs && gs.value !== val) gs.value = val;
     updateGlobalClear();
   }
+  syncFilterDrawerUi(tab);
   clearTimeout(filterTimers[tab]);
   filterTimers[tab] = setTimeout(() => {
     if (state[tab].page) state[tab].page = 1;
@@ -3062,6 +3901,7 @@ function clearSearch(tab) {
   }
   clearTimeout(filterTimers[tab]);
   if (state[tab].page) state[tab].page = 1;
+  syncFilterDrawerUi(tab);
   renderTabList(tab);
   triggerListRefreshAnim(tab);
 }
@@ -3069,6 +3909,7 @@ function clearSearch(tab) {
 function setChip(tab, val) {
   state[tab].chip = (state[tab].chip === val) ? '' : val;
   if (state[tab].page) state[tab].page = 1;
+  syncFilterDrawerUi(tab);
   renderTabChips(tab);
   renderTabList(tab);
   triggerListRefreshAnim(tab);
@@ -3087,6 +3928,7 @@ function resetFilters(tab) {
   clearTimeout(filterTimers[tab]);
   state[tab].chip = '';
   if (state[tab].page) state[tab].page = 1;
+  syncFilterDrawerUi(tab);
   renderTabChips(tab);
   renderTabList(tab);
   triggerListRefreshAnim(tab);
@@ -3099,6 +3941,7 @@ function onSortSelect(tab) {
   state[tab].sortKey = key;
   state[tab].sortDir = dir || 'asc';
   if (state[tab].page) state[tab].page = 1;
+  syncFilterDrawerUi(tab);
   renderTabList(tab);
   triggerListRefreshAnim(tab);
 }
@@ -3117,6 +3960,7 @@ function clickSortHeader(tab, key) {
     if ([...sel.options].some(o => o.value === optVal)) sel.value = optVal;
   }
   if (st.page) st.page = 1;
+  syncFilterDrawerUi(tab);
   renderTabList(tab);
   triggerListRefreshAnim(tab);
 }
@@ -3412,6 +4256,166 @@ function renderSkeletons() {
 }
 
 /* ==================== RENDER CLINIC ==================== */
+let weeklyMobileView = 'chart';
+let selectedWeeklyIdx = null;
+let weeklyDayInitialized = false;
+
+function syncWeeklyViewControls() {
+  const chart = document.getElementById('weekly-chart');
+  const mob = document.getElementById('weekly-mobile');
+  const viewBtn = document.getElementById('weekly-view-btn');
+  const toggleBtn = document.getElementById('toggle-all-btn');
+  const desk = !isMobileMode();
+  if (desk) {
+    if (chart) chart.classList.remove('is-hidden');
+    if (viewBtn) viewBtn.style.display = 'none';
+    if (toggleBtn) toggleBtn.style.display = 'none';
+    return;
+  }
+  const showChart = weeklyMobileView === 'chart';
+  if (chart) chart.classList.toggle('is-hidden', !showChart);
+  if (mob) mob.classList.toggle('is-hidden', showChart);
+  if (viewBtn) {
+    viewBtn.style.display = 'inline-flex';
+    viewBtn.textContent = showChart ? '📋 รายการ' : '📊 กราฟ';
+  }
+  if (toggleBtn) {
+    toggleBtn.style.display = showChart ? 'none' : 'inline-flex';
+  }
+}
+
+function toggleWeeklyView() {
+  weeklyMobileView = weeklyMobileView === 'chart' ? 'list' : 'chart';
+  syncWeeklyViewControls();
+  renderWeekly();
+}
+
+function selectWeeklyChartDay(idx) {
+  if (!isMobileMode()) {
+    selectedWeeklyIdx = idx;
+    document.querySelectorAll('#weekly-chart .wk-bar-col').forEach(btn => {
+      const active = Number(btn.getAttribute('data-wk-idx')) === idx;
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const tr = document.querySelector(`#weekly-tbody tr[data-wk-row="${idx}"]`);
+    if (tr) {
+      if (typeof tr.scrollIntoView === 'function') {
+        tr.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+      }
+      tr.classList.remove('jump-highlight');
+      void tr.offsetWidth;
+      tr.classList.add('jump-highlight');
+      clearTimeout(tr._jumpClearTimer);
+      tr._jumpClearTimer = setTimeout(() => tr.classList.remove('jump-highlight'), 1400);
+    }
+    return;
+  }
+  selectedWeeklyIdx = (selectedWeeklyIdx === idx) ? null : idx;
+  const sched = findWeeklySchedule();
+  const briefMap = {};
+  (DB.brief_log || []).forEach(b => { if (b.date) briefMap[b.date] = b; });
+  renderWeeklyChart(sched, briefMap, getTodayBangkokIso());
+}
+
+function shortThaiWeekday(label, isoDate) {
+  const s = String(label || '');
+  if (/จันทร์|\bจ\./.test(s)) return 'จ.';
+  if (/อังคาร|\bอ\./.test(s)) return 'อ.';
+  if (/พุธ|\bพ\./.test(s)) return 'พ.';
+  if (/พฤหัส|\bพฤ\./.test(s)) return 'พฤ.';
+  if (/ศุกร์|\bศ\./.test(s)) return 'ศ.';
+  if (/เสาร์|\bส\./.test(s)) return 'ส.';
+  if (/อาทิตย์|\bอา\./.test(s)) return 'อา.';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) {
+    const dt = new Date(isoDate + 'T12:00:00+07:00');
+    const en = BKK_WEEKDAY_FMT.format(dt);
+    return BKK_WEEKDAY_TH[en] || '';
+  }
+  return s.slice(0, 2);
+}
+
+function renderWeeklyChart(sched, briefMap, todayIso) {
+  const chart = document.getElementById('weekly-chart');
+  if (!chart) return;
+  if (!sched.length) {
+    chart.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.76rem;padding:10px 0;">ยังไม่มีข้อมูลกราฟสัปดาห์นี้</div>';
+    return;
+  }
+  const rows = sched.map((r, idx) => ({ r, idx, x: resolveWeeklyRow(r, briefMap), isToday: r.date === todayIso }));
+  const maxTotal = Math.max(1, ...rows.map(o => o.x.total));
+  let sumOt = 0;
+  rows.forEach(o => { sumOt += o.x.otVol; });
+
+  if (!weeklyDayInitialized && isMobileMode()) {
+    const todayIdx = rows.findIndex(o => o.isToday);
+    let lastPosIdx = -1;
+    rows.forEach((o, i) => { if (o.x.total > 0) lastPosIdx = i; });
+    selectedWeeklyIdx = todayIdx >= 0 ? todayIdx : (lastPosIdx >= 0 ? lastPosIdx : 0);
+    weeklyDayInitialized = true;
+  }
+  if (selectedWeeklyIdx !== null && (selectedWeeklyIdx < 0 || selectedWeeklyIdx >= rows.length)) {
+    selectedWeeklyIdx = null;
+  }
+
+  const maxBarPx = isMobileMode() ? 72 : 62;
+  const colsHtml = rows.map(o => {
+    const { r, idx, x, isToday } = o;
+    const isSel = selectedWeeklyIdx === idx;
+    const wd = shortThaiWeekday(r.day_label, r.date);
+    const dayNum = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? Number(r.date.slice(8, 10)) : '';
+    let barInner = '<div class="wk-bar-zero"></div>';
+    if (x.total > 0) {
+      const amH = x.amVol > 0 ? Math.max(4, Math.round((x.amVol / maxTotal) * maxBarPx)) : 0;
+      const pmH = x.pmVol > 0 ? Math.max(4, Math.round((x.pmVol / maxTotal) * maxBarPx)) : 0;
+      const otH = x.otVol > 0 ? Math.max(4, Math.round((x.otVol / maxTotal) * maxBarPx)) : 0;
+      barInner = `<div class="wk-bar-stack" style="--bi:${idx}">` +
+        (amH ? `<div class="wk-seg am" style="height:${amH}px"></div>` : '') +
+        (pmH ? `<div class="wk-seg pm" style="height:${pmH}px"></div>` : '') +
+        (otH ? `<div class="wk-seg ot" style="height:${otH}px"></div>` : '') +
+        `</div>`;
+    }
+    const dots = (x.hw || x.pal)
+      ? `${x.hw ? '<span class="wk-dot hw" title="Home Ward"></span>' : ''}${x.pal ? '<span class="wk-dot pal" title="Palliative"></span>' : ''}`
+      : '';
+    return `<button type="button" class="wk-bar-col${isToday ? ' is-today' : ''}${isSel ? ' is-selected' : ''}" data-wk-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}" aria-label="${esc(formatDayLabel(r.day_label || r.date))} รวม ${x.total} ราย" onclick="selectWeeklyChartDay(${idx})">
+      <span class="wk-bar-val${x.total === 0 ? ' is-zero' : ''}">${x.total}</span>
+      <div class="wk-bar-track">${barInner}</div>
+      <span class="wk-bar-day">${esc(wd)}</span>
+      <span class="wk-bar-date">${dayNum || '&nbsp;'}</span>
+      <span class="wk-dots">${dots}</span>
+    </button>`;
+  }).join('');
+
+  let detailHtml = '';
+  if (isMobileMode() && selectedWeeklyIdx !== null && rows[selectedWeeklyIdx]) {
+    const sel = rows[selectedWeeklyIdx];
+    const sx = sel.x;
+    detailHtml = `<div class="wk-chart-detail" id="weekly-chart-detail">
+      <div class="wk-detail-head">
+        <span>${esc(formatDayLabel(sel.r.day_label || sel.r.date))}${sel.isToday ? '<span class="today-badge">วันนี้</span>' : ''}</span>
+        <span class="vol-badge total">รวม ${sx.total} ราย</span>
+      </div>
+      <div class="m-row" style="border-top:none;padding:2px 0;"><span>🌅 เช้า: <b>${esc(sx.amWork)}</b></span><span class="vol-badge">${sx.amVol} ราย</span></div>
+      <div class="m-row" style="padding:2px 0;"><span>🌇 บ่าย: <b>${esc(sx.pmWork)}</b></span><span class="vol-badge">${sx.pmVol} ราย</span></div>
+      ${(sx.otVol > 0 || (sx.overtime !== 'ไม่มี' && sx.overtime !== '-')) ? `<div class="m-row" style="padding:2px 0;"><span>🌙 นอกเวลา: <b>${esc(sx.overtime)}</b></span><span class="vol-badge">${sx.otVol} ราย</span></div>` : ''}
+      ${sx.hw || sx.pal ? `<div class="m-meta" style="margin-top:2px;">${sx.hw ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${sx.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
+      <div class="wk-detail-note"><div class="acc-note-label">💡 สรุปประเด็น & การดำเนินการ</div>${esc(sx.note)}</div>
+    </div>`;
+  }
+
+  chart.innerHTML = `<div class="wk-chart-legend">
+    <span class="wk-legend-items">
+      <span><i class="wk-leg-dot am"></i>เช้า</span>
+      <span><i class="wk-leg-dot pm"></i>บ่าย</span>
+      ${sumOt > 0 ? '<span><i class="wk-leg-dot ot"></i>OT</span>' : ''}
+    </span>
+    <span>แตะแท่งเพื่อดูรายละเอียด</span>
+  </div>
+  <div class="wk-chart-grid">${colsHtml}</div>
+  ${detailHtml}`;
+}
+
 function renderWeekly() {
   const sched = findWeeklySchedule();
   const briefMap = {};
@@ -3432,16 +4436,20 @@ function renderWeekly() {
   const tbody = document.getElementById('weekly-tbody');
   const mob = document.getElementById('weekly-mobile');
   if (!sched.length) {
+    renderWeeklyChart([], briefMap, todayIso);
     if (isDesk) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ยังไม่มีข้อมูลตารางสัปดาห์ปัจจุบัน</td></tr>';
     else mob.innerHTML = '<div class="m-card" style="color:var(--muted);text-align:center;">ยังไม่มีข้อมูลตารางสัปดาห์ปัจจุบัน</div>';
+    syncWeeklyViewControls();
     return;
   }
 
+  renderWeeklyChart(sched, briefMap, todayIso);
+
   if (isDesk) {
-    tbody.innerHTML = sched.map(r => {
+    tbody.innerHTML = sched.map((r, idx) => {
       const x = resolveWeeklyRow(r, briefMap);
       const isToday = r.date === todayIso;
-      return `<tr class="${isToday ? 'today-row' : ''}">
+      return `<tr data-wk-row="${idx}" class="${isToday ? 'today-row' : ''}">
         <td style="white-space:nowrap;font-weight:700;">${esc(formatDayLabel(r.day_label || r.date))}${isToday ? '<span class="today-badge">วันนี้</span>' : ''}</td>
         <td>${esc(x.amWork)}</td>
         <td><span class="vol-badge">${x.amVol}</span></td>
@@ -3475,6 +4483,7 @@ function renderWeekly() {
     }).join('');
     syncWeeklyToggleAllBtn();
   }
+  syncWeeklyViewControls();
 }
 
 function renderWeekly3x3() {
@@ -4100,9 +5109,13 @@ function renderAll() {
   Object.entries(counts).forEach(([k, v]) => {
     const el1 = document.getElementById('cnt-' + k);
     const el2 = document.getElementById('scnt-' + k);
+    const el3 = document.getElementById('pcnt-' + k);
     if (el1) el1.textContent = v;
     if (el2) el2.textContent = v;
+    if (el3) el3.textContent = v;
   });
+  const ptCnt = document.getElementById('page-title-count');
+  if (ptCnt && counts[activeTab] != null) ptCnt.textContent = counts[activeTab];
 
   renderedMode = isMobileMode() ? 'mobile' : 'desktop';
   TAB_ORDER.forEach(t => dirtyTabs.add(t));
@@ -4119,6 +5132,12 @@ function renderAll() {
 function initDelegation() {
   // Sidebar and Mobile tab clicks
   document.addEventListener('click', e => {
+    const mascotEl = e.target.closest('#hero-mascot');
+    const popupEl = e.target.closest('#mascot-popup');
+    if (!mascotEl && !popupEl) closeMascotPopup();
+    const navEl = e.target.closest('#mobile-page-nav');
+    if (!navEl) closePagePicker();
+
     const tabBtn = e.target.closest('[data-tab]');
     if (tabBtn) {
       switchTab(tabBtn.getAttribute('data-tab'));
@@ -4166,6 +5185,7 @@ function initDelegation() {
       if (sysInp) sysInp.value = pid;
       const sysClr = document.getElementById('system-clear');
       if (sysClr) sysClr.style.display = 'inline-flex';
+      syncFilterDrawerUi('system');
       dirtyTabs.add('system');
       switchTab('system');
       const delayMs = (isMobileMode() && !prefersReducedMotion()) ? 330 : 30;
@@ -4195,6 +5215,11 @@ function initDelegation() {
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeMascotPopup();
+      closePagePicker();
+      return;
+    }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const t = e.target;
     if (t && t.matches && t.matches('.m-card-expandable[data-acc-target]')) {
@@ -4202,6 +5227,26 @@ function initDelegation() {
       toggleAccordionTrigger(t);
     }
   });
+
+  // Keyboard ArrowLeft / ArrowRight / Home / End on mobile page dots
+  const pageDots = document.getElementById('page-dots');
+  if (pageDots) {
+    pageDots.addEventListener('keydown', e => {
+      const idx = TAB_ORDER.indexOf(activeTab);
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_ORDER.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = TAB_ORDER.length - 1;
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        const nextTab = TAB_ORDER[nextIdx];
+        switchTab(nextTab);
+        const dot = pageDots.querySelector(`[data-dot-tab="${nextTab}"]`);
+        if (dot) dot.focus();
+      }
+    });
+  }
 
   // Keyboard ArrowLeft / ArrowRight / Home / End on mobile tablist
   const tablist = document.getElementById('mobile-nav-tabs');
@@ -4508,6 +5553,18 @@ function initPullToRefresh() {
   if (!hydrated) renderSkeletons();
 
   positionTabIndicator(activeTab, { instant: true, scroll: false });
+  applyTabTheme(activeTab, 0, false);
+  syncWeeklyViewControls();
+  TAB_ORDER.forEach(t => syncFilterDrawerUi(t));
+  const preloadOutfits = () => {
+    Object.values(TAB_META).forEach(m => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = m.webp;
+    });
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(preloadOutfits, { timeout: 2500 });
+  else setTimeout(preloadOutfits, 1200);
   syncData(true);
 })();
 </script>

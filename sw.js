@@ -1,4 +1,4 @@
-const CACHE_NAME = 'second-brain-v9.12.0';
+const CACHE_NAME = 'second-brain-v9.13.0';
 const DATA_CACHE_KEY = './00_MASTER_DATA.json';
 const ASSETS = [
   './',
@@ -8,6 +8,12 @@ const ASSETS = [
   './assets/sky.jpg',
   './assets/avatar.webp',
   './assets/avatar.png',
+  './assets/avatar-clinic.webp',
+  './assets/avatar-system.webp',
+  './assets/avatar-stock.webp',
+  './assets/avatar-mail.webp',
+  './assets/avatar-watchlist.webp',
+  './assets/avatar-note.webp',
   './icon-192.png',
   './icon-512.png',
   './favicon.png',
