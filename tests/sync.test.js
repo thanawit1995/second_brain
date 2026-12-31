@@ -126,17 +126,19 @@ function makeEnv({
   calendarEvents = {},
   sheets = [],
   fetchPlan = [],
+  priceQuotes = {},
   docsPlan = [],
   lockFree = true,
   props = {}
 }) {
   const INDEX_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';
   const WEEKLY_FOLDER = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';
-  const calls = { docsGet: [], fetch: [], sleeps: [], logs: [], puts: [] };
+  const calls = { docsGet: [], fetch: [], yahooFetch: [], sleeps: [], logs: [], puts: [], emails: [], triggers: [] };
   const store = Object.assign({ GITHUB_TOKEN: 'test-token' }, props);
   let remoteSha = 'sha-1';
   let fetchCount = 0;
   let createdSeq = 0;
+  let trigSeq = 0;
 
   const folders = { [INDEX_ID]: [], [WEEKLY_FOLDER]: [] };
   const makeFile = (id, name, updated, content, parentId) => {
@@ -186,6 +188,20 @@ function makeEnv({
     getAllHeaders: () => headers
   });
 
+  const cellTextOf = c => {
+    const out = [];
+    (c.content || []).forEach(el => {
+      if (!el.paragraph) return;
+      (el.paragraph.elements || []).forEach(pe => {
+        if (pe.textRun) out.push(pe.textRun.content || '');
+      });
+    });
+    return out.join('').trim();
+  };
+  const setCellText = (c, txt) => {
+    c.content = [para(String(txt) + '\n')];
+  };
+
   const sandbox = {
     console,
     Logger: { log: m => calls.logs.push(String(m)) },
@@ -221,6 +237,36 @@ function makeEnv({
     },
     DocumentApp: {
       ParagraphHeading: { HEADING1: 'H1', HEADING2: 'H2' },
+      openById: id => {
+        if (!docs[id]) throw new Error('DocumentApp mock: unknown doc ' + id);
+        const docObj = docs[id];
+        const wrapCell = c => ({ getText: () => cellTextOf(c), setText: v => setCellText(c, v) });
+        const wrapRow = r => ({
+          getNumCells: () => r.tableCells.length,
+          getCell: ci => wrapCell(r.tableCells[ci]),
+          appendTableCell: v => {
+            const nc = cell(v == null ? '' : String(v));
+            r.tableCells.push(nc);
+            return wrapCell(nc);
+          }
+        });
+        const wrapTable = t => ({
+          getNumRows: () => t.tableRows.length,
+          getRow: ri => wrapRow(t.tableRows[ri]),
+          appendTableRow: () => {
+            const nr = { tableCells: [] };
+            t.tableRows.push(nr);
+            return wrapRow(nr);
+          }
+        });
+        return {
+          getId: () => id,
+          getBody: () => ({
+            getTables: () => docObj.body.content.filter(el => el.table).map(el => wrapTable(el.table))
+          }),
+          saveAndClose: () => {}
+        };
+      },
       create: name => {
         const id = 'created-doc-' + (++createdSeq);
         const elements = [];
@@ -280,6 +326,38 @@ function makeEnv({
     },
     UrlFetchApp: {
       fetch: (url, opts) => {
+        const ym = String(url).match(/^https:\/\/query[12]\.finance\.yahoo\.com\/v8\/finance\/chart\/([^?]+)/);
+        if (ym) {
+          const sym = decodeURIComponent(ym[1]).toUpperCase();
+          calls.yahooFetch.push(sym);
+          if (sym in priceQuotes) {
+            const q = priceQuotes[sym];
+            if (typeof q === 'number') return response(q, { chart: { result: null, error: { description: 'HTTP ' + q } } });
+            if (q === null) return response(404, { chart: { result: null, error: { description: 'Not Found' } } });
+            return response(200, {
+              chart: {
+                result: [{
+                  meta: {
+                    regularMarketPrice: q.price,
+                    chartPreviousClose: q.prev || q.price,
+                    currency: q.currency || 'USD',
+                    marketState: q.state || 'REGULAR'
+                  },
+                  indicators: { quote: [{ close: q.closes || [q.prev || q.price, q.price] }] }
+                }]
+              }
+            });
+          }
+          // Default mock quote for existing unit tests (GOOGL, MSFT, OLD, etc.)
+          return response(200, {
+            chart: {
+              result: [{
+                meta: { regularMarketPrice: 100, chartPreviousClose: 98, currency: sym.endsWith('.BK') ? 'THB' : 'USD', marketState: 'REGULAR' },
+                indicators: { quote: [{ close: [98, 100] }] }
+              }]
+            }
+          });
+        }
         fetchCount++;
         calls.fetch.push({ url, method: opts.method });
         const plan = fetchPlan.shift();
@@ -330,7 +408,40 @@ function makeEnv({
       MimeType: { JSON: 'json' },
       createTextOutput: s => ({ setMimeType: () => ({ body: s }) })
     },
-    ScriptApp: { getOAuthToken: () => 'oauth' }
+    MailApp: {
+      sendEmail: (to, subject, body) => { calls.emails.push({ to, subject, body }); }
+    },
+    Session: {
+      getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' })
+    },
+    ScriptApp: {
+      WeekDay: { MONDAY: 'MONDAY' },
+      getOAuthToken: () => 'oauth',
+      getProjectTriggers: () => calls.triggers.slice(),
+      deleteTrigger: t => { calls.triggers = calls.triggers.filter(x => x !== t); },
+      newTrigger: fn => {
+        const rec = {
+          handler: fn,
+          everyMinutes: null,
+          everyDays: null,
+          weekDay: null,
+          hour: null,
+          tz: null,
+          getHandlerFunction: () => rec.handler,
+          getEventType: () => 'CLOCK',
+          getUniqueId: () => 'trig-' + (++trigSeq)
+        };
+        const tb = {
+          everyMinutes: m => { rec.everyMinutes = m; return tb; },
+          everyDays: d => { rec.everyDays = d; return tb; },
+          onWeekDay: wd => { rec.weekDay = wd; return tb; },
+          atHour: h => { rec.hour = h; return tb; },
+          inTimezone: tz => { rec.tz = tz; return tb; },
+          create: () => { calls.triggers.push(rec); return rec; }
+        };
+        return { timeBased: () => tb };
+      }
+    }
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(CODE_PATH, 'utf8'), sandbox, { filename: 'Code.gs' });
@@ -383,7 +494,7 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.1-AutoSync-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.2-AutoSync-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
@@ -926,6 +1037,195 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
   assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.2.0');
+});
+
+test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase() });
+  const r = (t, m, ov) => Array.from(env.sandbox.resolveYahooSymbolCandidates_(t, m, ov));
+  assert.deepStrictEqual(r('NVDA', 'US'), ['NVDA']);
+  assert.deepStrictEqual(r('BRK.B', 'US'), ['BRK-B', 'BRK.B']);
+  assert.deepStrictEqual(r('SCB', 'SET'), ['SCB.BK', 'SCB']);
+  assert.deepStrictEqual(r('MEB', 'mai'), ['MEB.BK', 'MEB']);
+  assert.deepStrictEqual(r('NVDA80', 'DR'), ['NVDA80.BK', 'NVDA80']);
+  assert.deepStrictEqual(r('JEPQ', 'ETF'), ['JEPQ', 'JEPQ.BK']);
+  assert.deepStrictEqual(r('700', 'HK'), ['0700.HK', '700.HK']);
+  assert.deepStrictEqual(r('BTC', 'Crypto'), ['BTC-USD', 'BTC']);
+  assert.deepStrictEqual(r('GOLD', 'Commodity'), ['GC=F']);
+  assert.deepStrictEqual(r('CUSTOM', 'US', { CUSTOM: 'MY.BK' }), ['MY.BK', 'CUSTOM']);
+});
+
+test('v6.2.0: dailyPriceRefresh refreshes all assets and installAllTriggers schedules 04:00 BKK', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    priceQuotes: {
+      GOOGL: { price: 310.5, prev: 300, closes: [300, 310.5], currency: 'USD' },
+      MSFT: { price: 420.25, prev: 410, closes: [410, 420.25], currency: 'USD' }
+    }
+  });
+  env.sandbox.installAllTriggers();
+  env.sandbox.installAllTriggers(); // idempotent check
+  assert.strictEqual(env.calls.triggers.length, 3, 'should have exactly 3 triggers without duplicates');
+  const priceTrig = env.calls.triggers.find(t => t.handler === 'dailyPriceRefresh');
+  assert.ok(priceTrig, 'dailyPriceRefresh trigger created');
+  assert.strictEqual(priceTrig.everyDays, 1);
+  assert.strictEqual(priceTrig.hour, 4);
+  assert.strictEqual(priceTrig.tz, 'Asia/Bangkok');
+
+  const st = env.sandbox.dailyPriceRefresh();
+  assert.strictEqual(st.status, 'ok');
+  assert.strictEqual(st.price_sync.status, 'ok');
+  assert.strictEqual(st.price_sync.ok, 2);
+  assert.strictEqual(st.price_sync.failed, 0);
+  const out = decodePut(env.calls.puts[0]);
+  assert.strictEqual(out.stock_master[0].price_live, 310.5);
+  assert.strictEqual(out.stock_master[0].price_live_chg_pct, 3.5);
+  assert.strictEqual(out.stock_master[0].price_live_currency, 'USD');
+  assert.strictEqual(out.stock_master[0].price_live_status, 'ok');
+  assert.strictEqual(out.watchlist[0].price_live, 420.25);
+});
+
+test('v6.2.0: newly added asset auto-fetches price on regular sync without re-fetching cached assets', () => {
+  const master = syntheticMaster();
+  const env = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    priceQuotes: {
+      GOOGL: { price: 300, prev: 295, closes: [295, 300], currency: 'USD' },
+      MSFT: { price: 400, prev: 395, closes: [395, 400], currency: 'USD' },
+      'SCB.BK': { price: 148.5, prev: 145, closes: [145, 148.5], currency: 'THB' }
+    }
+  });
+  env.sandbox.checkAndSyncToGitHub();
+  env.calls.yahooFetch.length = 0;
+
+  // Simulate adding a brand-new stock SCB (SET) and changing master doc updated timestamp
+  const stockTbl = master.body.content.find(el => el.table && el.table.tableRows[0].tableCells.length === 9);
+  stockTbl.table.tableRows.push({
+    tableCells: ['2026-12-11', 'SCB', 'SCB X', 'SET', 'Bank', 'buy', 'high', 'Div', '-'].map(cell)
+  });
+  env.files[MASTER_ID].getLastUpdated = () => new Date('2026-12-11T10:00:00Z');
+
+  const st2 = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(st2.status, 'ok');
+  assert.deepStrictEqual(env.calls.yahooFetch, ['SCB.BK'], 'only the newly added ticker should be fetched');
+  const out2 = decodePut(env.calls.puts[1]);
+  const scb = out2.stock_master.find(s => s.ticker === 'SCB');
+  assert.strictEqual(scb.price_live, 148.5);
+  assert.strictEqual(scb.price_live_currency, 'THB');
+});
+
+test('v6.2.0: failed price fetch emits explicit warning, error metadata, preserves stale price, and emails alert', () => {
+  const master = syntheticMaster();
+  const env = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    priceQuotes: {
+      GOOGL: { price: 300, prev: 295, closes: [295, 300], currency: 'USD' },
+      MSFT: { price: 400, prev: 395, closes: [395, 400], currency: 'USD' }
+    }
+  });
+  env.sandbox.dailyPriceRefresh();
+  assert.strictEqual(env.calls.emails.length, 0, 'no failure email when all succeed');
+
+  // Now simulate GOOGL returning 404 while MSFT succeeds
+  const env2 = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { ASSET_PRICE_CACHE_V1: env.store.ASSET_PRICE_CACHE_V1 },
+    priceQuotes: {
+      GOOGL: 404,
+      MSFT: { price: 405, prev: 400, closes: [400, 405], currency: 'USD' }
+    }
+  });
+  const st = env2.sandbox.dailyPriceRefresh();
+  assert.strictEqual(st.price_sync.status, 'partial');
+  assert.strictEqual(st.price_sync.failed, 1);
+  assert.strictEqual(st.price_sync.failed_items[0].ticker, 'GOOGL');
+  assert.ok(st.warnings.some(w => w.includes('PRICE_SYNC[GOOGL]')), 'must emit PRICE_SYNC warning');
+  const out = decodePut(env2.calls.puts[0]);
+  assert.strictEqual(out.stock_master[0].price_live, 300, 'stale cached price preserved');
+  assert.strictEqual(out.stock_master[0].price_live_status, 'error');
+  assert.strictEqual(out.stock_master[0].price_live_stale, true);
+  assert.ok(out.stock_master[0].price_live_error.includes('404'));
+  assert.strictEqual(env2.calls.emails.length, 1, 'failure email alert must be sent');
+  assert.ok(env2.calls.emails[0].subject.includes('ซิงก์ราคาสินทรัพย์ไม่สำเร็จ'));
+});
+
+test('v6.2.0: doPost validates token and handles ping, capture_note, capture_clinic upsert, capture_project, and sync_marks', () => {
+  const master = syntheticMaster();
+  const env = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'secret-123' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // Bad token
+  assert.strictEqual(post({ token: 'wrong', action: 'ping' }).ok, false);
+
+  // Ping
+  const ping = post({ token: 'secret-123', action: 'ping' });
+  assert.strictEqual(ping.ok, true);
+  assert.strictEqual(ping.version, '6.2.0');
+
+  // capture_note (7 cols)
+  const noteRes = post({
+    token: 'secret-123',
+    action: 'capture_note',
+    title: 'Shared Paper.pdf',
+    origin: 'web',
+    topic: 'Clinical guideline update',
+    links_to: 'Fammed knowledge',
+    url: 'https://example.com/paper',
+    sync: false
+  });
+  assert.strictEqual(noteRes.ok, true);
+  assert.strictEqual(noteRes.mode, 'appended');
+  const noteTbl = master.body.content.find(el => el.table && el.table.tableRows[0].tableCells.length === 7);
+  const lastNoteRow = noteTbl.table.tableRows[noteTbl.table.tableRows.length - 1];
+  assert.strictEqual(lastNoteRow.tableCells.length, 7);
+
+  // capture_clinic upsert (must preserve existing am_volume on same date 2026-12-02!)
+  const clinicRes = post({
+    token: 'secret-123',
+    action: 'capture_clinic',
+    date: '2026-12-02',
+    pm_work: 'OPD Fammed',
+    pm_volume: '18',
+    sync: true
+  });
+  assert.strictEqual(clinicRes.ok, true);
+  assert.strictEqual(clinicRes.mode, 'updated');
+  assert.strictEqual(clinicRes.synced, true);
+  const out = decodePut(env.calls.puts[0]);
+  const row1202 = out.brief_log.find(r => r.date === '2026-12-02');
+  assert.strictEqual(row1202.am_volume, '25', 'existing morning volume must be preserved on afternoon update');
+  assert.strictEqual(row1202.pm_volume, '18');
+  assert.ok(out.note_inbox.some(n => n.source_file === 'Shared Paper.pdf'));
+
+  // capture_project update + append
+  const projUpd = post({ token: 'secret-123', action: 'capture_project', proj_id: 'HA-001', phase: 'done', sync: false });
+  assert.strictEqual(projUpd.ok, true);
+  assert.strictEqual(projUpd.mode, 'updated');
+  const projAdd = post({ token: 'secret-123', action: 'capture_project', proj_id: 'AI-001', name: 'New AI Tool', phase: 'planning', sync: false });
+  assert.strictEqual(projAdd.ok, true);
+  assert.strictEqual(projAdd.mode, 'appended');
+  const projTbl = master.body.content.find(el => el.table && el.table.tableRows[0].tableCells.length === 11);
+  assert.strictEqual(projTbl.table.tableRows[projTbl.table.tableRows.length - 1].tableCells.length, 11);
+
+  // sync_marks merge
+  const m1 = post({ token: 'secret-123', action: 'sync_marks', mode: 'merge', done: { 'mail:1': 1 }, pins: { 'stock:KKP': 1 } });
+  assert.strictEqual(m1.ok, true);
+  const m2 = post({ token: 'secret-123', action: 'sync_marks', mode: 'merge', done: { 'mail:2': 1 }, pins: {} });
+  assert.strictEqual(m2.marks.done['mail:1'], 1);
+  assert.strictEqual(m2.marks.done['mail:2'], 1);
+  assert.strictEqual(m2.marks.pins['stock:KKP'], 1);
 });
 
 test('v6.1.3: readScheduleSheetWeek_ supports SCHEDULE_SHEET_ID_<BE_YEAR> override', () => {

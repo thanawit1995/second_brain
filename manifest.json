@@ -55,6 +55,22 @@
       "description": "สืบค้นคลังโน้ตและเอกสารทั้งหมด",
       "url": "./index.html#note",
       "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "➕ จดด่วน (Quick Capture)",
+      "short_name": "จดด่วน",
+      "description": "จดโน้ต ยอดคลินิก หรืออัปเดตโปรเจกต์ด่วน",
+      "url": "./index.html?action=capture#today",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
 }

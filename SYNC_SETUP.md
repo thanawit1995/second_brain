@@ -75,7 +75,30 @@
 
 ---
 
-## 4. ทดสอบ Offline บนเครื่อง
+## 4. อัปเกรดเป็น v6.2.0 (Live Asset Price 04:00 น. + Quick Capture `doPost`)
+
+1. **อัปเดต `Code.gs` และ `appsscript.json`**
+   - วาง [Code.gs](Code.gs) และ [appsscript.json](appsscript.json) (เพิ่มสิทธิ์ `script.send_mail` สำหรับอีเมลแจ้งเตือนเมื่อซิงก์ราคาพลาด) ทับของเดิมแล้วกด Save
+2. **ติดตั้ง Trigger ทั้ง 3 ตัว (รันครั้งเดียว)**
+   - เลือกฟังก์ชัน **`installAllTriggers`** → กด **▶ Run** (อนุญาตสิทธิ์ `MailApp` เมื่อระบบถาม)
+   - Trigger ที่จะถูกสร้าง (ตรวจสอบได้ด้วย **`listSyncTriggers`**):
+     1. `checkAndSyncToGitHub` ทุก **10 นาที** (และดึงราคาสินทรัพย์ใหม่ที่ยังไม่มีแคชอัตโนมัติ)
+     2. `createCurrentWeekDoc` ทุก **วันจันทร์ เวลา 06:00–07:00 น.**
+     3. `dailyPriceRefresh` ทุก **วัน เวลา 04:00 น. (`Asia/Bangkok`)** — อัปเดตราคาสินทรัพย์ทั้งหมดใน `stock_master` และ `watchlist`
+3. **ทดสอบดึงราคาทันที (ไม่บังคับ)**
+   - รัน **`forceRefreshPrices`** ใน Apps Script Editor แล้วเช็ค `Execution log`
+   - หากมีสินทรัพย์ชื่อไม่ตรงกับ Yahoo Finance (เช่น ทองคำ คริปโต หรือ DR บางตัว) สามารถเพิ่ม Script Property ชื่อ **`PRICE_SYMBOL_OVERRIDES`** เป็น JSON เช่น `{"GOLD":"GC=F","BTC":"BTC-USD"}`
+   - **การแจ้งเตือนเมื่อซิงก์ราคาไม่สำเร็จ:** ระบบจะเก็บราคาเดิมไว้ (`stale`), แนบ `PRICE_SYNC[...]` ลง `metadata.sync.warnings`, แสดงแถบแจ้งเตือนสีส้มทั้งในหน้า **Today**, **Stock**, **Watchlist** และ **รายละเอียดการซิงก์**, พร้อมส่งอีเมลแจ้งเจ้าของบัญชีอัตโนมัติ (ตั้ง `ALERT_EMAIL` เพื่อระบุอีเมลอื่น, `ALERT_WEBHOOK_URL` สำหรับส่งเข้า Webhook เสริม, หรือ `DISABLE_PRICE_FAILURE_EMAIL=true` หากต้องการปิดอีเมล)
+4. **เปิดใช้งาน Quick Capture & Cross-Device Marks (`doPost`)**
+   - รันฟังก์ชัน **`setupCaptureToken`** ใน Editor แล้วคัดลอกค่า Token จาก Execution Log
+   - กด **Deploy → Manage deployments → Edit (หรือ New deployment) → Web app**:
+     - Execute as: **Me**
+     - Who has access: **Anyone** *(ปลอดภัยด้วย `CAPTURE_TOKEN`)*
+   - คัดลอก **Web App URL** และ **Token** ไปกรอกในปุ่มลอย **`＋` → แท็บ `⚙️ ตั้งค่า`** ในแอป แล้วกด **`🧪 ทดสอบเชื่อมต่อ`**
+
+---
+
+## 5. ทดสอบ Offline บนเครื่อง
 
 ```bash
 node tests/sync.test.js

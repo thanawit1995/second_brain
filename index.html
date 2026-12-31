@@ -1906,7 +1906,7 @@
   .scroll-top-btn {
     position: fixed;
     right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
     z-index: 85;
     width: 42px;
     height: 42px;
@@ -2135,7 +2135,7 @@
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
-    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop { transition-duration: 0.1s !important; }
+    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#capture-dialog, dialog#capture-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop { transition-duration: 0.1s !important; }
   }
 
   /* ==================== v9.16.0: TODAY TAB, COMMAND PALETTE & MARKS ==================== */
@@ -3179,11 +3179,263 @@
   .bl-row-title { font-weight: 700; color: var(--text); }
   .bl-row-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; line-height: 1.35; }
 
+  /* ==================== v9.18.0: LIVE PRICE, QUICK CAPTURE & DETAIL MODAL ==================== */
+  .price-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 11px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-body);
+  }
+  .price-banner.is-ok {
+    background: rgba(16, 185, 129, 0.09);
+    border-color: rgba(16, 185, 129, 0.3);
+    color: var(--sync-fresh-fg);
+  }
+  .price-banner.is-warn {
+    background: var(--sync-stale-bg);
+    border-color: rgba(217, 119, 6, 0.42);
+    color: var(--sync-stale-fg);
+  }
+  .pb-text { flex: 1; min-width: 180px; }
+  .pb-acts { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+  .live-price-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  .live-price-val { font-size: 0.84rem; font-weight: 800; color: var(--primary-dark); }
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .live-pill.is-live { background: rgba(16, 185, 129, 0.16); color: #047857; }
+  .live-pill.is-stale { background: rgba(245, 158, 11, 0.2); color: #b45309; }
+  .live-pill.is-up { background: rgba(16, 185, 129, 0.14); color: #047857; }
+  .live-pill.is-down { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+  .live-pill.is-flat { background: var(--surface-soft); color: var(--muted); }
+  .live-err-line {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--sync-stale-fg);
+    background: var(--sync-stale-bg);
+    border-radius: 7px;
+    padding: 2px 6px;
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  @media (prefers-color-scheme: dark) {
+    .live-pill.is-live, .live-pill.is-up { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
+    .live-pill.is-down { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
+    .live-pill.is-stale { background: rgba(251, 191, 36, 0.22); color: #fde68a; }
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-live,
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-up { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-down { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-stale { background: rgba(251, 191, 36, 0.22); color: #fde68a; }
+
+  /* Quick Capture FAB */
+  .fab-capture {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 86;
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: var(--primary-grad);
+    color: #fff;
+    font-size: 1.38rem;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(15, 76, 129, 0.3);
+    transition: transform 0.16s ease, filter 0.16s ease;
+  }
+  .fab-capture:hover { filter: brightness(1.08); transform: translateY(-2px); }
+  .fab-capture:active { transform: scale(0.94); }
+  .fab-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    border: 2px solid var(--surface-solid);
+    font-size: 0.64rem;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .fab-badge.is-visible { display: inline-flex; }
+
+  /* Native dialogs: Quick Capture & Detail Modal */
+  dialog#capture-dialog,
+  dialog#detail-dialog {
+    margin: auto;
+    width: min(94vw, 540px);
+    max-height: 86vh;
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 0;
+    background: var(--surface-solid);
+    color: var(--text);
+    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.32);
+    overflow: hidden;
+    flex-direction: column;
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+    transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.22s allow-discrete, display 0.22s allow-discrete;
+  }
+  dialog#capture-dialog[open],
+  dialog#detail-dialog[open] { display: flex; }
+  dialog#capture-dialog[open]:where(:not([data-closing])),
+  dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 1; transform: translateY(0) scale(1); }
+  @starting-style {
+    dialog#capture-dialog[open]:where(:not([data-closing])),
+    dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 0; transform: translateY(10px) scale(0.96); }
+  }
+  dialog#capture-dialog::backdrop,
+  dialog#detail-dialog::backdrop {
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition: background-color 0.22s ease, backdrop-filter 0.22s ease, overlay 0.22s allow-discrete, display 0.22s allow-discrete;
+  }
+  dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+  dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(3px);
+  }
+  @starting-style {
+    dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+    dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: rgba(15, 23, 42, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+  dialog#capture-dialog .dlg-body,
+  dialog#detail-dialog .dlg-body {
+    overflow-y: auto;
+    flex: 1;
+    overscroll-behavior: contain;
+  }
+
+  .cap-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .cap-tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-body);
+    border-radius: 10px;
+    padding: 6px 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cap-tab-btn.active {
+    background: var(--primary-grad);
+    color: #fff;
+    border-color: transparent;
+  }
+  .is-hidden { display: none !important; }
+  .cap-form { display: flex; flex-direction: column; gap: 8px; }
+  .cap-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .cap-field > span { font-size: 0.72rem; font-weight: 700; color: var(--text-body); }
+  .cap-field input,
+  .cap-field select,
+  .cap-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.8rem;
+  }
+  .cap-field input:focus,
+  .cap-field select:focus,
+  .cap-field textarea:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+    background: var(--surface-solid);
+  }
+  .cap-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cap-checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; font-weight: 600; color: var(--text-body); }
+  .cap-checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .cap-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+  .cap-hint { font-size: 0.71rem; color: var(--muted); line-height: 1.4; margin: 0; }
+  .cap-sep { border-top: 1px solid var(--border-soft); margin: 4px 0; }
+  .cap-status { display: none; padding: 7px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; margin-bottom: 8px; line-height: 1.35; }
+  .cap-status.is-show { display: block; }
+  .cap-status.is-ok { background: rgba(16, 185, 129, 0.12); color: var(--sync-fresh-fg); border: 1px solid rgba(16, 185, 129, 0.3); }
+  .cap-status.is-warn { background: var(--sync-stale-bg); color: var(--sync-stale-fg); border: 1px solid rgba(217, 119, 6, 0.35); }
+  .cap-status.is-err { background: var(--sync-off-bg); color: var(--sync-off-fg); border: 1px solid rgba(220, 38, 38, 0.35); }
+  .cap-queue-box {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--sync-stale-bg);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+  }
+  .cap-queue-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.74rem; font-weight: 800; color: var(--sync-stale-fg); margin-bottom: 6px; }
+  .cap-queue-list { display: flex; flex-direction: column; gap: 4px; }
+  .cap-queue-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.73rem; background: var(--surface-solid); padding: 4px 8px; border-radius: 8px; }
+  .cap-queue-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .det-section {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    margin-top: 8px;
+    font-size: 0.79rem;
+    line-height: 1.48;
+  }
+  .det-section p { margin: 3px 0 0; }
+
   /* Print-to-PDF Report Stylesheet */
   @media print {
     body { background: #fff !important; color: #0f172a !important; }
     .bg-stage, .ambient-sky, .sidebar, .mobile-nav-wrap, .hero-mascot,
-    .mobile-page-nav, .footer-tools, .scroll-top-btn, .toast,
+    .mobile-page-nav, .footer-tools, .scroll-top-btn, .fab-capture, .toast,
     .ptr-indicator, dialog, .filter-bar, .filter-drawer, .active-filter-strip,
     .pagination, .btn-sm, .pin-btn, .done-btn, .backlink-btn, .analytics-tabs,
     .mascot-popup, .hm-detail { display: none !important; }
@@ -3555,6 +3807,7 @@
                 <a class="btn-sm primary" href="https://docs.google.com/document/d/1TNI4IgchHbbEwcVVUuG1Uo_Uwa7VuYqFJA-2Uwqi8ps/edit" target="_blank" rel="noopener noreferrer">📄 Stock Rolling</a>
               </div>
             </div>
+            <div id="stock-price-banner" class="price-banner is-info"></div>
             <div class="active-filter-strip" id="stock-active-strip"></div>
             <div class="filter-drawer" id="stock-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
@@ -3644,6 +3897,7 @@
                 <button type="button" class="btn-sm filter-toggle-btn" id="watchlist-filter-btn" aria-expanded="false" aria-controls="watchlist-filter-drawer" onclick="toggleFilterDrawer('watchlist')">🔍 กรอง/เรียง</button>
               </div>
             </div>
+            <div id="watchlist-price-banner" class="price-banner is-info"></div>
             <div class="active-filter-strip" id="watchlist-active-strip"></div>
             <div class="filter-drawer" id="watchlist-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
@@ -3732,13 +3986,17 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.17.0 • Pastel Healthcare UI</span>
+        <span>Second Brain v9.18.0 • Pastel Healthcare UI</span>
       </footer>
     </div>
   </main>
 </div>
 
 <button type="button" class="scroll-top-btn" id="scroll-top-btn" aria-label="เลื่อนกลับขึ้นด้านบนสุด" title="กลับขึ้นด้านบน" onclick="scrollToTop()">↑</button>
+<button type="button" class="fab-capture" id="capture-fab" aria-label="จดด่วน (Quick Capture)" title="จดด่วน" onclick="openCaptureDialog('note')">
+  <span aria-hidden="true">＋</span>
+  <span class="fab-badge" id="capture-queue-badge" aria-live="polite">0</span>
+</button>
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -3785,6 +4043,135 @@
     <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeBacklinkDialog()">✕ ปิด</button>
   </div>
   <div class="dlg-body" id="backlink-dialog-body"></div>
+</dialog>
+
+<dialog id="capture-dialog" closedby="any" aria-labelledby="capture-dialog-title">
+  <div class="dlg-header">
+    <h2 id="capture-dialog-title">➕ จดด่วน &amp; เชื่อมต่อ (Quick Capture)</h2>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeCaptureDialog()">✕ ปิด</button>
+  </div>
+  <div class="dlg-body">
+    <div class="cap-tabs" role="tablist" aria-label="เลือกประเภทการบันทึก">
+      <button type="button" class="cap-tab-btn active" role="tab" aria-selected="true" data-cap-tab="note">📥 โน้ต</button>
+      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="clinic">🏥 คลินิก</button>
+      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="project" title="อัปเดตโครงการ">🚀 ระบบ</button>
+      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="settings">⚙️ ตั้งค่า</button>
+    </div>
+    <div id="cap-status" class="cap-status" role="status" aria-live="polite"></div>
+    <div id="cap-queue-box" class="cap-queue-box is-hidden"></div>
+
+    <div id="cap-pane-note" class="cap-form">
+      <label class="cap-field"><span>ชื่อเรื่อง / ชื่อไฟล์</span><input type="text" id="cap-note-title" placeholder="เช่น CPG เบาหวาน 2027 หรือบทความน่าสนใจ"></label>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>แหล่งที่มา (Origin)</span>
+          <select id="cap-note-origin">
+            <option value="quick">quick</option>
+            <option value="web">web</option>
+            <option value="notability">notability</option>
+            <option value="lecture">lecture</option>
+            <option value="literature">literature</option>
+          </select>
+        </label>
+        <label class="cap-field"><span>คลังปลายทาง (Links to)</span>
+          <input type="text" id="cap-note-dest" list="cap-note-dest-list" placeholder="เช่น Fammed knowledge">
+          <datalist id="cap-note-dest-list"></datalist>
+        </label>
+      </div>
+      <label class="cap-field"><span>หัวข้อ / สรุปสั้นๆ</span><textarea id="cap-note-topic" rows="2" placeholder="สรุปประเด็นสำคัญที่อยากเก็บไว้..."></textarea></label>
+      <label class="cap-field"><span>ลิงก์ URL (ถ้ามี)</span><input type="url" id="cap-note-url" placeholder="https://..."></label>
+      <div class="cap-actions">
+        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('note')">📤 บันทึก &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="submitQuickCapture('note', { queueOnly: true })">⏳ เก็บคิว</button>
+        <button type="button" class="btn-sm" onclick="copyCaptureAsText('note')">📋 คัดลอก</button>
+      </div>
+    </div>
+
+    <div id="cap-pane-clinic" class="cap-form is-hidden">
+      <div class="cap-row-2">
+        <label class="cap-field"><span>วันที่</span><input type="date" id="cap-clinic-date"></label>
+        <label class="cap-field"><span>ลิงก์โปรเจกต์</span><input type="text" id="cap-clinic-proj" list="cap-proj-datalist" placeholder="เช่น HA-001"></label>
+      </div>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>งานเช้า</span><input type="text" id="cap-clinic-am-work" placeholder="เช่น รพ.สต.บ้านสวน"></label>
+        <label class="cap-field"><span>ยอดเช้า (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-am-vol" placeholder="0"></label>
+      </div>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>งานบ่าย</span><input type="text" id="cap-clinic-pm-work" placeholder="เช่น OPD Fammed"></label>
+        <label class="cap-field"><span>ยอดบ่าย (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-pm-vol" placeholder="0"></label>
+      </div>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>นอกเวลา (OT)</span><input type="text" id="cap-clinic-ot" placeholder="เช่น คลินิกนอกเวลา"></label>
+        <label class="cap-field"><span>ยอด OT (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-ot-vol" placeholder="0"></label>
+      </div>
+      <div class="cap-checks">
+        <label><input type="checkbox" id="cap-clinic-hw"> 🏠 Home Ward</label>
+        <label><input type="checkbox" id="cap-clinic-pal"> 🕊️ Palliative</label>
+      </div>
+      <label class="cap-field"><span>ประเด็น / ปัญหา</span><input type="text" id="cap-clinic-issue" placeholder="ระบุปัญหาหน้างาน (ถ้ามี)"></label>
+      <label class="cap-field"><span>การดำเนินการ</span><input type="text" id="cap-clinic-action" placeholder="สิ่งที่ดำเนินการหรือส่งต่อ"></label>
+      <p class="cap-hint">💡 ระบบจะรวม (Upsert) เฉพาะช่องที่กรอกลงวันเดียวกัน ไม่ทับยอดเช้าเดิมที่มีอยู่แล้ว</p>
+      <div class="cap-actions">
+        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('clinic')">📤 บันทึก &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="submitQuickCapture('clinic', { queueOnly: true })">⏳ เก็บคิว</button>
+        <button type="button" class="btn-sm" onclick="copyCaptureAsText('clinic')">📋 คัดลอก</button>
+      </div>
+    </div>
+
+    <div id="cap-pane-project" class="cap-form is-hidden">
+      <div class="cap-row-2">
+        <label class="cap-field"><span>รหัสโครงการ *</span><input type="text" id="cap-proj-id" list="cap-proj-datalist" placeholder="เช่น HA-001"></label>
+        <label class="cap-field"><span>Phase</span>
+          <select id="cap-proj-phase">
+            <option value="">(คงค่าเดิม)</option>
+            <option value="planning">planning</option>
+            <option value="in-progress">in-progress</option>
+            <option value="done">done</option>
+          </select>
+        </label>
+      </div>
+      <datalist id="cap-proj-datalist"></datalist>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>ชื่อโครงการ (กรณีสร้างใหม่)</span><input type="text" id="cap-proj-name" placeholder="เว้นว่างได้หากอัปเดตตัวเดิม"></label>
+        <label class="cap-field"><span>กำหนดส่ง (Due)</span><input type="date" id="cap-proj-due"></label>
+      </div>
+      <label class="cap-field"><span>Blocker</span><input type="text" id="cap-proj-blocker" placeholder="อุปสรรคที่ติดขัด (เว้นว่างเพื่อคงค่าเดิม)"></label>
+      <label class="cap-field"><span>Next Action</span><input type="text" id="cap-proj-next" placeholder="ขั้นตอนถัดไป"></label>
+      <div class="cap-actions">
+        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('project')">📤 อัปเดต &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="submitQuickCapture('project', { queueOnly: true })">⏳ เก็บคิว</button>
+        <button type="button" class="btn-sm" onclick="copyCaptureAsText('project')">📋 คัดลอก</button>
+      </div>
+    </div>
+
+    <div id="cap-pane-settings" class="cap-form is-hidden">
+      <p class="cap-hint">เชื่อมต่อกับ Google Apps Script Web App (<code>Code.gs</code> v6.2.0) เพื่อบันทึกกลับเข้า <code>00_MASTER_LOG_DB</code>, สั่งอัปเดตราคาทันที และซิงก์หมุด/ติ๊กเสร็จข้ามเครื่อง</p>
+      <label class="cap-field"><span>Apps Script Web App URL</span><input type="url" id="cap-cfg-url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label class="cap-field"><span>CAPTURE_TOKEN</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัสจากฟังก์ชัน setupCaptureToken()"></label>
+      <div class="cap-actions">
+        <button type="button" class="btn-sm primary" onclick="saveCaptureCfg()">💾 บันทึก</button>
+        <button type="button" class="btn-sm" onclick="testCaptureConnection()">🧪 ทดสอบเชื่อมต่อ</button>
+        <button type="button" class="btn-sm" onclick="triggerRemotePriceRefresh()">📈 อัปเดตราคาตอนนี้</button>
+      </div>
+      <div class="cap-sep"></div>
+      <div style="font-size:0.74rem;font-weight:700;color:var(--text-body);">☁️ ซิงก์หมุดปัก &amp; รายการติ๊กเสร็จข้ามเครื่อง</div>
+      <div class="cap-actions">
+        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ รวมข้อมูล (Merge)</button>
+        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('pull')">⬇️ ดึงจาก Cloud</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="detail-dialog" closedby="any" aria-labelledby="detail-dialog-title">
+  <div class="dlg-header">
+    <h2 id="detail-dialog-title">👁️ รายละเอียด</h2>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeDetailDialog()">✕ ปิด</button>
+  </div>
+  <div class="dlg-body" id="detail-dialog-body"></div>
+  <div class="dlg-footer">
+    <button type="button" class="btn-sm" onclick="copyCurrentDetailPrompt()">✨ คัดลอกบริบทถาม Gemini</button>
+    <a class="btn-sm primary is-hidden" id="detail-doc-link" href="#" target="_blank" rel="noopener noreferrer">📄 เปิดเอกสารต้นฉบับ</a>
+  </div>
 </dialog>
 
 <script>
@@ -4617,8 +5004,24 @@ function openSyncDialog() {
     weekly_days: findWeeklySchedule().length
   };
   const warnings = Array.isArray(sync.warnings) ? sync.warnings : [];
+  const priceSync = sync.price_sync || null;
   const age = formatSyncAge(parseBangkokDate(meta.last_updated));
   const sourceLabel = lastSyncSource === 'live' ? 'ออนไลน์ (GitHub Live)' : (lastSyncSource === 'cache' ? 'แคชออฟไลน์ (Offline)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด'));
+  const priceFailed = priceSync && Array.isArray(priceSync.failed_items) ? priceSync.failed_items : [];
+
+  const priceBlock = priceSync
+    ? `<div class="${priceFailed.length ? 'dlg-warn-box' : 'dlg-ok-box'}">
+        <div style="font-weight:800;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>${priceFailed.length ? `⚠️ ราคาสินทรัพย์ (สำเร็จ ${priceSync.ok}/${priceSync.total}, พลาด ${priceSync.failed})` : `📈 ราคาสินทรัพย์ (ซิงก์ครบ ${priceSync.ok}/${priceSync.total} ตัว)`}</span>
+          ${isCaptureConfigured() ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตตอนนี้</button>` : ''}
+        </div>
+        <div style="font-size:0.74rem;opacity:0.9;">อัปเดตล่าสุด: ${esc(priceSync.updated_at || '-')} • ตารางอัตโนมัติ: ${esc(priceSync.schedule || 'ทุกวัน 04:00 น. (Asia/Bangkok)')}</div>
+        ${priceFailed.length ? `<ul class="dlg-warn-list" style="margin-top:5px;">${priceFailed.map(f => `<li><b>${esc(f.ticker)}</b> (${esc(f.market || '-')}): ${esc(f.error || 'ดึงไม่สำเร็จ')}${f.tried && f.tried.length ? ` [ลอง: ${esc(f.tried.join(', '))}]` : ''}</li>`).join('')}</ul>` : ''}
+      </div>`
+    : `<div class="dlg-ok-box" style="background:var(--surface-soft);border-color:var(--border);color:var(--text-body);">
+        <div style="font-weight:700;">📈 ราคาสินทรัพย์ (ตั้งเวลาอัตโนมัติ 04:00 น.)</div>
+        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ยังไม่มีข้อมูลราคาจาก Code.gs v6.2.0 — หลัง Deploy และรัน <code>installAllTriggers()</code> ราคาจะอัปเดตทุกวันเวลา 04:00 น.</div>
+      </div>`;
 
   body.innerHTML = `
     <dl class="dlg-kv">
@@ -4642,6 +5045,7 @@ function openSyncDialog() {
         <div class="dlg-cnt-cell"><strong>${counts.note_inbox ?? 0}</strong><span>Notes</span></div>
       </div>
     </div>
+    ${priceBlock}
     ${warnings.length
       ? `<div class="dlg-warn-box"><div style="font-weight:800;margin-bottom:4px;">⚠️ คำเตือนจากระบบซิงก์ (${warnings.length})</div><ul class="dlg-warn-list">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
       : `<div class="dlg-ok-box">✅ ไม่พบคำเตือนจากการซิงก์รอบล่าสุด</div>`
@@ -4650,8 +5054,517 @@ function openSyncDialog() {
   openAnimatedDialog(dialog, 'sync');
 }
 
+/* ==================== v9.18.0: QUICK CAPTURE, OFFLINE QUEUE, MARKS SYNC & DETAIL MODAL ==================== */
+const SB_CAPTURE_CFG_KEY = 'sb_capture_cfg_v1';
+const SB_CAPTURE_QUEUE_KEY = 'sb_capture_queue_v1';
+let captureCfg = { url: '', token: '' };
+let captureQueue = [];
+let captureMode = 'note';
+let _currentDetailPrompt = '';
+
+function loadCaptureState() {
+  try {
+    const rawCfg = localStorage.getItem(SB_CAPTURE_CFG_KEY);
+    if (rawCfg) {
+      const p = JSON.parse(rawCfg);
+      if (p && typeof p === 'object') captureCfg = { url: String(p.url || '').trim(), token: String(p.token || '').trim() };
+    }
+  } catch (e) {}
+  try {
+    const rawQ = localStorage.getItem(SB_CAPTURE_QUEUE_KEY);
+    if (rawQ) {
+      const q = JSON.parse(rawQ);
+      captureQueue = Array.isArray(q) ? q : [];
+    } else captureQueue = [];
+  } catch (e) { captureQueue = []; }
+}
+
+function saveCaptureCfg() {
+  const urlEl = document.getElementById('cap-cfg-url');
+  const tokEl = document.getElementById('cap-cfg-token');
+  captureCfg = {
+    url: urlEl ? urlEl.value.trim() : captureCfg.url,
+    token: tokEl ? tokEl.value.trim() : captureCfg.token
+  };
+  try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
+  setCaptureStatus('ok', isCaptureConfigured() ? '✅ บันทึกการตั้งค่า Web App แล้ว' : '⚠️ ล้างค่าแล้ว — กรอก URL และ Token ให้ครบเพื่อเชื่อมต่อ Apps Script');
+  renderPriceBannerHtml('stock-price-banner');
+  renderPriceBannerHtml('watchlist-price-banner');
+}
+
+function saveCaptureQueue() {
+  try { localStorage.setItem(SB_CAPTURE_QUEUE_KEY, JSON.stringify(captureQueue)); } catch (e) {}
+  updateCaptureFabBadge();
+  renderCaptureQueue();
+}
+
+function isCaptureConfigured() {
+  return Boolean(captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url) && captureCfg.token);
+}
+
+function updateCaptureFabBadge() {
+  const badge = document.getElementById('capture-queue-badge');
+  if (!badge) return;
+  const n = captureQueue.length;
+  badge.textContent = n > 9 ? '9+' : String(n);
+  badge.classList.toggle('is-visible', n > 0);
+}
+
+function setCaptureStatus(type, msg) {
+  const el = document.getElementById('cap-status');
+  if (!el) return;
+  if (!msg) { el.className = 'cap-status'; el.textContent = ''; return; }
+  el.className = 'cap-status is-show is-' + type;
+  el.textContent = msg;
+}
+
+function setCaptureMode(mode) {
+  captureMode = ['note', 'clinic', 'project', 'settings'].includes(mode) ? mode : 'note';
+  document.querySelectorAll('[data-cap-tab]').forEach(btn => {
+    const act = btn.getAttribute('data-cap-tab') === captureMode;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  });
+  ['note', 'clinic', 'project', 'settings'].forEach(m => {
+    const pane = document.getElementById('cap-pane-' + m);
+    if (pane) pane.classList.toggle('is-hidden', m !== captureMode);
+  });
+  if (captureMode === 'settings') {
+    const urlEl = document.getElementById('cap-cfg-url');
+    const tokEl = document.getElementById('cap-cfg-token');
+    if (urlEl) urlEl.value = captureCfg.url;
+    if (tokEl) tokEl.value = captureCfg.token;
+  }
+  setCaptureStatus('', '');
+}
+
+function populateCaptureProjectOptions() {
+  const dl = document.getElementById('cap-proj-datalist');
+  if (dl) {
+    dl.innerHTML = (DB.project_board || []).map(p => `<option value="${esc(p.proj_id)}">${esc(p.name || '')}</option>`).join('');
+  }
+  const destDl = document.getElementById('cap-note-dest-list');
+  if (destDl) {
+    const dests = [...new Set((DB.note_inbox || []).map(n => String(n.links_to || '').trim()).filter(d => d && d !== '-'))].sort();
+    destDl.innerHTML = dests.map(d => `<option value="${esc(d)}"></option>`).join('');
+  }
+}
+
+function openCaptureDialog(mode = 'note', prefill = null) {
+  const dlg = document.getElementById('capture-dialog');
+  if (!dlg) return;
+  const todayIso = getTodayBangkokIso();
+  const cDate = document.getElementById('cap-clinic-date');
+  if (cDate && !cDate.value) cDate.value = todayIso;
+  populateCaptureProjectOptions();
+  setCaptureMode(mode);
+  if (prefill && mode === 'note') {
+    if (prefill.title) document.getElementById('cap-note-title').value = prefill.title;
+    if (prefill.topic) document.getElementById('cap-note-topic').value = prefill.topic;
+    if (prefill.url) document.getElementById('cap-note-url').value = prefill.url;
+    if (prefill.origin) document.getElementById('cap-note-origin').value = prefill.origin;
+  }
+  renderCaptureQueue();
+  openAnimatedDialog(dlg, 'capture');
+}
+
+function closeCaptureDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('capture-dialog'), 'capture', opts);
+}
+
+function initCaptureDialog() {
+  initDialogDismiss(document.getElementById('capture-dialog'), () => closeCaptureDialog());
+}
+
+function renderCaptureQueue() {
+  const box = document.getElementById('cap-queue-box');
+  if (!box) return;
+  if (!captureQueue.length) {
+    box.classList.add('is-hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('is-hidden');
+  const labelOf = it => it.action === 'capture_note'
+    ? `📥 ${it.title || it.topic || it.url || 'โน้ต'}`
+    : (it.action === 'capture_clinic'
+      ? `🏥 คลินิก ${it.date || ''}`
+      : `🚀 ${it.proj_id || 'โปรเจกต์'}`);
+  box.innerHTML = `
+    <div class="cap-queue-head">
+      <span>⏳ คิวรอส่ง (${captureQueue.length} รายการ)</span>
+      <button type="button" class="btn-sm primary" onclick="flushCaptureQueue()">📤 ส่งทั้งหมด</button>
+    </div>
+    <div class="cap-queue-list">
+      ${captureQueue.map((it, idx) => `<div class="cap-queue-row">
+        <span class="cap-queue-txt">${esc(labelOf(it))}</span>
+        <button type="button" class="btn-sm" data-cap-del-idx="${idx}" aria-label="ลบออกจากคิว">🗑️</button>
+      </div>`).join('')}
+    </div>
+  `;
+}
+
+function removeCaptureQueueItem(idx) {
+  if (!Number.isFinite(idx) || idx < 0 || idx >= captureQueue.length) return;
+  captureQueue.splice(idx, 1);
+  saveCaptureQueue();
+  showToast('ลบรายการออกจากคิวแล้ว', 1600);
+}
+
+async function postToCaptureEndpoint(payload) {
+  if (!isCaptureConfigured()) {
+    throw new Error('ยังไม่ได้ตั้งค่า Web App URL และ CAPTURE_TOKEN (ไปที่แท็บ ⚙️ ตั้งค่า)');
+  }
+  const body = Object.assign({ token: captureCfg.token }, payload);
+  // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight บน Apps Script Web App
+  const res = await fetch(captureCfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  if (!json || !json.ok) {
+    throw new Error((json && json.error) || 'Apps Script คืนค่าผิดพลาด');
+  }
+  return json;
+}
+
+function buildCapturePayload(mode) {
+  if (mode === 'note') {
+    const title = (document.getElementById('cap-note-title').value || '').trim();
+    const origin = (document.getElementById('cap-note-origin').value || 'quick').trim();
+    const topic = (document.getElementById('cap-note-topic').value || '').trim();
+    const links_to = (document.getElementById('cap-note-dest').value || '-').trim() || '-';
+    const url = (document.getElementById('cap-note-url').value || '').trim();
+    if (!title && !topic && !url) throw new Error('กรุณากรอกชื่อเรื่อง หัวข้อ หรือลิงก์อย่างน้อย 1 ช่อง');
+    return { action: 'capture_note', title, origin, topic, links_to, url };
+  }
+  if (mode === 'clinic') {
+    const date = (document.getElementById('cap-clinic-date').value || getTodayBangkokIso()).trim();
+    const am_work = (document.getElementById('cap-clinic-am-work').value || '').trim();
+    const am_volume = (document.getElementById('cap-clinic-am-vol').value || '').trim();
+    const pm_work = (document.getElementById('cap-clinic-pm-work').value || '').trim();
+    const pm_volume = (document.getElementById('cap-clinic-pm-vol').value || '').trim();
+    const overtime = (document.getElementById('cap-clinic-ot').value || '').trim();
+    const ot_volume = (document.getElementById('cap-clinic-ot-vol').value || '').trim();
+    const home_ward = document.getElementById('cap-clinic-hw').checked ? 'Y' : '';
+    const palliative = document.getElementById('cap-clinic-pal').checked ? 'Y' : '';
+    const issue = (document.getElementById('cap-clinic-issue').value || '').trim();
+    const action_note = (document.getElementById('cap-clinic-action').value || '').trim();
+    const link_proj = (document.getElementById('cap-clinic-proj').value || '').trim();
+    if (!am_work && !am_volume && !pm_work && !pm_volume && !overtime && !ot_volume && !issue && !action_note) {
+      throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
+    }
+    return { action: 'capture_clinic', date, am_work, am_volume, pm_work, pm_volume, overtime, ot_volume, home_ward, palliative, issue, action_note, link_proj };
+  }
+  if (mode === 'project') {
+    const proj_id = (document.getElementById('cap-proj-id').value || '').trim().toUpperCase();
+    if (!proj_id) throw new Error('กรุณาระบุรหัสโครงการ เช่น HA-001');
+    return {
+      action: 'capture_project',
+      proj_id,
+      name: (document.getElementById('cap-proj-name').value || '').trim(),
+      phase: (document.getElementById('cap-proj-phase').value || '').trim(),
+      blocker: (document.getElementById('cap-proj-blocker').value || '').trim(),
+      next_action: (document.getElementById('cap-proj-next').value || '').trim(),
+      due: (document.getElementById('cap-proj-due').value || '').trim()
+    };
+  }
+  throw new Error('โหมดไม่ถูกต้อง');
+}
+
+function clearCaptureForm(mode) {
+  const ids = mode === 'note'
+    ? ['cap-note-title', 'cap-note-topic', 'cap-note-dest', 'cap-note-url']
+    : (mode === 'clinic'
+      ? ['cap-clinic-am-work', 'cap-clinic-am-vol', 'cap-clinic-pm-work', 'cap-clinic-pm-vol', 'cap-clinic-ot', 'cap-clinic-ot-vol', 'cap-clinic-issue', 'cap-clinic-action', 'cap-clinic-proj']
+      : ['cap-proj-id', 'cap-proj-name', 'cap-proj-blocker', 'cap-proj-next', 'cap-proj-due']);
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  if (mode === 'clinic') {
+    ['cap-clinic-hw', 'cap-clinic-pal'].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+  }
+}
+
+async function submitQuickCapture(mode, opts = {}) {
+  let payload;
+  try { payload = buildCapturePayload(mode); }
+  catch (e) { setCaptureStatus('err', '⚠️ ' + e.message); return; }
+
+  if (opts.queueOnly || !isCaptureConfigured() || !navigator.onLine) {
+    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
+    saveCaptureQueue();
+    clearCaptureForm(mode);
+    const reason = opts.queueOnly
+      ? 'เก็บเข้าคิวในเครื่องแล้ว'
+      : (!isCaptureConfigured() ? 'ยังไม่ได้ตั้งค่า Web App — เก็บเข้าคิวรอส่งไว้แล้ว' : 'ไม่มีอินเทอร์เน็ต — เก็บเข้าคิวแล้ว (จะส่งอัตโนมัติเมื่อออนไลน์)');
+    setCaptureStatus('warn', '⏳ ' + reason);
+    showToast('⏳ บันทึกลงคิวรอส่งแล้ว', 2400);
+    return;
+  }
+
+  setCaptureStatus('ok', '⏳ กำลังบันทึกลง 00_MASTER_LOG_DB...');
+  try {
+    const res = await postToCaptureEndpoint(payload);
+    clearCaptureForm(mode);
+    const syncNote = res.synced === false
+      ? ` (เขียนลง Doc แล้ว แต่ซิงก์ GitHub ไม่สำเร็จ: ${res.sync_error || 'error'})`
+      : ' & ซิงก์ขึ้น GitHub แล้ว';
+    setCaptureStatus('ok', `✅ บันทึกสำเร็จ${syncNote}`);
+    showToast('✅ บันทึกเข้า 00_MASTER_LOG_DB สำเร็จ', 2600);
+    if (res.synced !== false) setTimeout(() => syncData(true), 1200);
+  } catch (err) {
+    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
+    saveCaptureQueue();
+    setCaptureStatus('err', `⚠️ ส่งไม่สำเร็จ (${err.message}) — เก็บเข้าคิวรอส่งอัตโนมัติแล้ว`);
+    showToast('⚠️ ส่งไม่สำเร็จ เก็บไว้ในคิวแล้ว', 2800);
+  }
+}
+
+function copyCaptureAsText(mode) {
+  let payload;
+  try { payload = buildCapturePayload(mode); }
+  catch (e) { setCaptureStatus('err', '⚠️ ' + e.message); return; }
+  const text = JSON.stringify(payload, null, 2);
+  copyTextToClipboard(text, '📋 คัดลอกข้อความสำหรับวางเองแล้ว');
+}
+
+async function flushCaptureQueue(opts = {}) {
+  if (!captureQueue.length) {
+    if (!opts.silentEmpty) setCaptureStatus('ok', 'ไม่มีรายการค้างในคิว');
+    return;
+  }
+  if (!isCaptureConfigured()) {
+    setCaptureStatus('err', '⚠️ กรุณาตั้งค่า Web App URL และ CAPTURE_TOKEN ก่อนส่งคิว');
+    return;
+  }
+  setCaptureStatus('ok', `⏳ กำลังส่งคิว ${captureQueue.length} รายการ...`);
+  let sent = 0;
+  const remaining = [];
+  for (let i = 0; i < captureQueue.length; i++) {
+    const item = captureQueue[i];
+    try {
+      const payload = Object.assign({}, item);
+      delete payload.queued_at;
+      await postToCaptureEndpoint(payload);
+      sent++;
+    } catch (err) {
+      remaining.push(item);
+      setCaptureStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${remaining.length + (captureQueue.length - i - 1)} รายการ (${err.message})`);
+      captureQueue = remaining.concat(captureQueue.slice(i + 1));
+      saveCaptureQueue();
+      return;
+    }
+  }
+  captureQueue = [];
+  saveCaptureQueue();
+  setCaptureStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
+  showToast(`✅ ส่งคิวครบ ${sent} รายการแล้ว`, 2600);
+  setTimeout(() => syncData(true), 1200);
+}
+
+async function testCaptureConnection() {
+  saveCaptureCfg();
+  if (!isCaptureConfigured()) return;
+  setCaptureStatus('ok', '⏳ กำลังทดสอบเชื่อมต่อ Apps Script...');
+  try {
+    const res = await postToCaptureEndpoint({ action: 'ping' });
+    setCaptureStatus('ok', `✅ เชื่อมต่อสำเร็จ! Sync Engine v${res.version || '-'} (${res.server_time || ''})`);
+    showToast('✅ เชื่อมต่อ Apps Script สำเร็จ', 2200);
+  } catch (err) {
+    setCaptureStatus('err', `❌ เชื่อมต่อไม่สำเร็จ: ${err.message}`);
+  }
+}
+
+async function triggerRemotePriceRefresh() {
+  if (!isCaptureConfigured()) {
+    openCaptureDialog('settings');
+    setCaptureStatus('warn', 'ℹ️ ตั้งค่า Web App URL & Token ก่อนสั่งอัปเดตราคาทันทีจากในแอป (หรือรันอัตโนมัติทุกวัน 04:00 น.)');
+    return;
+  }
+  showToast('⏳ กำลังสั่งอัปเดตราคาสินทรัพย์ทั้งหมด...', 2400);
+  try {
+    const res = await postToCaptureEndpoint({ action: 'refresh_prices' });
+    const ps = res.price_sync || {};
+    if (ps.failed > 0) {
+      showToast(`⚠️ อัปเดตราคาแล้ว: สำเร็จ ${ps.ok}/${ps.total}, พลาด ${ps.failed} ตัว`, 3800);
+    } else {
+      showToast(`🟢 อัปเดตราคาสินทรัพย์ครบ ${ps.ok}/${ps.total} ตัวแล้ว`, 2800);
+    }
+    setTimeout(() => syncData(false), 1200);
+  } catch (err) {
+    showToast(`❌ อัปเดตราคาไม่สำเร็จ: ${err.message}`, 3600);
+  }
+}
+
+async function syncMarksWithCloud(mode = 'merge') {
+  saveCaptureCfg();
+  if (!isCaptureConfigured()) return;
+  setCaptureStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
+  try {
+    const res = await postToCaptureEndpoint({ action: 'sync_marks', mode, done: doneMarks, pins: pinMarks });
+    if (res.marks) {
+      doneMarks = res.marks.done || {};
+      pinMarks = res.marks.pins || {};
+      saveLocalMarks();
+      updateTabCounts();
+      TAB_ORDER.forEach(t => dirtyTabs.add(t));
+      ensureTabRendered(activeTab);
+    }
+    setCaptureStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMarks).length} หมุด, ${Object.keys(doneMarks).length} เสร็จ)`);
+    showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
+  } catch (err) {
+    setCaptureStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
+  }
+}
+
+function handleLaunchParams() {
+  try {
+    const sp = new URLSearchParams(window.location.search || '');
+    const action = sp.get('action');
+    const stTitle = sp.get('share_title') || '';
+    const stText = sp.get('share_text') || '';
+    const stUrl = sp.get('share_url') || '';
+    if (!action && !stTitle && !stText && !stUrl) return;
+    let url = stUrl.trim();
+    if (!url && stText) {
+      const m = stText.match(/https?:\/\/[^\s]+/i);
+      if (m) url = m[0];
+    }
+    const topic = stText ? stText.replace(/https?:\/\/[^\s]+/gi, '').trim() : '';
+    if (stTitle || stText || stUrl) {
+      openCaptureDialog('note', { title: stTitle, topic: topic || stTitle, url, origin: 'web' });
+    } else if (action === 'capture') {
+      openCaptureDialog('note');
+    }
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({ tab: activeTab, overlay: null }, '', window.location.pathname + (window.location.hash || '#' + activeTab));
+    }
+  } catch (e) {}
+}
+
+function copyTextToClipboard(text, okMsg = '📋 คัดลอกแล้ว') {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(okMsg, 2200)).catch(() => fallbackCopyText(text, okMsg));
+  } else {
+    fallbackCopyText(text, okMsg);
+  }
+}
+
+function fallbackCopyText(text, okMsg) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(okMsg, 2200);
+  } catch (e) {
+    showToast('❌ คัดลอกไม่สำเร็จ', 2200);
+  }
+}
+
+function initDetailDialog() {
+  initDialogDismiss(document.getElementById('detail-dialog'), () => closeDetailDialog());
+}
+
+function closeDetailDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('detail-dialog'), 'detail', opts);
+}
+
+function copyCurrentDetailPrompt() {
+  if (!_currentDetailPrompt) return;
+  copyTextToClipboard(_currentDetailPrompt, '✨ คัดลอกบริบทสำหรับถาม Gemini แล้ว');
+}
+
+function openDetailDialog(type, key) {
+  const dlg = document.getElementById('detail-dialog');
+  const titleEl = document.getElementById('detail-dialog-title');
+  const bodyEl = document.getElementById('detail-dialog-body');
+  const docEl = document.getElementById('detail-doc-link');
+  if (!dlg || !titleEl || !bodyEl) return;
+
+  let html = '';
+  let docUrl = '';
+  if (type === 'stock') {
+    const s = (DB.stock_master || []).find(r => getPinKey('stock', r) === key || r.ticker === key);
+    if (!s) return;
+    const v = computeStockValuation(s);
+    titleEl.textContent = `📈 ${s.ticker} — ${s.name || ''}`;
+    docUrl = safeUrl(s.doc_url);
+    html = `
+      ${renderLivePriceMeta(s)}
+      <dl class="dlg-kv">
+        <dt>ตลาด / กลุ่ม</dt><dd>${esc(s.market || '-')} • ${esc(s.sector || '-')}</dd>
+        <dt>Verdict / Conv.</dt><dd>${esc(s.verdict || '-')} • ${esc(s.conviction || '-')}</dd>
+        <dt>ราคาตอนวิเคราะห์</dt><dd>${esc(s.price_then || '-')} (${esc(s.date_reviewed || '-')})</dd>
+        <dt>Fair Value</dt><dd>${esc(s.fair_value || '-')}${v && v.upsidePct !== null ? ` (${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}%)` : ''}</dd>
+        <dt>Entry Zone</dt><dd>${esc(s.entry_zone || '-')}</dd>
+        <dt>รอบทบทวนถัดไป</dt><dd>${esc(s.review_next || '-')}</dd>
+        <dt>Tags</dt><dd>${esc(s.tags || '-')}</dd>
+      </dl>
+      ${renderStockValBar(s)}
+      <div class="det-section"><b>💡 Thesis</b><p>${esc(s.thesis_1line || '-')}</p></div>
+      <div class="det-section"><b>⚡ Catalyst</b><p>${esc(s.catalyst || '-')}</p></div>
+      <div class="det-section"><b>⚠️ ความเสี่ยงหลัก</b><p>${esc(s.key_risk || '-')}</p></div>
+    `;
+    _currentDetailPrompt = `ช่วยวิเคราะห์หุ้น ${s.ticker} (${s.name || ''}, ${s.market || ''}) ต่อจากข้อมูลล่าสุดใน Second Brain ของฉัน:\n- ราคาล่าสุด: ${v && v.isLive ? formatLivePrice(s.price_live, s.price_live_currency) : 'ยังไม่ซิงก์'} | ราคาตอนรีวิว: ${s.price_then || '-'} (${s.date_reviewed || '-'})\n- Fair Value: ${s.fair_value || '-'} | Entry Zone: ${s.entry_zone || '-'}\n- Verdict: ${s.verdict || '-'} (${s.conviction || '-'})\n- Thesis: ${s.thesis_1line || '-'}\n- Catalyst: ${s.catalyst || '-'}\n- ความเสี่ยงหลัก: ${s.key_risk || '-'}\n\nคำถาม: มีข่าว/ปัจจัยพื้นฐานใหม่ที่เปลี่ยน Thesis หรือควรปรับ Entry Zone / Fair Value หรือไม่?`;
+  } else if (type === 'system') {
+    const p = (DB.project_board || []).find(r => r.proj_id === key);
+    if (!p) return;
+    const bl = getProjectBacklinks(p);
+    titleEl.textContent = `🚀 ${p.proj_id} — ${p.name || ''}`;
+    docUrl = safeUrl(p.doc_url);
+    html = `
+      <dl class="dlg-kv">
+        <dt>Domain / Impact</dt><dd>${esc(p.domain || '-')} • ${esc(p.impact || '-')}</dd>
+        <dt>Phase</dt><dd>${esc(p.phase || '-')}</dd>
+        <dt>กำหนดส่ง (Due)</dt><dd>${esc(p.due || '-')}</dd>
+        <dt>อัปเดตล่าสุด</dt><dd>${esc(p.last_update || '-')}</dd>
+        <dt>ผู้เกี่ยวข้อง</dt><dd>${esc(p.stakeholder || '-')}</dd>
+        <dt>ความเชื่อมโยง</dt><dd>Clinic ${bl.logs.length} วัน • Notes ${bl.notes.length} ไฟล์</dd>
+      </dl>
+      ${!isEmptyPlaceholder(p.blocker) ? `<div class="det-section" style="border-color:rgba(220,38,38,0.35);"><b>⚠️ Blocker</b><p class="danger-text">${esc(p.blocker)}</p></div>` : ''}
+      <div class="det-section"><b>➡️ Next Action</b><p>${esc(p.next_action || '-')}</p></div>
+    `;
+    _currentDetailPrompt = `ช่วยวางแผนก้าวถัดไปสำหรับโครงการ ${p.proj_id}: ${p.name || ''}\n- Phase: ${p.phase || '-'} | Due: ${p.due || '-'} | Impact: ${p.impact || '-'}\n- ผู้เกี่ยวข้อง: ${p.stakeholder || '-'}\n- Blocker: ${p.blocker || '-'}\n- Next Action ปัจจุบัน: ${p.next_action || '-'}\n- อ้างอิงใน Clinic Log: ${bl.logs.length} วัน | โน้ตที่เกี่ยวข้อง: ${bl.notes.length} ไฟล์\n\nช่วยเสนอขั้นตอนย่อยที่ทำได้จริงสัปดาห์นี้และแนวทางปลด Blocker`;
+  } else if (type === 'clinic') {
+    const r = (DB.brief_log || []).find(x => x.date === key);
+    if (!r) return;
+    const am = num(r.am_volume ?? r.am_vol), pm = num(r.pm_volume ?? r.pm_vol), ot = num(r.ot_volume ?? r.ot_vol);
+    titleEl.textContent = `🏥 บันทึกคลินิก ${r.date}`;
+    docUrl = safeUrl(r.doc_url);
+    html = `
+      <dl class="dlg-kv">
+        <dt>ยอดรวมทั้งวัน</dt><dd><b>${am + pm + ot} ราย</b> (เช้า ${am} • บ่าย ${pm} • OT ${ot})</dd>
+        <dt>ช่วงเช้า</dt><dd>${esc(r.am_work || '-')}</dd>
+        <dt>ช่วงบ่าย</dt><dd>${esc(r.pm_work || '-')}</dd>
+        <dt>นอกเวลา (OT)</dt><dd>${esc(r.overtime || 'ไม่มี')}</dd>
+        <dt>Home Ward / Pal.</dt><dd>${String(r.home_ward).toUpperCase() === 'Y' ? '✅ Home Ward' : '—'} / ${String(r.palliative).toUpperCase() === 'Y' ? '✅ Palliative' : '—'}</dd>
+        <dt>โปรเจกต์ที่เกี่ยวข้อง</dt><dd>${esc(r.link_proj || '-')}</dd>
+      </dl>
+      <div class="det-section"><b>⚠️ ประเด็น / ปัญหา</b><p>${esc(r.issue || '-')}</p></div>
+      <div class="det-section"><b>✅ การดำเนินการ</b><p>${esc(r.action || '-')}</p></div>
+    `;
+    _currentDetailPrompt = `สรุปและวิเคราะห์บันทึกคลินิกวันที่ ${r.date}:\n- เช้า: ${r.am_work || '-'} (${am} ราย)\n- บ่าย: ${r.pm_work || '-'} (${pm} ราย)\n- OT: ${r.overtime || 'ไม่มี'} (${ot} ราย)\n- ประเด็น: ${r.issue || '-'}\n- การดำเนินการ: ${r.action || '-'}\n- โปรเจกต์ที่เกี่ยวข้อง: ${r.link_proj || '-'}`;
+  } else {
+    return;
+  }
+
+  bodyEl.innerHTML = html;
+  if (docEl) {
+    if (docUrl) { docEl.href = docUrl; docEl.classList.remove('is-hidden'); }
+    else { docEl.classList.add('is-hidden'); }
+  }
+  openAnimatedDialog(dlg, 'detail');
+}
+
 /* ==================== GLOBAL COMMAND PALETTE (Ctrl+K) ==================== */
 const CMD_ACTIONS = [
+  { id: 'act-capture', ico: '➕', title: 'จดด่วน (Quick Capture)', sub: 'จดโน้ต บันทึกยอดคลินิก หรืออัปเดตโปรเจกต์', badge: 'คำสั่ง', kw: 'capture quick add note clinic project จด บันทึก เพิ่ม', run: () => openCaptureDialog('note') },
   { id: 'tab-today', ico: '☀️', title: 'ไปที่ Today (ศูนย์รวมวันนี้)', sub: 'ภารกิจวันนี้ งานด่วน และรายการปักหมุด', badge: 'แท็บ', kw: 'today วันนี้ action center urgent ด่วน', run: () => switchTab('today', { replaceHistory: true }) },
   { id: 'tab-clinic', ico: '🏥', title: 'ไปที่ Clinic (คลินิก)', sub: 'ตารางงานสัปดาห์ 3x3 และ Brief Log', badge: 'แท็บ', kw: 'clinic คลินิก weekly brief log ผู้ป่วย', run: () => switchTab('clinic', { replaceHistory: true }) },
   { id: 'tab-system', ico: '🚀', title: 'ไปที่ System (โครงการระบบ)', sub: 'กระดานติดตามโครงการพัฒนาระบบปฐมภูมิ', badge: 'แท็บ', kw: 'system project ระบบ โครงการ board', run: () => switchTab('system', { replaceHistory: true }) },
@@ -6863,7 +7776,7 @@ function renderClinicList() {
         <td>${esc(r.overtime || 'ไม่มี')}${ot ? ` (${ot})` : ''}</td>
         <td><span class="vol-badge total">${am + pm + ot}</span></td>
         <td style="max-width:300px;">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</td>
-        <td>${r.link_proj ? renderProjTags(r.link_proj) : ''} ${docBtn}</td>
+        <td><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${r.link_proj ? renderProjTags(r.link_proj) : ''}${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</td></tr>';
   } else {
@@ -6880,7 +7793,7 @@ function renderClinicList() {
         ${ot || (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-') ? `<div class="m-row"><span>🌙 ${esc(r.overtime || 'OT')}</span><span class="vol-badge">${ot}</span></div>` : ''}
         ${isHW || isPal ? `<div class="m-meta">${isHW ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${isPal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
         <div class="m-meta">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</div>
-        ${projHtml || docBtn ? `<div class="m-actions">${projHtml}${docBtn}</div>` : ''}
+        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}">👁️ ดูเต็ม</button>${projHtml}${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</div>';
   }
@@ -7106,7 +8019,7 @@ function renderSystemList() {
           <div class="kanban-card-meta">Due: ${esc(p.due || '-')}${renderCountdown(p)}</div>
           ${hasBlk ? `<div class="kanban-card-meta danger-text">⚠️ ${esc(p.blocker)}</div>` : ''}
           ${p.next_action && p.next_action !== '-' ? `<div class="kanban-card-meta">➡️ ${esc(p.next_action)}</div>` : ''}
-          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}${docBtn}</div>
+          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}<div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${docBtn}</div></div>
         </div>`;
       }).join('') || `<div style="font-size:0.74rem;color:var(--muted);text-align:center;padding:12px 4px;">ไม่มีโครงการ</div>`;
       return `<div class="kanban-col">
@@ -7143,7 +8056,7 @@ function renderSystemList() {
         <td class="${hasBlk ? 'danger-text' : ''}">${esc(hasBlk ? p.blocker : '-')}</td>
         <td>${esc(p.next_action)}</td>
         <td style="white-space:nowrap;">${esc(p.due || '-')}${renderCountdown(p)}<br><span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact)}</span></td>
-        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">${blBtn}${docBtn || (!blBtn ? '-' : '')}</div></td>
+        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
   } else {
@@ -7159,7 +8072,7 @@ function renderSystemList() {
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
         ${hasBlk ? `<div class="m-meta danger-text"><b>⚠️ Blocker:</b> ${esc(p.blocker)}</div>` : ''}
         <div class="m-meta"><b>➡️ Next:</b> ${esc(p.next_action)}</div>
-        ${(blBtn || docBtn) ? `<div class="m-actions">${blBtn}${docBtn}</div>` : ''}
+        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</div>';
   }
@@ -7182,11 +8095,14 @@ function parsePriceRange(str) {
 }
 
 function computeStockValuation(s) {
-  const p = parsePriceRange(s.price_then);
+  const pThen = parsePriceRange(s.price_then);
   const fv = parsePriceRange(s.fair_value);
   const ez = parsePriceRange(s.entry_zone);
-  if (!p || p.mid <= 0) return null;
-  const price = p.mid;
+  const hasLive = typeof s.price_live === 'number' && Number.isFinite(s.price_live) && s.price_live > 0;
+  const price = hasLive ? s.price_live : (pThen ? pThen.mid : null);
+  if (!price || price <= 0) return null;
+  const priceThen = (pThen && pThen.mid > 0) ? pThen.mid : null;
+  const vsThenPct = (hasLive && priceThen) ? ((price - priceThen) / priceThen) * 100 : null;
   const upsidePct = (fv && fv.mid > 0) ? ((fv.mid - price) / price) * 100 : null;
   let entryStatus = 'unknown';
   if (ez) {
@@ -7205,7 +8121,10 @@ function computeStockValuation(s) {
   const totalSpan = maxBound - minBound || 1;
   const pct = v => Math.max(0, Math.min(100, ((v - minBound) / totalSpan) * 100));
   return {
-    price, fv, ez, upsidePct, entryStatus,
+    price, priceThen, vsThenPct, isLive: hasLive,
+    liveStatus: s.price_live_status || '',
+    isStale: Boolean(s.price_live_stale),
+    fv, ez, upsidePct, entryStatus,
     pricePct: pct(price),
     ezLeft: ez ? pct(ez.lo) : 0,
     ezWidth: ez ? Math.max(3, pct(ez.hi) - pct(ez.lo)) : 0,
@@ -7224,7 +8143,10 @@ function renderStockValBar(s) {
   const entryBadge = (v.entryStatus === 'in' || v.entryStatus === 'below')
     ? `<span class="val-pill is-entry">🎯 ${v.entryStatus === 'below' ? 'ต่ำกว่า Entry' : 'In Entry'}</span>` : '';
   const pinCls = (v.entryStatus === 'in' || v.entryStatus === 'below') ? 'is-good' : (v.upsidePct !== null && v.upsidePct < 0 ? 'is-high' : 'is-mid');
-  return `<div class="val-bar-wrap" aria-label="แถบเทียบราคาเดิมกับ Entry Zone และ Fair Value">
+  const pinTitle = v.isLive
+    ? `ราคาล่าสุด: ${formatLivePrice(s.price_live, s.price_live_currency)}${v.isStale ? ' (แคชเดิม)' : ''}`
+    : `ราคาเดิม: ${s.price_then}`;
+  return `<div class="val-bar-wrap" aria-label="แถบเทียบ${v.isLive ? 'ราคาล่าสุด' : 'ราคาเดิม'}กับ Entry Zone และ Fair Value">
     <div class="val-meta-row">
       ${upTxt ? `<span class="val-pill ${upCls}">${upTxt}</span>` : ''}
       ${entryBadge}
@@ -7232,7 +8154,7 @@ function renderStockValBar(s) {
     <div class="val-track">
       ${v.ez ? `<span class="val-band-ez" style="left:${v.ezLeft.toFixed(1)}%;width:${v.ezWidth.toFixed(1)}%;" title="Entry Zone: ${esc(s.entry_zone)}"></span>` : ''}
       ${v.fv ? `<span class="val-band-fv" style="left:${v.fvLeft.toFixed(1)}%;width:${v.fvWidth.toFixed(1)}%;" title="Fair Value: ${esc(s.fair_value)}"></span>` : ''}
-      <span class="val-pin ${pinCls}" style="left:${v.pricePct.toFixed(1)}%;" title="ราคาเดิม: ${esc(s.price_then)}"></span>
+      <span class="val-pin ${pinCls}" style="left:${v.pricePct.toFixed(1)}%;" title="${esc(pinTitle)}"></span>
     </div>
     <div class="val-axis"><span>${v.minLabel}</span><span>${v.maxLabel}</span></div>
   </div>`;
@@ -7358,12 +8280,22 @@ function renderStockList() {
 
   const vTag = v => /buy/i.test(v) ? 'tag-green' : (/watch/i.test(v) ? 'tag-amber' : 'tag-gray');
   const isReviewDue = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next <= todayIso;
+  renderPriceBannerHtml('stock-price-banner');
+
+  const formatPriceCell = s => {
+    const v = computeStockValuation(s);
+    const liveHtml = renderLivePriceMeta(s);
+    const vsTxt = (v && v.isLive && v.vsThenPct !== null)
+      ? ` <span style="font-size:0.68rem;color:${v.vsThenPct >= 0 ? '#059669' : '#dc2626'};">(${v.vsThenPct >= 0 ? '+' : ''}${v.vsThenPct.toFixed(1)}% จากเดิม)</span>`
+      : '';
+    return `${liveHtml}${liveHtml ? `<span style="font-size:0.71rem;color:var(--muted);">เดิม: ${esc(s.price_then)}${vsTxt}</span><br>` : `${esc(s.price_then)}<br>`}<span class="fv-text">FV: ${esc(s.fair_value)}</span>${renderStockValBar(s)}<span style="font-size:0.69rem;color:var(--muted);">${esc(s.date_reviewed)}</span>`;
+  };
 
   if (!isMobileMode()) {
     renderSortableThead('stock', [
       { key: '', label: '⭐' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด / กลุ่ม' }, { key: 'verdict', label: 'Verdict / Conv.' },
       { key: 'upside', label: 'ราคา / FV / Upside' }, { key: '', label: 'Entry Zone' }, { key: '', label: 'Thesis, Catalyst & Tags' },
-      { key: 'review_next', label: 'Risk / Review' }, { key: '', label: 'เอกสาร' }
+      { key: 'review_next', label: 'Risk / Review' }, { key: '', label: 'รายละเอียด / เอกสาร' }
     ]);
     document.getElementById('stock-tbody').innerHTML = filtered.map(s => {
       const docBtn = renderDocLink(s.doc_url, '📄 เปิด');
@@ -7375,11 +8307,11 @@ function renderStockList() {
         <td><b>${esc(s.ticker)}</b><br><span style="font-size:0.74rem;color:var(--muted);">${esc(s.name)}</span></td>
         <td><span class="tag tag-blue">${esc(s.market)}</span><br><span style="font-size:0.74rem;">${esc(s.sector)}</span></td>
         <td><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span> <span class="tag tag-gray">${esc(s.conviction)}</span></td>
-        <td>${esc(s.price_then)}<br><span class="fv-text">FV: ${esc(s.fair_value)}</span>${renderStockValBar(s)}<span style="font-size:0.69rem;color:var(--muted);">${esc(s.date_reviewed)}</span></td>
+        <td>${formatPriceCell(s)}</td>
         <td>${esc(s.entry_zone)}</td>
         <td style="max-width:280px;">${esc(s.thesis_1line)}<br><span style="font-size:0.74rem;color:var(--muted);">⚡ ${esc(s.catalyst)}</span>${renderStockTagsHtml(s, 5)}</td>
         <td style="max-width:220px;"><span class="danger-text" style="font-size:0.75rem;">⚠️ ${esc(s.key_risk)}</span><br><span style="font-size:0.73rem;">Next: ${esc(s.review_next)}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</span></td>
-        <td>${docBtn || '-'}</td>
+        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(pKey)}">👁️ ดูเต็ม</button>${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</td></tr>';
   } else {
@@ -7389,8 +8321,10 @@ function renderStockList() {
       const due = isReviewDue(s);
       const pKey = getPinKey('stock', s);
       const pinned = isPinned(pKey);
+      const liveHtml = renderLivePriceMeta(s);
       return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
         <div class="m-card-top"><div class="m-card-title">${esc(s.ticker)} <span style="font-weight:500;font-size:0.78rem;color:var(--muted);">${esc(s.name)}</span></div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(s.market)}</span><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></div></div>
+        ${liveHtml}
         <div class="m-row"><span>ราคาเดิม: <b>${esc(s.price_then)}</b></span><span>Fair Value: <span class="fv-text">${esc(s.fair_value)}</span></span></div>
         ${renderStockValBar(s)}
         <div class="m-meta"><b>Entry:</b> ${esc(s.entry_zone)} • <b>Conviction:</b> ${esc(s.conviction)} • <b>วันที่:</b> ${esc(s.date_reviewed || '-')}</div>
@@ -7405,7 +8339,7 @@ function renderStockList() {
             <div style="margin-top:4px;"><b>🗓️ Review ถัดไป:</b> ${esc(s.review_next || '-')}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</div>
           </div></div>
         </div>
-        ${docBtn ? `<div class="m-actions">${docBtn}</div>` : ''}
+        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(pKey)}">👁️ ดูเต็ม &amp; ถาม Gemini</button>${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</div>';
   }
@@ -7536,7 +8470,55 @@ function renderWatchlistChips() {
   renderChips('watchlist', [...items, ...statuses.map(s => ({ val: s, label: s }))]);
 }
 
+function renderPriceBannerHtml(elId) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const ps = DB.metadata?.sync?.price_sync;
+  const hasCfg = isCaptureConfigured();
+  const refreshBtn = hasCfg ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตราคา</button>` : '';
+  if (!ps) {
+    el.className = 'price-banner is-info';
+    el.innerHTML = `<div class="pb-text">ℹ️ ราคาล่าสุดยังไม่ถูกซิงก์จากระบบ (ใช้ราคาตอนวิเคราะห์แทน) • ตั้งเวลาอัปเดตอัตโนมัติ <b>04:00 น.</b> ทุกวันหลัง Deploy Code.gs v6.2.0</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">รายละเอียด</button>${refreshBtn}</div>`;
+    return;
+  }
+  const failed = Array.isArray(ps.failed_items) ? ps.failed_items : [];
+  if (Number(ps.failed || 0) > 0) {
+    const names = failed.slice(0, 5).map(f => `${esc(f.ticker)} (${esc(f.error || 'error')})`).join(', ');
+    el.className = 'price-banner is-warn';
+    el.innerHTML = `<div class="pb-text">⚠️ <b>ซิงก์ราคาไม่สำเร็จ ${ps.failed}/${ps.total} ตัว:</b> ${names}${failed.length > 5 ? ` +${failed.length - 5}` : ''} — อัปเดตล่าสุด ${esc(ps.updated_at || '-')}</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">ดูรายละเอียด</button>${refreshBtn}</div>`;
+    return;
+  }
+  el.className = 'price-banner is-ok';
+  el.innerHTML = `<div class="pb-text">🟢 <b>ราคาล่าสุดซิงก์ครบ ${ps.ok}/${ps.total} ตัว</b> • อัปเดต ${esc(ps.updated_at || '-')} • รอบอัตโนมัติถัดไป <b>04:00 น.</b></div><div class="pb-acts">${refreshBtn}</div>`;
+}
+
+function formatLivePrice(price, currency) {
+  const n = Number(price);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const cur = String(currency || '').toUpperCase();
+  const formatted = n >= 1000 ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2);
+  return cur ? `${formatted} ${cur}` : formatted;
+}
+
+function renderLivePriceMeta(row) {
+  if (!row) return '';
+  const hasLive = typeof row.price_live === 'number' && Number.isFinite(row.price_live) && row.price_live > 0;
+  const isErr = row.price_live_status === 'error';
+  const isStale = Boolean(row.price_live_stale);
+  const parts = [];
+  if (hasLive) {
+    const chg = (typeof row.price_live_chg_pct === 'number' && Number.isFinite(row.price_live_chg_pct)) ? row.price_live_chg_pct : null;
+    const chgCls = chg === null ? '' : (chg > 0 ? 'is-up' : (chg < 0 ? 'is-down' : 'is-flat'));
+    parts.push(`<div class="live-price-row"><b class="live-price-val">${esc(formatLivePrice(row.price_live, row.price_live_currency))}</b>${chg !== null ? `<span class="live-pill ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(2)}%</span>` : ''}<span class="live-pill ${isStale ? 'is-stale' : 'is-live'}" title="${esc(row.price_live_at ? 'อัปเดต ' + row.price_live_at : '')}">${isStale ? 'STALE' : 'LIVE'}</span></div>`);
+  }
+  if (isErr) {
+    parts.push(`<div class="live-err-line" title="${esc(row.price_live_error || '')}">⚠️ ซิงก์ราคาไม่สำเร็จ: ${esc(row.price_live_error || 'ไม่ทราบสาเหตุ')}</div>`);
+  }
+  return parts.join('');
+}
+
 function renderWatchlistList() {
+  renderPriceBannerHtml('watchlist-price-banner');
   const wl = DB.watchlist || [];
   const q = (document.getElementById('watchlist-search').value || '').trim().toLowerCase();
   const chip = state.watchlist.chip;
@@ -7554,16 +8536,17 @@ function renderWatchlistList() {
 
   if (!isMobileMode()) {
     renderSortableThead('watchlist', [
-      { key: '', label: '⭐' }, { key: 'date_screened', label: 'วันที่คัด' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด' },
+      { key: '', label: '⭐' }, { key: 'date_screened', label: 'วันที่คัด' }, { key: 'ticker', label: 'Ticker / ราคาล่าสุด' }, { key: 'market', label: 'ตลาด' },
       { key: '', label: 'เกณฑ์คัดกรอง (Criteria)' }, { key: 'score', label: 'Score / Level' }, { key: 'status', label: 'สถานะ' }, { key: '', label: 'อ้างอิง' }
     ]);
     document.getElementById('watchlist-tbody').innerHTML = filtered.map(w => {
       const docBtn = renderDocLink(w.screen_doc_ref, '📄 เปิด');
       const pKey = getPinKey('watchlist', w);
       const pinned = isPinned(pKey);
+      const liveHtml = renderLivePriceMeta(w);
       return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
         <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(w.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุด'}">${pinned ? '★' : '☆'}</button></td>
-        <td style="white-space:nowrap;">${esc(w.date_screened)}</td><td><b>${esc(w.ticker)}</b></td>
+        <td style="white-space:nowrap;">${esc(w.date_screened)}</td><td><b>${esc(w.ticker)}</b>${liveHtml}</td>
         <td><span class="tag tag-blue">${esc(w.market)}</span></td><td style="max-width:300px;">${esc(w.criteria_summary)}</td>
         <td><b>${esc(w.score)}</b> <span class="tag ${/high/i.test(w.level) ? 'tag-green' : 'tag-gray'}">${esc(w.level)}</span></td>
         <td><span class="tag ${stTag(w.status)}">${esc(w.status)}</span></td>
@@ -7575,9 +8558,11 @@ function renderWatchlistList() {
       const docBtn = renderDocLink(w.screen_doc_ref, '📄 เอกสารคัดกรอง');
       const pKey = getPinKey('watchlist', w);
       const pinned = isPinned(pKey);
+      const liveHtml = renderLivePriceMeta(w);
       return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
         <div class="m-card-top"><div class="m-card-title">${esc(w.ticker)} <span class="tag tag-blue">${esc(w.market)}</span></div><div style="display:flex;gap:5px;align-items:center;flex-shrink:0;"><span class="tag ${stTag(w.status)}">${esc(w.status)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(w.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุด'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-row"><span>คะแนน: <b>${esc(w.score)}</b> (${esc(w.level)})</span><span style="color:var(--muted);">${esc(w.date_screened)}</span></div>
+        ${liveHtml}
         <div class="m-meta">${esc(w.criteria_summary)}</div>
         ${docBtn ? `<div class="m-actions">${docBtn}</div>` : ''}
       </div>`;
@@ -7856,6 +8841,11 @@ function computeTodayData() {
   const stocks = DB.stock_master || [];
   const dueStocks = stocks.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next <= todayIso)
     .sort((a, b) => String(a.review_next).localeCompare(String(b.review_next)));
+  const entryStocks = stocks.map(s => ({ s, v: computeStockValuation(s) }))
+    .filter(x => x.v && (x.v.entryStatus === 'in' || x.v.entryStatus === 'below'))
+    .sort((a, b) => (b.v.isLive - a.v.isLive) || ((b.v.upsidePct ?? -999) - (a.v.upsidePct ?? -999)));
+  const priceSync = DB.metadata?.sync?.price_sync || null;
+  const priceFailedCount = Number(priceSync?.failed || 0);
 
   const w3 = findWeekly3x3();
   const w3Week = w3?.week || w3?.week_code || DB.weekly_meta?.week_code || DB.metadata?.current_week || 'cur';
@@ -7871,12 +8861,12 @@ function computeTodayData() {
   const unprocessedNotes = notes.filter(n => String(n.processed).toUpperCase() !== 'Y');
 
   const pinnedItems = resolvePinnedItems();
-  const urgentCount = openActionMails.length + alertProjects.length + dueStocks.length + open3x3Actions.length + unprocessedNotes.length;
+  const urgentCount = openActionMails.length + alertProjects.length + dueStocks.length + open3x3Actions.length + unprocessedNotes.length + priceFailedCount;
 
   return {
     todayIso, todayRow, isTodayExact,
     actionMails, openActionMails, doneActionMails,
-    alertProjects, dueStocks,
+    alertProjects, dueStocks, entryStocks, priceSync, priceFailedCount,
     w3Week, nextActions3x3, open3x3Actions, done3x3Actions,
     unprocessedNotes, pinnedItems, urgentCount
   };
@@ -7979,6 +8969,42 @@ function renderToday() {
         </div>
         <div class="action-acts"><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
       </div>`).join('')}</div>
+    </div>`);
+  }
+
+  if (d.priceFailedCount > 0 && d.priceSync) {
+    const failedList = Array.isArray(d.priceSync.failed_items) ? d.priceSync.failed_items : [];
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>⚠️ ซิงก์ราคาสินทรัพย์ไม่สำเร็จ (${d.priceFailedCount})</span><button type="button" class="btn-sm" onclick="openSyncDialog()">ดูรายละเอียด</button></div>
+      <div class="action-list">${failedList.slice(0, 6).map(f => `<div class="action-row" style="border-color:rgba(217,119,6,0.38);background:var(--sync-stale-bg);">
+        <div class="action-body">
+          <div class="action-title">${esc(f.ticker)} <span class="tag tag-gray">${esc(f.market || '-')}</span></div>
+          <div class="action-meta">${esc(f.error || 'ดึงราคาไม่สำเร็จ')}${f.tried && f.tried.length ? ` • ลองแล้ว: ${esc(f.tried.join(', '))}` : ''}</div>
+        </div>
+        <div class="action-acts"><button type="button" class="btn-sm" data-refresh-prices="1">🔄 ลองใหม่</button></div>
+      </div>`).join('')}</div>
+    </div>`);
+  }
+
+  if (d.entryStocks.length) {
+    sections.push(`<div class="today-section">
+      <div class="today-section-head"><span>🎯 หุ้นเข้า Entry Zone (${d.entryStocks.length})</span><button type="button" class="btn-sm" data-tab="stock">ดูใน Stock</button></div>
+      <div class="action-list">${d.entryStocks.slice(0, 6).map(({ s, v }) => {
+        const pxLabel = v.isLive
+          ? `${formatLivePrice(s.price_live, s.price_live_currency)} <span class="live-pill ${v.isStale ? 'is-stale' : 'is-live'}">${v.isStale ? 'STALE' : 'LIVE'}</span>`
+          : esc(s.price_then || '-');
+        const upLabel = v.upsidePct !== null ? ` • FV ${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}%` : '';
+        return `<div class="action-row">
+          <div class="action-body">
+            <div class="action-title">${esc(s.ticker)} <span class="tag tag-blue">${esc(s.market)}</span> <span class="val-pill is-entry">🎯 ${v.entryStatus === 'below' ? 'ต่ำกว่า Entry' : 'In Entry'}</span></div>
+            <div class="action-meta">${v.isLive ? 'ราคาล่าสุด' : 'ราคาเดิม'}: ${pxLabel}${upLabel} • Entry: ${esc(s.entry_zone || '-')}</div>
+          </div>
+          <div class="action-acts">
+            <button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(getPinKey('stock', s))}">👁️</button>
+            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(getPinKey('stock', s))}">เปิด</button>
+          </div>
+        </div>`;
+      }).join('')}</div>
     </div>`);
   }
 
@@ -8186,6 +9212,28 @@ function initDelegation() {
     if (!mascotEl && !popupEl) closeMascotPopup();
     const navEl = e.target.closest('#mobile-page-nav');
     if (!navEl) closePagePicker();
+
+    const detailBtn = e.target.closest('[data-detail-type]');
+    if (detailBtn) {
+      e.stopPropagation();
+      openDetailDialog(detailBtn.getAttribute('data-detail-type'), detailBtn.getAttribute('data-detail-key') || '');
+      return;
+    }
+    const capTabBtn = e.target.closest('[data-cap-tab]');
+    if (capTabBtn) {
+      setCaptureMode(capTabBtn.getAttribute('data-cap-tab'));
+      return;
+    }
+    const capDelBtn = e.target.closest('[data-cap-del-idx]');
+    if (capDelBtn) {
+      removeCaptureQueueItem(Number(capDelBtn.getAttribute('data-cap-del-idx')));
+      return;
+    }
+    const refreshPriceBtn = e.target.closest('[data-refresh-prices]');
+    if (refreshPriceBtn) {
+      triggerRemotePriceRefresh();
+      return;
+    }
 
     const stockTagBtn = e.target.closest('[data-stock-tag]');
     if (stockTagBtn) {
@@ -8670,6 +9718,16 @@ function initHistoryNavigation() {
       closeCmdPalette({ fromHistory: true });
       return;
     }
+    const detDlg = document.getElementById('detail-dialog');
+    if (detDlg && detDlg.open) {
+      closeDetailDialog({ fromHistory: true });
+      return;
+    }
+    const capDlg = document.getElementById('capture-dialog');
+    if (capDlg && capDlg.open) {
+      closeCaptureDialog({ fromHistory: true });
+      return;
+    }
     const blDlg = document.getElementById('backlink-dialog');
     if (blDlg && blDlg.open) {
       closeBacklinkDialog({ fromHistory: true });
@@ -8711,6 +9769,7 @@ function initHistoryNavigation() {
 
 (function init() {
   loadLocalMarks();
+  loadCaptureState();
   updateClock();
   setInterval(updateClock, 30000);
   try {
@@ -8723,6 +9782,9 @@ function initHistoryNavigation() {
   initSyncDialog();
   initCmdPalette();
   initBacklinkDialog();
+  initCaptureDialog();
+  initDetailDialog();
+  updateCaptureFabBadge();
   syncSystemViewBtn();
   initDelegation();
   initScrollTop();
@@ -8737,6 +9799,13 @@ function initHistoryNavigation() {
   });
   syncTabControls(activeTab, false);
   initHistoryNavigation();
+  handleLaunchParams();
+
+  window.addEventListener('online', () => {
+    if (captureQueue.length > 0 && isCaptureConfigured()) {
+      flushCaptureQueue({ silentEmpty: true });
+    }
+  });
 
   window.addEventListener('storage', e => {
     if (e.key === SB_DONE_KEY || e.key === SB_PIN_KEY) {
@@ -8744,6 +9813,10 @@ function initHistoryNavigation() {
       updateTabCounts();
       TAB_ORDER.forEach(t => dirtyTabs.add(t));
       ensureTabRendered(activeTab);
+    }
+    if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY) {
+      loadCaptureState();
+      updateCaptureFabBadge();
     }
   });
 

@@ -27,7 +27,7 @@
  */
 
 const SYNC_VERSION = '6.2.0';
-const SCHEMA_VERSION = '6.1-AutoSync-PWA';
+const SCHEMA_VERSION = '6.2-AutoSync-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
@@ -44,6 +44,8 @@ const GITHUB_BRANCH = 'main';
 const GITHUB_FILE_PATH = '00_MASTER_DATA.json';
 
 const SYNC_INTERVAL_MINUTES = 10;            // ค่าที่ ScriptApp รองรับ: 1, 5, 10, 15, 30
+const PRICE_REFRESH_HOUR_BKK = 4;            // อัปเดตราคาสินทรัพย์ทุกวัน 04:00 น. (Asia/Bangkok)
+const PRICE_FAILED_RETRY_MS = 30 * 60 * 1000; // retry สินทรัพย์ที่ดึงราคาพลาดหลังผ่านไป 30 นาที
 const SOFT_TIME_LIMIT_MS = 4.5 * 60 * 1000;  // ห้ามเริ่ม Push หลังเวลานี้
 const HARD_DEADLINE_MS = 5.3 * 60 * 1000;    // ห้าม retry/sleep เลยเวลานี้ (GAS ตัดที่ 6 นาที)
 const LOCK_WAIT_MS = 10 * 1000;
@@ -54,6 +56,14 @@ const PROP_SIGNATURE = 'LAST_SYNCED_SIGNATURE';
 const PROP_STATUS = 'LAST_SYNC_STATUS';
 const PROP_TOKEN = 'GITHUB_TOKEN';
 const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
+const PROP_PRICE_CACHE = 'ASSET_PRICE_CACHE_V1';
+const PROP_PRICE_STATUS = 'ASSET_PRICE_STATUS_V1';
+const PROP_PRICE_OVERRIDES = 'PRICE_SYMBOL_OVERRIDES';
+const PROP_CAPTURE_TOKEN = 'CAPTURE_TOKEN';
+const PROP_USER_MARKS = 'USER_MARKS_JSON';
+const PROP_ALERT_EMAIL = 'ALERT_EMAIL';
+const PROP_ALERT_WEBHOOK = 'ALERT_WEBHOOK_URL';
+const PROP_DISABLE_FAILURE_EMAIL = 'DISABLE_PRICE_FAILURE_EMAIL';
 
 const DOCS_CELL_FIELDS = 'paragraph/elements(textRun(content,textStyle/link/url),richLink/richLinkProperties(title,uri))';
 const DOCS_FIELDS = 'title,body/content(' + DOCS_CELL_FIELDS + ',table/tableRows/tableCells/content(' +
@@ -68,9 +78,34 @@ const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', '
  * ENTRY POINTS
  * ========================================================================== */
 
-/** Time-driven trigger: ซิงก์เฉพาะเมื่อเอกสารต้นทางมีการเปลี่ยนแปลง */
+/** Time-driven trigger: ซิงก์เฉพาะเมื่อเอกสารต้นทางมีการเปลี่ยนแปลง (และดึงราคาหุ้นใหม่ที่ยังไม่มีแคชอัตโนมัติ) */
 function checkAndSyncToGitHub() {
   return runSync_({ force: false, trigger: 'time' });
+}
+
+/** Daily trigger (04:00 น. Asia/Bangkok): รีเฟรชราคาสินทรัพย์ทั้งหมดและ Push ขึ้น GitHub พร้อมแจ้งเตือนเมื่อพลาด */
+function dailyPriceRefresh() {
+  try {
+    return runSync_({ force: true, refreshPrices: true, trigger: 'daily_price_0400' });
+  } catch (err) {
+    const props = PropertiesService.getScriptProperties();
+    notifyPriceSyncFailure_({
+      status: 'error',
+      updated_at: nowBangkok_(),
+      schedule: 'ทุกวัน 04:00 น. (Asia/Bangkok)',
+      total: 0,
+      ok: 0,
+      failed: 1,
+      newly_fetched: 0,
+      failed_items: [{ ticker: 'ALL', market: '-', tried: [], error: String(err && err.message || err) }]
+    }, props);
+    throw err;
+  }
+}
+
+/** รันเองจาก Editor: บังคับรีเฟรชราคาสินทรัพย์ทั้งหมดทันที */
+function forceRefreshPrices() {
+  return runSync_({ force: true, refreshPrices: true, trigger: 'manual_price' });
 }
 
 /** รันเองจาก Editor: บังคับซิงก์ทันทีแม้ signature ไม่เปลี่ยน */
@@ -88,15 +123,39 @@ function pushUpdatedJsonToGitHub() {
   return forceSyncNow();
 }
 
+/** สร้างหรือแสดง CAPTURE_TOKEN สำหรับเชื่อมต่อ Quick Capture จากแอป PWA */
+function setupCaptureToken() {
+  const props = PropertiesService.getScriptProperties();
+  let tok = props.getProperty(PROP_CAPTURE_TOKEN);
+  if (!tok || !tok.trim()) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let gen = '';
+    for (let i = 0; i < 32; i++) gen += chars.charAt(Math.floor(Math.random() * chars.length));
+    tok = gen;
+    props.setProperty(PROP_CAPTURE_TOKEN, tok);
+    Logger.log('สร้าง CAPTURE_TOKEN ใหม่แล้ว (นำไปใส่ในแอปเมนู ⚙️ ตั้งค่า): ' + tok);
+  } else {
+    Logger.log('มี CAPTURE_TOKEN ตั้งค่าไว้อยู่แล้ว (ความยาว ' + tok.length + ' ตัวอักษร)');
+  }
+  return tok;
+}
+
 /**
  * Web App endpoint (ถ้า Deploy เป็น Web App)
  *  - GET ?action=status (ค่าเริ่มต้น) → สถานะการซิงก์ล่าสุด (เร็ว ไม่อ่านเอกสาร)
  *  - GET ?force=1                    → สั่งซิงก์ทันที แล้วคืนสถานะ
+ *  - GET ?prices=1                   → สั่งรีเฟรชราคาสินทรัพย์ทันที
  */
 function doGet(e) {
   const p = (e && e.parameter) || {};
   let body;
-  if (p.force === '1' || p.nocache) {
+  if (p.prices === '1') {
+    try {
+      body = runSync_({ force: true, refreshPrices: true, trigger: 'web_price' });
+    } catch (err) {
+      body = { status: 'error', message: String(err && err.message || err) };
+    }
+  } else if (p.force === '1' || p.nocache) {
     try {
       body = runSync_({ force: true, trigger: 'web' });
     } catch (err) {
@@ -209,7 +268,16 @@ function runSync_(opts) {
     validatePayload_(payload, live, opts, prevStatus, warnings);
     mark('parse_merge_ms', t);
 
-    const uniqueWarnings = uniqueStrings_(warnings).slice(0, 20);
+    t = Date.now();
+    const priceSync = syncAssetPrices_(payload, props, {
+      refreshAll: Boolean(opts.refreshPrices),
+      trigger: opts.trigger,
+      warnings: warnings,
+      deadlineMs: started + SOFT_TIME_LIMIT_MS
+    });
+    mark('price_sync_ms', t);
+
+    const uniqueWarnings = uniqueStrings_(warnings).slice(0, 40);
     payload.metadata.sync = {
       status: 'ok',
       code_version: SYNC_VERSION,
@@ -225,6 +293,7 @@ function runSync_(opts) {
         base_json_updated: baseUpdated
       },
       counts: countsOf_(payload),
+      price_sync: priceSync,
       warnings: uniqueWarnings
     };
 
@@ -244,6 +313,7 @@ function runSync_(opts) {
       commit: push.commit,
       bytes: push.bytes,
       counts: payload.metadata.sync.counts,
+      price_sync: priceSync,
       warnings: uniqueWarnings,
       signature: signature
     };
@@ -1746,6 +1816,654 @@ function pushPayloadToGitHub_(payload, deadlineMs) {
 }
 
 /* ============================================================================
+ * LIVE ASSET PRICE ENGINE (Multi-Market Yahoo Finance + Failure Alerts)
+ * ========================================================================== */
+
+function round2_(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function cleanTickerKey_(raw) {
+  return String(raw || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+    .toUpperCase();
+}
+
+function parseJsonObjectSafe_(raw) {
+  if (!raw) return {};
+  try {
+    const obj = JSON.parse(raw);
+    return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function getPriceSyncStatus_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const obj = parseJsonObjectSafe_(props.getProperty(PROP_PRICE_STATUS));
+  return Object.keys(obj).length ? obj : null;
+}
+
+/** แปลง Ticker + Market เป็นรายการ symbol candidate สำหรับ Yahoo Finance */
+function resolveYahooSymbolCandidates_(ticker, market, overrides) {
+  const clean = cleanTickerKey_(ticker);
+  if (!clean || clean === '-' || clean === 'N/A') return [];
+  const out = [];
+  const push = function (sym) {
+    const s = String(sym || '').trim().toUpperCase();
+    if (s && out.indexOf(s) === -1) out.push(s);
+  };
+
+  if (overrides && typeof overrides === 'object') {
+    const ov = overrides[clean] || overrides[String(ticker || '').trim().toUpperCase()];
+    if (ov) {
+      if (Array.isArray(ov)) ov.forEach(push);
+      else push(ov);
+    }
+  }
+
+  // ถ้ามี suffix ตลาดอยู่แล้ว ให้ลองตามนั้นก่อน
+  if (/\.(BK|HK|T|L|SI|AX|TO|DE|SW|PA|AS|KL|JK|NS|BO|SS|SZ)$|-USD$|=F$|=X$/i.test(clean)) {
+    push(clean);
+    return out;
+  }
+
+  // Commodity / FX aliases
+  if (clean === 'GOLD' || clean === 'XAU' || clean === 'XAUUSD') { push('GC=F'); return out; }
+  if (clean === 'SILVER' || clean === 'XAG' || clean === 'XAGUSD') { push('SI=F'); return out; }
+  if (clean === 'USDTHB') { push('THB=X'); return out; }
+
+  const m = String(market || '').trim().toUpperCase();
+  if (/CRYPTO|COIN|BTC|DIGITAL/.test(m)) {
+    push(clean + '-USD');
+    push(clean);
+    return out;
+  }
+  if (/^(SET|MAI|TH|THAI|THAILAND|DR)$/.test(m) || /\d{2}X?$/.test(clean) && !/^\d+$/.test(clean) && /SET|TH|DR/.test(m)) {
+    push(clean + '.BK');
+    push(clean);
+    return out;
+  }
+  if (/^(HK|HKEX)$/.test(m)) {
+    if (/^\d+$/.test(clean) && clean.length < 4) {
+      push(('0000' + clean).slice(-4) + '.HK');
+    }
+    push(clean + '.HK');
+    return out;
+  }
+  if (/^(JP|TSE|TYO)$/.test(m)) { push(clean + '.T'); push(clean); return out; }
+  if (/^(UK|LSE|LON)$/.test(m)) { push(clean + '.L'); push(clean); return out; }
+  if (/^(SG|SGX)$/.test(m)) { push(clean + '.SI'); push(clean); return out; }
+  if (/^(US|NYSE|NASDAQ|AMEX|ARCA|BATS)$/.test(m)) {
+    if (clean.indexOf('.') !== -1) push(clean.replace(/\./g, '-'));
+    push(clean);
+    return out;
+  }
+
+  // ETF หรือตลาดไม่ระบุ (รองรับทั้ง ETF สหรัฐฯ เช่น JEPQ/SCHD/VT และ ETF ไทย เช่น TDEX)
+  if (clean.indexOf('.') !== -1) push(clean.replace(/\./g, '-'));
+  push(clean);
+  push(clean + '.BK');
+  return out;
+}
+
+function fetchYahooQuote_(candidates, deadlineMs) {
+  const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+  let lastErr = 'ไม่พบ symbol ที่รองรับ';
+  if (!candidates || !candidates.length) {
+    return { ok: false, tried: [], error: lastErr, fetched_at: nowBangkok_() };
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    const sym = candidates[i];
+    for (let h = 0; h < hosts.length; h++) {
+      if (deadlineMs && Date.now() > deadlineMs) {
+        return { ok: false, tried: candidates, error: 'หมดเวลาที่กำหนดก่อนดึงราคาครบ', fetched_at: nowBangkok_() };
+      }
+      const url = 'https://' + hosts[h] + '/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d';
+      try {
+        const res = fetchWithRetry_(url, {
+          method: 'get',
+          muteHttpExceptions: true,
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecondBrainSync/6.2)' }
+        }, deadlineMs || (Date.now() + 25000), 2);
+        const code = res.getResponseCode();
+        if (code === 404) {
+          lastErr = 'HTTP 404 (ไม่พบ ' + sym + ')';
+          break; // 404 ไม่ต้องลอง host สำรองซ้ำสำหรับ symbol เดิม
+        }
+        if (code !== 200) {
+          lastErr = 'HTTP ' + code + ' (' + sym + ')';
+          continue;
+        }
+        const json = JSON.parse(res.getContentText());
+        const result = json && json.chart && json.chart.result && json.chart.result[0];
+        if (!result) {
+          const apiErr = json && json.chart && json.chart.error && json.chart.error.description;
+          lastErr = apiErr || ('ไม่มีข้อมูลราคา (' + sym + ')');
+          break;
+        }
+        const meta = result.meta || {};
+        const quoteObj = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
+        const closes = Array.isArray(quoteObj.close)
+          ? quoteObj.close.filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })
+          : [];
+        let price = (typeof meta.regularMarketPrice === 'number' && isFinite(meta.regularMarketPrice) && meta.regularMarketPrice > 0)
+          ? meta.regularMarketPrice
+          : (closes.length ? closes[closes.length - 1] : null);
+        if (price === null || !isFinite(price) || price <= 0) {
+          lastErr = 'ราคาที่ได้ไม่ถูกต้อง (' + sym + ')';
+          continue;
+        }
+        let prevClose = (typeof meta.chartPreviousClose === 'number' && isFinite(meta.chartPreviousClose) && meta.chartPreviousClose > 0)
+          ? meta.chartPreviousClose
+          : ((typeof meta.previousClose === 'number' && isFinite(meta.previousClose) && meta.previousClose > 0)
+            ? meta.previousClose
+            : (closes.length >= 2 ? closes[closes.length - 2] : null));
+        // ถ้าใช้ range=5d และมีปิดวันก่อนหน้าใน series ใช้ค่าปิดวันก่อนหน้าจะแม่นยำกว่า chartPreviousClose (ซึ่งมักเป็น 5 วันก่อน)
+        if (closes.length >= 2) {
+          const lastClose = closes[closes.length - 1];
+          const prevSeries = closes[closes.length - 2];
+          if (Math.abs(price - lastClose) / price < 0.001) {
+            prevClose = prevSeries;
+          } else {
+            prevClose = lastClose;
+          }
+        }
+        const chgPct = (prevClose && prevClose > 0) ? round2_(((price - prevClose) / prevClose) * 100) : null;
+        return {
+          ok: true,
+          price: round2_(price),
+          prev_close: prevClose ? round2_(prevClose) : null,
+          chg_pct: chgPct,
+          currency: meta.currency || '',
+          symbol: sym,
+          market_state: meta.marketState || '',
+          fetched_at: nowBangkok_()
+        };
+      } catch (e) {
+        lastErr = truncate_(String(e && e.message || e), 120);
+      }
+    }
+  }
+  return { ok: false, tried: candidates, error: lastErr, fetched_at: nowBangkok_() };
+}
+
+function attachPriceFields_(row, entry) {
+  if (!row || !entry) return;
+  if (typeof entry.price === 'number' && isFinite(entry.price) && entry.price > 0) {
+    row.price_live = entry.price;
+    row.price_live_chg_pct = (typeof entry.chg_pct === 'number' && isFinite(entry.chg_pct)) ? entry.chg_pct : null;
+    row.price_live_currency = entry.currency || '';
+    row.price_live_symbol = entry.symbol || '';
+    row.price_live_at = entry.fetched_at || '';
+  }
+  row.price_live_status = entry.status || 'ok';
+  if (entry.status === 'error') {
+    row.price_live_stale = Boolean(entry.stale);
+    row.price_live_error = entry.error || 'ดึงราคาไม่สำเร็จ';
+    row.price_live_tried = Array.isArray(entry.tried) ? entry.tried : [];
+  } else {
+    row.price_live_stale = false;
+    if ('price_live_error' in row) delete row.price_live_error;
+  }
+}
+
+function syncAssetPrices_(payload, props, opts) {
+  opts = opts || {};
+  props = props || PropertiesService.getScriptProperties();
+  const warnings = opts.warnings || [];
+  const cache = parseJsonObjectSafe_(props.getProperty(PROP_PRICE_CACHE));
+  const overrides = parseJsonObjectSafe_(props.getProperty(PROP_PRICE_OVERRIDES));
+  const refreshAll = Boolean(opts.refreshAll);
+  const nowMs = Date.now();
+  const deadlineMs = opts.deadlineMs || (nowMs + 120000);
+
+  // รวมสินทรัพย์ไม่ซ้ำจากทั้ง stock_master และ watchlist
+  const uniqueMap = {};
+  const uniqueList = [];
+  const addRow = function (r) {
+    if (!r || !r.ticker) return;
+    const key = cleanTickerKey_(r.ticker);
+    if (!key || key === '-' || key === 'N/A') return;
+    if (!uniqueMap[key]) {
+      uniqueMap[key] = { key: key, ticker: String(r.ticker).trim(), market: String(r.market || '').trim() };
+      uniqueList.push(uniqueMap[key]);
+    } else if (!uniqueMap[key].market && r.market) {
+      uniqueMap[key].market = String(r.market).trim();
+    }
+  };
+  (payload.stock_master || []).forEach(addRow);
+  (payload.watchlist || []).forEach(addRow);
+
+  let fetchedCount = 0;
+  let lastUpdatedAt = '';
+  const activeKeys = {};
+
+  for (let i = 0; i < uniqueList.length; i++) {
+    const item = uniqueList[i];
+    activeKeys[item.key] = true;
+    const existing = cache[item.key];
+    const shouldFetch = refreshAll
+      || !existing
+      || (existing.status === 'error' && (!existing.failed_ms || (nowMs - existing.failed_ms) >= PRICE_FAILED_RETRY_MS));
+
+    if (shouldFetch) {
+      fetchedCount++;
+      const candidates = resolveYahooSymbolCandidates_(item.ticker, item.market, overrides);
+      const q = fetchYahooQuote_(candidates, deadlineMs);
+      if (q.ok) {
+        cache[item.key] = {
+          status: 'ok',
+          price: q.price,
+          prev_close: q.prev_close,
+          chg_pct: q.chg_pct,
+          currency: q.currency,
+          symbol: q.symbol,
+          market_state: q.market_state,
+          fetched_at: q.fetched_at,
+          stale: false
+        };
+      } else {
+        const hasPrevPrice = existing && typeof existing.price === 'number' && isFinite(existing.price) && existing.price > 0;
+        cache[item.key] = {
+          status: 'error',
+          price: hasPrevPrice ? existing.price : null,
+          prev_close: hasPrevPrice ? existing.prev_close : null,
+          chg_pct: hasPrevPrice ? existing.chg_pct : null,
+          currency: hasPrevPrice ? existing.currency : '',
+          symbol: hasPrevPrice ? existing.symbol : '',
+          fetched_at: hasPrevPrice ? existing.fetched_at : '',
+          stale: hasPrevPrice,
+          error: q.error,
+          tried: q.tried,
+          failed_at: q.fetched_at,
+          failed_ms: nowMs
+        };
+      }
+    }
+
+    const cur = cache[item.key];
+    if (cur && cur.fetched_at && cur.fetched_at > lastUpdatedAt) lastUpdatedAt = cur.fetched_at;
+  }
+
+  // ลบ ticker เก่าที่ไม่อยู่ในทั้ง stock_master และ watchlist แล้วเมื่อ refreshAll
+  if (refreshAll) {
+    Object.keys(cache).forEach(function (k) {
+      if (!activeKeys[k]) delete cache[k];
+    });
+  }
+
+  // แนบค่า price_live* กลับไปทุกแถวใน stock_master และ watchlist
+  let okCount = 0;
+  const failedItems = [];
+  uniqueList.forEach(function (item) {
+    const cur = cache[item.key];
+    if (cur && cur.status === 'ok') {
+      okCount++;
+    } else if (cur && cur.status === 'error') {
+      failedItems.push({
+        ticker: item.ticker,
+        market: item.market || '-',
+        tried: cur.tried || [],
+        error: cur.error || 'ดึงราคาไม่สำเร็จ',
+        has_stale_price: Boolean(cur.stale)
+      });
+      warnings.push('PRICE_SYNC[' + item.ticker + ']: ดึงราคาไม่สำเร็จ (' + (cur.error || 'unknown') + ')' + (cur.stale ? ' — ใช้ราคาเดิมแทน' : ' — ใช้ราคาตอนวิเคราะห์แทน'));
+    }
+  });
+
+  (payload.stock_master || []).forEach(function (r) {
+    const k = cleanTickerKey_(r && r.ticker);
+    if (k && cache[k]) attachPriceFields_(r, cache[k]);
+  });
+  (payload.watchlist || []).forEach(function (r) {
+    const k = cleanTickerKey_(r && r.ticker);
+    if (k && cache[k]) attachPriceFields_(r, cache[k]);
+  });
+
+  if (!lastUpdatedAt && fetchedCount > 0) lastUpdatedAt = nowBangkok_();
+
+  const report = {
+    status: failedItems.length === 0 ? 'ok' : (okCount > 0 ? 'partial' : 'error'),
+    updated_at: lastUpdatedAt,
+    schedule: 'ทุกวัน 04:00 น. (Asia/Bangkok)',
+    total: uniqueList.length,
+    ok: okCount,
+    failed: failedItems.length,
+    newly_fetched: fetchedCount,
+    failed_items: failedItems
+  };
+
+  try { props.setProperty(PROP_PRICE_CACHE, JSON.stringify(cache)); } catch (e) {
+    warnings.push('บันทึกแคชราคาไม่สำเร็จ: ' + truncate_(e.message || e, 80));
+  }
+  try { props.setProperty(PROP_PRICE_STATUS, JSON.stringify(report)); } catch (e) {}
+
+  if (failedItems.length > 0 && (refreshAll || fetchedCount > 0)) {
+    notifyPriceSyncFailure_(report, props);
+  }
+  return report;
+}
+
+function notifyPriceSyncFailure_(report, props) {
+  if (!report || !report.failed_items || !report.failed_items.length) return;
+  props = props || PropertiesService.getScriptProperties();
+
+  const lines = [
+    'Second Brain — แจ้งเตือนซิงก์ราคาสินทรัพย์ไม่สำเร็จ',
+    'เวลา: ' + (report.updated_at || nowBangkok_()),
+    'สำเร็จ: ' + report.ok + ' / ' + report.total + ' ตัว | ล้มเหลว: ' + report.failed + ' ตัว',
+    '',
+    'รายการที่ดึงราคาไม่สำเร็จ:'
+  ];
+  report.failed_items.forEach(function (f) {
+    const triedTxt = (f.tried && f.tried.length) ? ' [ลองแล้ว: ' + f.tried.join(', ') + ']' : '';
+    lines.push('- ' + f.ticker + ' (' + f.market + '): ' + f.error + triedTxt);
+  });
+  lines.push('');
+  lines.push('คำแนะนำ: หากชื่อหุ้น/ตลาดไม่ตรงกับ Yahoo Finance สามารถตั้งค่า Script Property ชื่อ PRICE_SYMBOL_OVERRIDES เช่น {"GOLD":"GC=F","BTC":"BTC-USD"} ได้');
+  const textBody = lines.join('\n');
+
+  // Optional Webhook (เช่น Telegram/Discord/n8n proxy)
+  const webhook = props.getProperty(PROP_ALERT_WEBHOOK);
+  if (webhook && /^https?:\/\//i.test(webhook.trim())) {
+    try {
+      UrlFetchApp.fetch(webhook.trim(), {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ text: textBody, report: report }),
+        muteHttpExceptions: true
+      });
+    } catch (e) {
+      Logger.log('ส่ง Webhook แจ้งเตือนไม่สำเร็จ: ' + e);
+    }
+  }
+
+  // Email alert (ค่าเริ่มต้นเปิดไว้; ปิดได้ด้วย DISABLE_PRICE_FAILURE_EMAIL=true)
+  if (props.getProperty(PROP_DISABLE_FAILURE_EMAIL) !== 'true' && typeof MailApp !== 'undefined' && MailApp.sendEmail) {
+    try {
+      let recipient = props.getProperty(PROP_ALERT_EMAIL);
+      if ((!recipient || !recipient.trim()) && typeof Session !== 'undefined' && Session.getEffectiveUser) {
+        recipient = Session.getEffectiveUser().getEmail();
+      }
+      if (recipient && recipient.trim()) {
+        MailApp.sendEmail(
+          recipient.trim(),
+          '[Second Brain] ⚠️ ซิงก์ราคาสินทรัพย์ไม่สำเร็จ (' + report.failed + ' ตัว)',
+          textBody
+        );
+      }
+    } catch (e) {
+      Logger.log('ส่งอีเมลแจ้งเตือนไม่สำเร็จ: ' + e);
+    }
+  }
+}
+
+/* ============================================================================
+ * TWO-WAY QUICK CAPTURE & CROSS-DEVICE MARKS (Web App doPost)
+ * ========================================================================== */
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function findEditableTableByHeaders_(body, requiredHeaders) {
+  const tables = body.getTables();
+  for (let i = 0; i < tables.length; i++) {
+    const tbl = tables[i];
+    if (tbl.getNumRows() < 1) continue;
+    const hdrRow = tbl.getRow(0);
+    const hdrs = [];
+    for (let c = 0; c < hdrRow.getNumCells(); c++) {
+      hdrs.push(String(hdrRow.getCell(c).getText() || '').trim().toLowerCase());
+    }
+    const ok = requiredHeaders.every(function (req) {
+      return hdrs.indexOf(req.toLowerCase()) !== -1;
+    });
+    if (ok) return { table: tbl, headers: hdrs };
+  }
+  return null;
+}
+
+function appendExactRow_(tbl, values) {
+  const newRow = tbl.appendTableRow();
+  for (let i = 0; i < values.length; i++) {
+    newRow.appendTableCell(String(values[i] == null ? '' : values[i]));
+  }
+  return newRow;
+}
+
+function setRowCellsMerge_(row, headers, dataMap, preserveExisting) {
+  for (let c = 0; c < headers.length; c++) {
+    const h = headers[c];
+    if (!(h in dataMap)) continue;
+    const incoming = String(dataMap[h] == null ? '' : dataMap[h]).trim();
+    if (preserveExisting && (!incoming || incoming === '-')) continue;
+    row.getCell(c).setText(incoming || '-');
+  }
+}
+
+function isNonEmptyVal_(v) {
+  const s = String(v == null ? '' : v).trim();
+  return s !== '' && s !== '-';
+}
+
+/**
+ * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
+ * Actions: ping | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
+ */
+function doPost(e) {
+  let body;
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    body = JSON.parse(raw);
+  } catch (err) {
+    return jsonOut_({ ok: false, error: 'รูปแบบ JSON ไม่ถูกต้อง: ' + String(err && err.message || err) });
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const expectedToken = props.getProperty(PROP_CAPTURE_TOKEN);
+  if (!expectedToken || !expectedToken.trim()) {
+    return jsonOut_({ ok: false, error: 'ยังไม่ได้ตั้งค่า CAPTURE_TOKEN ใน Script Properties (รัน setupCaptureToken() ใน Apps Script)' });
+  }
+  if (!body || String(body.token || '').trim() !== expectedToken.trim()) {
+    return jsonOut_({ ok: false, error: 'Token ไม่ถูกต้อง' });
+  }
+
+  const action = String(body.action || '').trim();
+  if (action === 'ping') {
+    return jsonOut_({ ok: true, action: 'ping', version: SYNC_VERSION, server_time: nowBangkok_(), price_sync: getPriceSyncStatus_(props) });
+  }
+
+  if (action === 'refresh_prices') {
+    try {
+      const res = runSync_({ force: true, refreshPrices: true, trigger: 'web_price' });
+      return jsonOut_({ ok: true, action: 'refresh_prices', price_sync: res.price_sync, commit: res.commit, warnings: res.warnings || [] });
+    } catch (err) {
+      return jsonOut_({ ok: false, action: 'refresh_prices', error: String(err && err.message || err) });
+    }
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) {
+    return jsonOut_({ ok: false, error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
+  }
+
+  let shouldSync = false;
+  let result = null;
+  try {
+    if (action === 'sync_marks') {
+      const existing = parseJsonObjectSafe_(props.getProperty(PROP_USER_MARKS));
+      const curDone = (existing.done && typeof existing.done === 'object') ? existing.done : {};
+      const curPins = (existing.pins && typeof existing.pins === 'object') ? existing.pins : {};
+      const mode = String(body.mode || 'merge');
+      let nextDone = Object.assign({}, curDone);
+      let nextPins = Object.assign({}, curPins);
+      if (mode === 'push') {
+        nextDone = (body.done && typeof body.done === 'object') ? body.done : {};
+        nextPins = (body.pins && typeof body.pins === 'object') ? body.pins : {};
+      } else if (mode === 'merge') {
+        if (body.done && typeof body.done === 'object') {
+          Object.keys(body.done).forEach(function (k) {
+            if (body.done[k]) nextDone[k] = body.done[k];
+          });
+        }
+        if (body.pins && typeof body.pins === 'object') {
+          Object.keys(body.pins).forEach(function (k) {
+            if (body.pins[k]) nextPins[k] = body.pins[k];
+          });
+        }
+      }
+      const saved = { done: nextDone, pins: nextPins, updated_at: nowBangkok_() };
+      if (mode !== 'pull') props.setProperty(PROP_USER_MARKS, JSON.stringify(saved));
+      return jsonOut_({ ok: true, action: 'sync_marks', mode: mode, marks: saved });
+    }
+
+    const todayIso = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+
+    if (action === 'capture_note') {
+      const sourceFile = String(body.source_file || body.title || '').trim();
+      const topic = String(body.topic || '').trim();
+      const docUrl = String(body.doc_url || body.url || '').trim() || '-';
+      if (!sourceFile && !topic && docUrl === '-') {
+        return jsonOut_({ ok: false, error: 'กรุณาระบุชื่อเรื่อง หัวข้อ หรือลิงก์อย่างน้อย 1 ช่อง' });
+      }
+      const captured = normalizeIsoDate_(body.captured || todayIso, null, 'capture_note.captured') || todayIso;
+      const origin = String(body.origin || (docUrl !== '-' ? 'web' : 'quick')).trim() || 'quick';
+      const processed = normalizeYesNo_(body.processed || 'N', 'N');
+      const linksTo = String(body.links_to || '-').trim() || '-';
+      const finalSource = sourceFile || (topic ? truncate_(topic, 60) : 'quick-note-' + todayIso);
+
+      const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
+      const found = findEditableTableByHeaders_(doc.getBody(), ['captured', 'source_file']);
+      if (!found) return jsonOut_({ ok: false, error: 'ไม่พบตาราง NOTE_INBOX ใน 00_MASTER_LOG_DB' });
+      const rowMap = {
+        captured: captured,
+        source_file: finalSource,
+        origin: origin,
+        topic: topic || finalSource,
+        processed: processed,
+        links_to: linksTo,
+        doc_url: docUrl
+      };
+      const vals = found.headers.map(function (h) { return rowMap[h] !== undefined ? rowMap[h] : '-'; });
+      appendExactRow_(found.table, vals);
+      doc.saveAndClose();
+      shouldSync = body.sync !== false;
+      result = { ok: true, action: 'capture_note', mode: 'appended', row: rowMap };
+    } else if (action === 'capture_clinic') {
+      const dateStr = normalizeIsoDate_(body.date || todayIso, null, 'capture_clinic.date') || todayIso;
+      const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
+      const found = findEditableTableByHeaders_(doc.getBody(), ['date', 'am_work']);
+      if (!found) return jsonOut_({ ok: false, error: 'ไม่พบตาราง BRIEF_LOG ใน 00_MASTER_LOG_DB' });
+
+      const rowMap = {
+        date: dateStr,
+        am_work: String(body.am_work || '').trim(),
+        am_volume: body.am_volume !== undefined && String(body.am_volume).trim() !== '' ? normalizeVolume_(body.am_volume, '') : '',
+        pm_work: String(body.pm_work || '').trim(),
+        pm_volume: body.pm_volume !== undefined && String(body.pm_volume).trim() !== '' ? normalizeVolume_(body.pm_volume, '') : '',
+        overtime: String(body.overtime || '').trim(),
+        ot_volume: body.ot_volume !== undefined && String(body.ot_volume).trim() !== '' ? normalizeVolume_(body.ot_volume, '') : '',
+        home_ward: body.home_ward ? normalizeYesNo_(body.home_ward, 'N') : '',
+        palliative: body.palliative ? normalizeYesNo_(body.palliative, 'N') : '',
+        issue: String(body.issue || '').trim(),
+        action: String(body.action_note || body.action_text || '').trim(),
+        link_proj: String(body.link_proj || '').trim(),
+        doc_url: String(body.doc_url || '').trim()
+      };
+
+      const dateCol = found.headers.indexOf('date');
+      let matchRow = null;
+      for (let r = 1; r < found.table.getNumRows(); r++) {
+        const cellDate = normalizeIsoDate_(found.table.getRow(r).getCell(dateCol).getText(), null, 'match');
+        if (cellDate === dateStr) { matchRow = found.table.getRow(r); break; }
+      }
+      let mode = 'appended';
+      if (matchRow) {
+        setRowCellsMerge_(matchRow, found.headers, rowMap, true);
+        mode = 'updated';
+      } else {
+        const vals = found.headers.map(function (h) {
+          if (h === 'home_ward' || h === 'palliative') return rowMap[h] || 'N';
+          return isNonEmptyVal_(rowMap[h]) ? rowMap[h] : '-';
+        });
+        appendExactRow_(found.table, vals);
+      }
+      doc.saveAndClose();
+      shouldSync = body.sync !== false;
+      result = { ok: true, action: 'capture_clinic', mode: mode, date: dateStr, row: rowMap };
+    } else if (action === 'capture_project') {
+      const projId = String(body.proj_id || '').trim().toUpperCase();
+      if (!projId) return jsonOut_({ ok: false, error: 'กรุณาระบุรหัสโครงการ (proj_id)' });
+      const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
+      const found = findEditableTableByHeaders_(doc.getBody(), ['proj_id', 'name']);
+      if (!found) return jsonOut_({ ok: false, error: 'ไม่พบตาราง PROJECT_BOARD ใน 00_MASTER_LOG_DB' });
+
+      const rowMap = {
+        proj_id: projId,
+        name: String(body.name || '').trim(),
+        domain: String(body.domain || '').trim(),
+        phase: String(body.phase || '').trim().toLowerCase(),
+        stakeholder: String(body.stakeholder || '').trim(),
+        blocker: String(body.blocker || '').trim(),
+        next_action: String(body.next_action || '').trim(),
+        due: body.due ? normalizeIsoDate_(body.due, null, 'due') : '',
+        last_update: todayIso,
+        impact: String(body.impact || '').trim().toLowerCase(),
+        doc_url: String(body.doc_url || '').trim()
+      };
+
+      const idCol = found.headers.indexOf('proj_id');
+      let matchRow = null;
+      for (let r = 1; r < found.table.getNumRows(); r++) {
+        const cellId = String(found.table.getRow(r).getCell(idCol).getText() || '').trim().toUpperCase();
+        if (cellId === projId) { matchRow = found.table.getRow(r); break; }
+      }
+      let mode = 'appended';
+      if (matchRow) {
+        setRowCellsMerge_(matchRow, found.headers, rowMap, true);
+        mode = 'updated';
+      } else {
+        const vals = found.headers.map(function (h) {
+          if (h === 'phase') return rowMap[h] || 'planning';
+          if (h === 'last_update') return todayIso;
+          return isNonEmptyVal_(rowMap[h]) ? rowMap[h] : '-';
+        });
+        appendExactRow_(found.table, vals);
+      }
+      doc.saveAndClose();
+      shouldSync = body.sync !== false;
+      result = { ok: true, action: 'capture_project', mode: mode, proj_id: projId, row: rowMap };
+    } else {
+      return jsonOut_({ ok: false, error: 'ไม่รู้จัก action: ' + action });
+    }
+  } catch (err) {
+    return jsonOut_({ ok: false, action: action, error: String(err && err.message || err) });
+  } finally {
+    // ปล่อย Lock ก่อนเรียก runSync_() เพื่อป้องกัน deadlock!
+    lock.releaseLock();
+  }
+
+  if (shouldSync && result && result.ok) {
+    try {
+      const syncRes = runSync_({ force: true, trigger: action });
+      result.synced = true;
+      result.commit = syncRes.commit;
+      result.warnings = syncRes.warnings || [];
+    } catch (err) {
+      result.synced = false;
+      result.sync_error = String(err && err.message || err);
+    }
+  }
+  return jsonOut_(result);
+}
+
+/* ============================================================================
  * MAINTENANCE / DIAGNOSTICS (รันเองจาก Editor)
  * ========================================================================== */
 
@@ -1769,10 +2487,21 @@ function installWeeklyInitTrigger() {
   Logger.log('ลบ Weekly Init Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุกวันจันทร์ 06:00 น.');
 }
 
-/** ติดตั้ง Trigger ทั้งหมด (Sync ทุก 10 นาที + สร้างไฟล์ Weekly ทุกเช้าวันจันทร์) */
+/** ลบ Trigger ของ dailyPriceRefresh ทั้งหมดแล้วสร้างใหม่ทุกวันเวลา 04:00 น. (Asia/Bangkok) */
+function installPriceRefreshTrigger() {
+  let removed = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'dailyPriceRefresh') { ScriptApp.deleteTrigger(t); removed++; }
+  });
+  ScriptApp.newTrigger('dailyPriceRefresh').timeBased().everyDays(1).atHour(PRICE_REFRESH_HOUR_BKK).inTimezone(TZ).create();
+  Logger.log('ลบ Price Refresh Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุกวันเวลา 04:00 น. (' + TZ + ')');
+}
+
+/** ติดตั้ง Trigger ทั้งหมด (Sync ทุก 10 นาที + Weekly ทุกจันทร์ 06:00 + ราคาสินทรัพย์ทุกวัน 04:00) */
 function installAllTriggers() {
   installSyncTrigger();
   installWeeklyInitTrigger();
+  installPriceRefreshTrigger();
 }
 
 /** แสดง Trigger ทั้งหมดของโปรเจกต์ */
