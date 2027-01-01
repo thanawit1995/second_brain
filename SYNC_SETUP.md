@@ -154,8 +154,23 @@
 
 ---
 
-## 8. ทดสอบ Offline บนเครื่อง
+## 8. อัปเกรดเป็น v6.6.0 / v9.22.0 (Modular Static, Health Check, 3x3 Editor, Quick Actions & Period Filter)
+
+- **แยกไฟล์แบบ Zero-Build:** แยกออกจาก `index.html` เป็น `styles.css`, `js/core.js`, `js/auth-edit.js`, `js/views.js` พร้อม Service Worker แบบ Network-First สำหรับ HTML/CSS/JS และแถบแจ้งเตือน **`✨ มีเวอร์ชันใหม่พร้อมใช้งาน`** + ปุ่ม **`รีโหลดเลย`**
+- **Native Dialogs & Offline Queue:** แทนที่ `window.prompt` / `window.confirm` ด้วย `<dialog id="pin-dialog">` และ `<dialog id="confirm-dialog">` และแสดงคิวรอส่งออฟไลน์บน Mascot Popup
+- **System 1-Tap Quick Actions:** ปุ่ม **`▶ เริ่มทำ`**, **`✅ เสร็จ`**, และ **`🔓 ปลด Blocker`** บน Kanban, รายการ และ Today
+- **Mail Undo & Hide-Read:** ปุ่ม **`↩️ เลิกทำ`** หลังกดอ่านทั้งหมด (ซิงก์ `mark_unread` กลับ Gmail), ปุ่ม **`👁️ ซ่อนที่อ่านแล้ว`** (จำค่าข้ามเซสชัน) และ **System Health Check** ในหน้าต่าง Diagnostics (`ping.health`)
+- **Clinic Period Filter & 3x3 Editor:** กรองช่วงเวลา (`ทั้งหมด` / `เดือนนี้` / `ไตรมาสนี้` / `ปีงบฯ ไทย 1 ต.ค.–30 ก.ย.`) และแก้ไขสรุป **3x3 Summary** บันทึกกลับไฟล์ Weekly Doc ผ่าน `capture_weekly_3x3`
+
+### ขั้นตอนเปิดใช้ฝั่ง Apps Script (ทำครั้งเดียว)
+1. วาง [Code.gs](Code.gs) เวอร์ชัน **v6.6.0** ทับของเดิมใน Apps Script แล้วกด **Save**
+2. กด **Deploy → Manage deployments → Edit (ดินสอ) → Version: New version** → กด **Deploy**
+
+---
+
+## 9. ทดสอบ Offline บนเครื่อง
 
 ```bash
 node tests/sync.test.js
+node tests/frontend.test.js
 ```

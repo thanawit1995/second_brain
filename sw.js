@@ -1,7 +1,11 @@
-const CACHE_NAME = 'second-brain-v9.21.0';
+const CACHE_NAME = 'second-brain-v9.22.0';
 const ASSETS = [
   './',
   './index.html',
+  './styles.css?v=9.22.0',
+  './js/core.js?v=9.22.0',
+  './js/auth-edit.js?v=9.22.0',
+  './js/views.js?v=9.22.0',
   './manifest.json',
   './assets/sky.webp',
   './assets/sky.jpg',
@@ -20,10 +24,15 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
   );
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', event => {
@@ -42,8 +51,13 @@ self.addEventListener('fetch', event => {
   // Never cache private JSON data in Service Worker Cache Storage
   if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) return;
 
-  // Navigation / HTML: Network-First with fallback to cached index.html
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+  // Navigation / HTML / CSS / JS: Network-First so split assets stay atomically synced
+  const isCodeOrDoc = event.request.mode === 'navigate'
+    || url.pathname.endsWith('/')
+    || url.pathname.endsWith('.html')
+    || url.pathname.endsWith('.css')
+    || url.pathname.endsWith('.js');
+  if (isCodeOrDoc) {
     event.respondWith(
       fetch(event.request).then(res => {
         if (res && res.status === 200) {
@@ -52,13 +66,13 @@ self.addEventListener('fetch', event => {
         }
         return res;
       }).catch(() =>
-        caches.match(event.request).then(r => r || caches.match('./index.html'))
+        caches.match(event.request).then(r => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
       )
     );
     return;
   }
 
-  // Static assets (assets/, icons, manifest): Cache-First
+  // Static media assets (assets/, icons, manifest): Cache-First
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;

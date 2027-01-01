@@ -26,8 +26,8 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.5.0';
-const SCHEMA_VERSION = '6.5-Private-PWA';
+const SYNC_VERSION = '6.6.0';
+const SCHEMA_VERSION = '6.6-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
@@ -1400,11 +1400,11 @@ function parse3x3FromText_(text, docTitle, meta) {
       const line = rawLine.trim();
       if (!line || /^(?:#{1,3}\s*)?3\s*(?:Bottlenecks|Systems?\s*Wins|Next\s*Actions|ปัญหาคอขวด|ผลงาน|ความก้าวหน้า|สิ่งที่ต้องดำเนินการ|ก้าวถัดไป)/i.test(line)) return;
       const raw = line.replace(/^(\d+[.)]\s*|[-•✦▸]\s*)+/, '').trim();
-      if (raw.length < 8 || /^\(.*\)$/.test(raw) || raw.indexOf('รอประมวลผล') !== -1 || raw.indexOf('รอสรุป') !== -1) return;
+      if (raw.length < 4 || raw === '-' || /^\(.*\)$/.test(raw) || raw.indexOf('รอประมวลผล') !== -1 || raw.indexOf('รอสรุป') !== -1) return;
       const colonIdx = raw.indexOf(':');
       if (colonIdx !== -1) {
         items.push({ title: raw.substring(0, colonIdx).replace(/\*/g, '').trim(), desc: raw.substring(colonIdx + 1).replace(/\*/g, '').trim() });
-      } else if (raw.length > 15) {
+      } else if (raw.length >= 4) {
         items.push({ title: raw.replace(/\*/g, '').trim(), desc: '' });
       }
     });
@@ -2955,9 +2955,144 @@ function saveStoredMarks_(props, marks) {
   return saved;
 }
 
+function getSystemHealth_() {
+  let gmailAuthReady = false;
+  if (typeof GmailApp !== 'undefined' && GmailApp.getInboxUnreadCount) {
+    try {
+      GmailApp.getInboxUnreadCount();
+      gmailAuthReady = true;
+    } catch (e) {
+      gmailAuthReady = false;
+    }
+  }
+  const handlers = [];
+  let triggerCheckOk = false;
+  if (typeof ScriptApp !== 'undefined' && ScriptApp.getProjectTriggers) {
+    try {
+      ScriptApp.getProjectTriggers().forEach(function (t) {
+        const fn = t && t.getHandlerFunction ? String(t.getHandlerFunction() || '') : '';
+        if (fn && handlers.indexOf(fn) === -1) handlers.push(fn);
+      });
+      triggerCheckOk = true;
+    } catch (e) {
+      triggerCheckOk = false;
+    }
+  }
+  return {
+    gmail_auth_ready: gmailAuthReady,
+    triggers: {
+      ok: triggerCheckOk,
+      total: handlers.length,
+      handlers: handlers,
+      has_sync: handlers.indexOf('checkAndSyncToGitHub') !== -1,
+      has_weekly: handlers.indexOf('createCurrentWeekDoc') !== -1,
+      has_price: handlers.indexOf('dailyPriceRefresh') !== -1
+    }
+  };
+}
+
+function format3x3LineItem_(item) {
+  if (!item) return '';
+  if (typeof item === 'string') return item.replace(/\r?\n/g, ' ').trim();
+  if (typeof item === 'object') {
+    const t = String(item.title || '').replace(/\r?\n/g, ' ').trim();
+    const d = String(item.desc || '').replace(/\r?\n/g, ' ').trim();
+    if (t && d) return t + ': ' + d;
+    return t || d;
+  }
+  return String(item).trim();
+}
+
+function normalize3x3InputList_(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (let i = 0; i < arr.length && out.length < 3; i++) {
+    const txt = format3x3LineItem_(arr[i]);
+    if (txt && txt !== '-') out.push(txt);
+  }
+  return out;
+}
+
+function updateWeekly3x3InDoc_(bottlenecks, wins, actions) {
+  const weeklyFile = getLatestWeeklyFile_();
+  if (!weeklyFile) throw new Error('ไม่พบไฟล์ Living Weekly สัปดาห์ปัจจุบัน');
+  const bList = normalize3x3InputList_(bottlenecks);
+  const wList = normalize3x3InputList_(wins);
+  const aList = normalize3x3InputList_(actions);
+
+  const doc = DocumentApp.openById(weeklyFile.getId());
+  const body = doc.getBody();
+  const numChildren = body.getNumChildren();
+
+  let startIdx = -1;
+  let endIdx = numChildren;
+  for (let i = 0; i < numChildren; i++) {
+    const child = body.getChild(i);
+    const txt = (child && child.getText ? String(child.getText() || '') : '').trim();
+    if (startIdx === -1) {
+      if (/^#{0,3}\s*3\s*(?:Bottlenecks|ปัญหาคอขวด)/i.test(txt)) {
+        startIdx = i;
+      }
+    } else if (/^เอกสารนี้จัดทำ/.test(txt)) {
+      endIdx = i;
+      break;
+    }
+  }
+
+  const pushGroup = function (specs, heading, items, placeholder) {
+    specs.push({ text: heading, heading: true });
+    if (items.length) {
+      items.forEach(function (line, idx) {
+        specs.push({ text: (idx + 1) + '. ' + line, heading: false });
+      });
+    } else {
+      specs.push({ text: '1. ' + placeholder, heading: false });
+    }
+  };
+
+  const specs = [];
+  pushGroup(specs, '3 Bottlenecks (ปัญหาคอขวดและอุปสรรคหน้างาน)', bList, '(รอสรุปปิดสัปดาห์)');
+  pushGroup(specs, '3 Systems Wins (ผลงานการพัฒนาระบบปฐมภูมิและความก้าวหน้า)', wList, '(รอสรุปปิดสัปดาห์)');
+  pushGroup(specs, '3 Next Actions (สิ่งที่ต้องดำเนินการต่อในสัปดาห์ถัดไป)', aList, '(รอสรุปปิดสัปดาห์)');
+
+  const h2 = (DocumentApp && DocumentApp.ParagraphHeading && DocumentApp.ParagraphHeading.HEADING2) || 'HEADING2';
+  const h1 = (DocumentApp && DocumentApp.ParagraphHeading && DocumentApp.ParagraphHeading.HEADING1) || 'HEADING1';
+
+  if (startIdx >= 0) {
+    // Insert new paragraphs BEFORE removing old children so Google Docs never fails removing the final body element
+    let insertPos = endIdx;
+    for (let s = 0; s < specs.length; s++) {
+      const p = (insertPos < body.getNumChildren() && body.insertParagraph)
+        ? body.insertParagraph(insertPos, specs[s].text)
+        : body.appendParagraph(specs[s].text);
+      if (specs[s].heading && p && p.setHeading) p.setHeading(h2);
+      insertPos++;
+    }
+    for (let r = endIdx - 1; r >= startIdx; r--) {
+      body.removeChild(body.getChild(r));
+    }
+  } else {
+    const topP = body.appendParagraph('3. สรุปประเด็นสำคัญประจำสัปดาห์แบบ 3x3');
+    if (topP && topP.setHeading) topP.setHeading(h1);
+    for (let s = 0; s < specs.length; s++) {
+      const p = body.appendParagraph(specs[s].text);
+      if (specs[s].heading && p && p.setHeading) p.setHeading(h2);
+    }
+  }
+
+  doc.saveAndClose();
+  return {
+    doc_id: weeklyFile.getId(),
+    doc_name: weeklyFile.getName(),
+    bottlenecks: bList.length,
+    wins: wList.length,
+    actions: aList.length
+  };
+}
+
 /**
  * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
- * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks | gmail_sync_read
+ * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | capture_weekly_3x3 | refresh_prices | sync_marks | gmail_sync_read
  */
 function doPost(e) {
   let body;
@@ -3045,7 +3180,8 @@ function doPost(e) {
       has_login: Boolean(cred),
       username: cred ? cred.username : '',
       auth_type: auth.authType,
-      price_sync: getPriceSyncStatus_(props)
+      price_sync: getPriceSyncStatus_(props),
+      health: getSystemHealth_()
     });
   }
 
@@ -3356,6 +3492,10 @@ function doPost(e) {
       doc.saveAndClose();
       shouldSync = body.sync !== false;
       result = { ok: true, action: 'capture_project', mode: mode, proj_id: projId, row: rowMap };
+    } else if (action === 'capture_weekly_3x3') {
+      const updated = updateWeekly3x3InDoc_(body.bottlenecks, body.wins, body.actions);
+      shouldSync = body.sync !== false;
+      result = Object.assign({ ok: true, action: 'capture_weekly_3x3' }, updated);
     } else {
       return jsonOut_({ ok: false, error: 'ไม่รู้จัก action: ' + action });
     }

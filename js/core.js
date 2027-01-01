@@ -1,0 +1,1356 @@
+const TAB_ORDER = ['today', 'clinic', 'system', 'stock', 'mail', 'watchlist', 'note'];
+function parseHashTab() {
+  try {
+    const h = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (TAB_ORDER.includes(h)) return h;
+    const sp = new URLSearchParams(window.location.search || '');
+    const t = String(sp.get('tab') || '').trim().toLowerCase();
+    if (TAB_ORDER.includes(t)) return t;
+  } catch (e) {}
+  return null;
+}
+
+const APP_VERSION = '9.22.0';
+const SB_DONE_KEY = 'sb_done_items_v1';
+const SB_DONE_DEL_KEY = 'sb_done_del_v1';
+const SB_PIN_KEY = 'sb_pinned_items_v1';
+const SB_PIN_DEL_KEY = 'sb_pin_del_v1';
+const SB_MARKS_DIRTY_KEY = 'sb_marks_dirty_v1';
+const SB_LOCAL_PIN_KEY = 'sb_local_pin_v1';
+const SB_PIN_UNLOCKED_KEY = 'sb_pin_unlocked_v1';
+const SB_AUTOLOCK_MIN_KEY = 'sb_autolock_min_v1';
+const SB_SYS_VIEW_KEY = 'sb_sys_view_v1';
+const SB_MAIL_HIDE_READ_KEY = 'sb_mail_hide_read_v1';
+const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
+const MARKS_MAX_TOMBSTONES = 300;
+let doneMap = {};
+let doneDelMap = {};
+let pinMap = {};
+let pinDelMap = {};
+let marksDirty = false;
+let marksMutSeq = 0;
+let _marksSyncTimer = null;
+let _marksSyncInFlight = false;
+let _lastMarksPullAt = 0;
+let _lastActivityAt = Date.now();
+let _autoLockTimer = null;
+let _appUnlocked = false;
+let _pairingActive = false;
+let todayShowDone = false;
+let mailHideRead = false;
+let clinicPeriod = 'all';
+let _swReg = null;
+let _swReloading = false;
+let _confirmResolver = null;
+let cmdScope = 'all';
+let cmdActiveIdx = 0;
+let cmdCurrentItems = [];
+let _suppressPopOnce = false;
+let _activeOverlay = null;
+let clinicAnalyticsView = 'heatmap';
+let selectedHeatmapDate = '';
+let systemViewMode = 'list';
+let noteRediscoverySeed = 0;
+let projectBacklinksCache = null;
+
+let DB = {};
+let activeTab = parseHashTab() || 'today';
+let viewMode = 'auto';
+let expandAllWeekly = false;
+let lastSyncSource = 'unknown';
+let lastDataStamp = '';
+let renderedMode = null;
+const dirtyTabs = new Set(TAB_ORDER);
+const filterTimers = {};
+const SWIPE_GAP = 14;
+let tabTransition = null;
+let drag = null;
+let swipeDragActive = false;
+const TH_COLLATOR = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+const BKK_DATE_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' });
+const BKK_TIME_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false });
+const BKK_WEEKDAY_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Bangkok', weekday: 'short' });
+const BKK_WEEKDAY_TH = { Sun: 'อา.', Mon: 'จ.', Tue: 'อ.', Wed: 'พ.', Thu: 'พฤ.', Fri: 'ศ.', Sat: 'ส.' };
+const THAI_MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+const state = {
+  clinic: { chip: '', page: 1, pageSize: 15, sortKey: 'date', sortDir: 'desc' },
+  system: { chip: '', sortKey: 'proj_id', sortDir: 'asc' },
+  stock: { chip: '', tag: '', sortKey: 'date_reviewed', sortDir: 'desc' },
+  mail: { chip: '', sortKey: 'time', sortDir: 'desc' },
+  watchlist: { chip: '', sortKey: 'score', sortDir: 'desc' },
+  note: { chip: '', dest: '', page: 1, pageSize: 25, sortKey: 'captured', sortDir: 'desc' }
+};
+
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(u) {
+  const s = String(u || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+function hasMeaningfulVal(v) {
+  if (v === null || v === undefined) return false;
+  const s = String(v).trim();
+  if (!s || s === '-') return false;
+  return !/^\(.*รอ(อัปเดต|สรุป|ประมวลผล).*\)$/.test(s);
+}
+
+function firstVal() {
+  for (let i = 0; i < arguments.length; i++) {
+    if (hasMeaningfulVal(arguments[i])) return arguments[i];
+  }
+  return '';
+}
+
+function isEmptyPlaceholder(v) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  return !s || s === '-' || /^ไม่มี$/i.test(s) || /^none$/i.test(s) || /^n\/a$/i.test(s);
+}
+
+function getTodayBangkokIso() {
+  return BKK_DATE_FMT.format(new Date());
+}
+
+function dataStampOf(db) {
+  if (!db || typeof db !== 'object') return '';
+  const meta = db.metadata || {};
+  const counts = meta.sync?.counts || {
+    b: (db.brief_log || []).length,
+    p: (db.project_board || []).length,
+    s: (db.stock_master || []).length,
+    w: (db.watchlist || []).length,
+    n: (db.note_inbox || []).length,
+    e: findMailListFrom(db).length,
+    wk: (db.weekly_living_schedule || []).length
+  };
+  return (meta.last_updated || '') + '|' + JSON.stringify(counts);
+}
+
+/* Client-side defensive normalization + precomputed lowercase _q search strings */
+function normalizeDbClient(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const db = Object.assign({}, raw);
+
+  if (Array.isArray(raw.brief_log)) {
+    db.brief_log = raw.brief_log.map(r => {
+      const o = Object.assign({}, r);
+      o._q = [o.date, o.am_work, o.pm_work, o.overtime, o.issue, o.action, o.link_proj].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  if (Array.isArray(raw.project_board)) {
+    db.project_board = raw.project_board.map(p => {
+      const o = Object.assign({}, p);
+      o._q = [o.proj_id, o.name, o.domain, o.phase, o.stakeholder, o.blocker, o.next_action].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  if (Array.isArray(raw.stock_master)) {
+    db.stock_master = raw.stock_master.map(s => {
+      const o = Object.assign({}, s);
+      o._q = [o.ticker, o.name, o.market, o.sector, o.verdict, o.conviction, o.thesis_1line, o.catalyst, o.key_risk, o.tags].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  if (Array.isArray(raw.watchlist)) {
+    db.watchlist = raw.watchlist.map(w => {
+      const o = Object.assign({}, w);
+      const rawLevel = String(o.level || '').trim();
+      if (/^(?:deep_dived|pending_deep_dive|passed|dropped)$/i.test(rawLevel)) {
+        if (rawLevel.toLowerCase() === 'deep_dived' && (!o.status || /^pending/i.test(o.status))) {
+          o.status = 'deep_dived';
+        }
+        const sc = num(o.score);
+        o.level = sc >= 85 ? 'High' : (sc >= 75 ? 'Medium' : 'Low');
+      }
+      o._q = [o.ticker, o.market, o.criteria_summary, o.level, o.status].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  if (Array.isArray(raw.note_inbox)) {
+    db.note_inbox = raw.note_inbox.map(n => {
+      const o = Object.assign({}, n);
+      const docUrl = String(o.doc_url || '').trim();
+      const linksTo = String(o.links_to || '').trim();
+      const topic = String(o.topic || '').trim();
+      const origin = String(o.origin || '').trim();
+      if ((!docUrl || docUrl === '-') && /^https?:\/\//i.test(linksTo) && /^(?:y|n|yes|no|ใช่|ไม่)$/i.test(topic)) {
+        o.doc_url = linksTo;
+        o.links_to = String(o.processed || '').trim();
+        o.processed = /^(?:y|yes|ใช่)$/i.test(topic) ? 'Y' : 'N';
+        o.topic = origin;
+        o.origin = /lecture|slide/i.test(origin) ? 'lecture' : (/notability/i.test(origin) ? 'notability' : 'other');
+      }
+      o._q = [o.source_file, o.topic, o.origin, o.links_to, o.captured].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  const mailKey = findMailKeyFrom(db);
+  if (mailKey && Array.isArray(db[mailKey])) {
+    db[mailKey] = db[mailKey].map(m => {
+      const o = Object.assign({}, m);
+      o._q = [o.sender, o.subject, o.summary, o.category, o.date].join(' ').toLowerCase();
+      return o;
+    });
+  }
+  return db;
+}
+
+function renderProjTags(str) {
+  const parts = String(str || '').split(/[,;]+/).map(s => s.trim()).filter(s => s && s !== '-');
+  if (!parts.length) return '';
+  return '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + parts.map(p =>
+    `<button type="button" class="tag tag-blue proj-jump-btn" data-jump-proj="${esc(p)}" title="ดูโครงการ ${esc(p)} ในแท็บระบบ">${esc(p)}</button>`
+  ).join('') + '</div>';
+}
+
+function shortMailCat(cat) {
+  const c = String(cat || '').trim();
+  if (/แอปพลิเคชันและข่าวสาร/i.test(c)) return 'แอป & ข่าวสาร';
+  if (/ธนาคารและช้อปปิ้ง/i.test(c)) return 'ธนาคาร & ช้อปปิ้ง';
+  if (/ความปลอดภัย/i.test(c)) return 'ความปลอดภัย';
+  if (/โฆษณาและโปรโมชั่น/i.test(c)) return 'โปรโมชั่น';
+  if (/ต้องดำเนินการ|action/i.test(c)) return 'ต้องดำเนินการ';
+  if (/ปฏิทิน/i.test(c)) return 'ปฏิทิน';
+  return c;
+}
+
+function formatDayLabel(label) {
+  const s = String(label || '').trim();
+  if (!s) return '-';
+  return s.replace(/\s*\(\d{4}-\d{2}-\d{2}(?:\s*[—–-]\s*([^)]*))?\)/g, (_, extra) => {
+    return extra && extra.trim() ? ' (' + extra.trim() + ')' : '';
+  }).trim();
+}
+
+function format3x3Item(i) {
+  if (!i) return '';
+  if (typeof i === 'string') return esc(i);
+  if (typeof i === 'object') {
+    const t = i.title ? esc(i.title) : '';
+    const d = i.desc ? esc(i.desc) : '';
+    return d ? (t ? `<b>${t}:</b> ${d}` : d) : t;
+  }
+  return esc(i);
+}
+
+function hideToastNow() {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  clearTimeout(window._toastTimer);
+  clearTimeout(window._toastHideTimer);
+  t.classList.remove('is-visible');
+  if (typeof t.hidePopover === 'function') {
+    window._toastHideTimer = setTimeout(() => {
+      try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) {}
+    }, 280);
+  }
+}
+
+function showToast(msg, durationMs = 2800, actionOpts = null) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  const seq = (window._toastSeq || 0) + 1;
+  window._toastSeq = seq;
+  clearTimeout(window._toastTimer);
+  clearTimeout(window._toastHideTimer);
+  t.textContent = '';
+  if (actionOpts && actionOpts.label && typeof actionOpts.onClick === 'function') {
+    t.classList.add('has-action');
+    const span = document.createElement('span');
+    span.textContent = String(msg);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-act-btn';
+    btn.textContent = String(actionOpts.label);
+    btn.addEventListener('click', () => {
+      hideToastNow();
+      actionOpts.onClick();
+    });
+    t.appendChild(span);
+    t.appendChild(btn);
+  } else {
+    t.classList.remove('has-action');
+    t.textContent = String(msg);
+  }
+  if (typeof t.showPopover === 'function') {
+    try {
+      if (t.matches(':popover-open')) t.hidePopover();
+      t.showPopover();
+    } catch (e) {}
+    requestAnimationFrame(() => {
+      if (window._toastSeq === seq) t.classList.add('is-visible');
+    });
+  } else {
+    t.classList.add('is-visible');
+  }
+  try {
+    if (typeof document.ariaNotify === 'function') document.ariaNotify(String(msg));
+  } catch (e) {}
+  window._toastTimer = setTimeout(() => {
+    if (window._toastSeq !== seq) return;
+    t.classList.remove('is-visible');
+    if (typeof t.hidePopover === 'function') {
+      window._toastHideTimer = setTimeout(() => {
+        if (window._toastSeq !== seq) return;
+        try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) {}
+      }, 280);
+    }
+  }, durationMs);
+}
+
+const TAB_META = {
+  today:     { title: 'Today',     webp: 'assets/avatar.webp',           png: 'assets/avatar.png' },
+  clinic:    { title: 'Clinic',    webp: 'assets/avatar-clinic.webp',    png: 'assets/avatar-clinic.png' },
+  system:    { title: 'System',    webp: 'assets/avatar-system.webp',    png: 'assets/avatar-system.png' },
+  stock:     { title: 'Stock',     webp: 'assets/avatar-stock.webp',     png: 'assets/avatar-stock.png' },
+  mail:      { title: 'Mail',      webp: 'assets/avatar-mail.webp',      png: 'assets/avatar-mail.png' },
+  watchlist: { title: 'Watchlist', webp: 'assets/avatar-watchlist.webp', png: 'assets/avatar-watchlist.png' },
+  note:      { title: 'Notes',     webp: 'assets/avatar-note.webp',      png: 'assets/avatar-note.png' }
+};
+
+/* ==================== HISTORY / BACK BUTTON HELPERS ==================== */
+function pushOverlayHistory(name) {
+  _activeOverlay = name;
+  try {
+    if (window.history && window.history.pushState) {
+      window.history.pushState({ tab: activeTab, overlay: name }, '', '#' + activeTab);
+    }
+  } catch (e) {}
+}
+
+function clearOverlayHistory(name, opts = {}) {
+  if (_activeOverlay === name) _activeOverlay = null;
+  if (opts.fromHistory || opts.skipHistoryBack) return;
+  try {
+    if (window.history && window.history.state && window.history.state.overlay === name) {
+      _suppressPopOnce = true;
+      window.history.back();
+    }
+  } catch (e) {
+    _suppressPopOnce = false;
+  }
+}
+
+/* ==================== LOCAL CHECKOFF & PIN STORE (LWW + Tombstones) ==================== */
+function sanitizeMarkObj(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  Object.keys(obj).forEach(k => {
+    const n = Number(obj[k]);
+    if (k && Number.isFinite(n) && n > 0) out[k] = n;
+  });
+  return out;
+}
+
+function capClientTombstones(delObj) {
+  const keys = Object.keys(delObj);
+  if (keys.length <= MARKS_MAX_TOMBSTONES) return delObj;
+  keys.sort((a, b) => Number(delObj[b] || 0) - Number(delObj[a] || 0));
+  const capped = {};
+  for (let i = 0; i < MARKS_MAX_TOMBSTONES; i++) capped[keys[i]] = delObj[keys[i]];
+  return capped;
+}
+
+function mergeMarkMaps(aVal, aDel, bVal, bDel, ttlMs) {
+  const av = sanitizeMarkObj(aVal);
+  const ad = sanitizeMarkObj(aDel);
+  const bv = sanitizeMarkObj(bVal);
+  const bd = sanitizeMarkObj(bDel);
+  const now = Date.now();
+  const keys = new Set([...Object.keys(av), ...Object.keys(ad), ...Object.keys(bv), ...Object.keys(bd)]);
+  const val = {};
+  const del = {};
+  keys.forEach(k => {
+    const setTs = Math.max(av[k] || 0, bv[k] || 0);
+    const delTs = Math.max(ad[k] || 0, bd[k] || 0);
+    if (setTs > delTs) {
+      if (ttlMs > 0 && setTs > 1e11 && now - setTs > ttlMs) return;
+      val[k] = setTs;
+    } else if (delTs > 0) {
+      if (delTs > 1e11 && now - delTs > MARKS_TTL_MS) return;
+      del[k] = delTs;
+    }
+  });
+  return { val, del: capClientTombstones(del) };
+}
+
+function pruneMapByTtl(mapObj, ttlMs) {
+  const cleaned = sanitizeMarkObj(mapObj);
+  const cutoff = Date.now() - ttlMs;
+  let pruned = false;
+  Object.keys(cleaned).forEach(k => {
+    if (cleaned[k] > 1e11 && cleaned[k] < cutoff) {
+      delete cleaned[k];
+      pruned = true;
+    }
+  });
+  return { map: cleaned, pruned };
+}
+
+function loadLocalMarks() {
+  try {
+    const rawDone = localStorage.getItem(SB_DONE_KEY);
+    const r1 = pruneMapByTtl(rawDone ? JSON.parse(rawDone) : {}, MARKS_TTL_MS);
+    doneMap = r1.map;
+    if (r1.pruned) localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
+  } catch (e) { doneMap = {}; }
+  try {
+    const rawDoneDel = localStorage.getItem(SB_DONE_DEL_KEY);
+    const r2 = pruneMapByTtl(rawDoneDel ? JSON.parse(rawDoneDel) : {}, MARKS_TTL_MS);
+    doneDelMap = capClientTombstones(r2.map);
+    if (r2.pruned) localStorage.setItem(SB_DONE_DEL_KEY, JSON.stringify(doneDelMap));
+  } catch (e) { doneDelMap = {}; }
+  try {
+    const rawPin = localStorage.getItem(SB_PIN_KEY);
+    pinMap = sanitizeMarkObj(rawPin ? JSON.parse(rawPin) : {});
+  } catch (e) { pinMap = {}; }
+  try {
+    const rawPinDel = localStorage.getItem(SB_PIN_DEL_KEY);
+    const r3 = pruneMapByTtl(rawPinDel ? JSON.parse(rawPinDel) : {}, MARKS_TTL_MS);
+    pinDelMap = capClientTombstones(r3.map);
+    if (r3.pruned) localStorage.setItem(SB_PIN_DEL_KEY, JSON.stringify(pinDelMap));
+  } catch (e) { pinDelMap = {}; }
+  try {
+    marksDirty = localStorage.getItem(SB_MARKS_DIRTY_KEY) === '1';
+  } catch (e) { marksDirty = false; }
+}
+
+function saveLocalMarks() {
+  try {
+    localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
+    localStorage.setItem(SB_DONE_DEL_KEY, JSON.stringify(capClientTombstones(doneDelMap)));
+    localStorage.setItem(SB_PIN_KEY, JSON.stringify(pinMap));
+    localStorage.setItem(SB_PIN_DEL_KEY, JSON.stringify(capClientTombstones(pinDelMap)));
+    if (marksDirty) localStorage.setItem(SB_MARKS_DIRTY_KEY, '1');
+    else localStorage.removeItem(SB_MARKS_DIRTY_KEY);
+  } catch (e) {}
+}
+
+function saveDoneMap() { saveLocalMarks(); }
+function savePinMap() { saveLocalMarks(); }
+
+function buildMarksPayload() {
+  return {
+    done: doneMap,
+    done_del: capClientTombstones(doneDelMap),
+    pins: pinMap,
+    pins_del: capClientTombstones(pinDelMap)
+  };
+}
+
+function applyMergedCloudMarks(cloudMarks) {
+  if (!cloudMarks || typeof cloudMarks !== 'object') return false;
+  const prevSig = JSON.stringify({ d: doneMap, dd: doneDelMap, p: pinMap, pd: pinDelMap });
+  const mDone = mergeMarkMaps(doneMap, doneDelMap, cloudMarks.done, cloudMarks.done_del, MARKS_TTL_MS);
+  const mPins = mergeMarkMaps(pinMap, pinDelMap, cloudMarks.pins, cloudMarks.pins_del, 0);
+  doneMap = mDone.val;
+  doneDelMap = mDone.del;
+  pinMap = mPins.val;
+  pinDelMap = mPins.del;
+  saveLocalMarks();
+  const nextSig = JSON.stringify({ d: doneMap, dd: doneDelMap, p: pinMap, pd: pinDelMap });
+  const changed = prevSig !== nextSig;
+  if (changed && _appUnlocked) {
+    updateTabCounts();
+    TAB_ORDER.forEach(t => dirtyTabs.add(t));
+    ensureTabRendered(activeTab);
+    scheduleIdleTabPrewarm();
+  }
+  return changed;
+}
+
+function scheduleAutoMarksSync() {
+  if (!_appUnlocked || !isCaptureConfigured()) return;
+  if (_marksSyncTimer) clearTimeout(_marksSyncTimer);
+  _marksSyncTimer = setTimeout(() => {
+    _marksSyncTimer = null;
+    syncMarksWithCloud('merge', { silent: true });
+  }, 400);
+}
+
+function getMailDoneKey(m) {
+  return 'mail:' + (m.thread_id || [m.date || '', m.sender || '', m.subject || ''].join('|'));
+}
+
+function get3x3DoneKey(weekCode, item, idx) {
+  const txt = typeof item === 'string' ? item : (item?.title || item?.desc || '');
+  return 'act:' + (weekCode || 'cur') + ':' + idx + ':' + String(txt).slice(0, 32);
+}
+
+function getPinKey(tab, item) {
+  if (!item) return '';
+  if (tab === 'system') return 'system:' + (item.proj_id || item.name || '');
+  if (tab === 'stock') return 'stock:' + (item.ticker || item.name || '');
+  if (tab === 'watchlist') return 'watchlist:' + (item.ticker || '');
+  if (tab === 'note') return 'note:' + (item.source_file || '') + '|' + (item.captured || '');
+  return tab + ':' + String(item.id || '');
+}
+
+function isDone(key) {
+  return !!doneMap[key];
+}
+
+function isPinned(key) {
+  return !!pinMap[key];
+}
+
+function toggleDone(key, label) {
+  if (!key) return;
+  const now = Date.now();
+  const next = !doneMap[key];
+  if (next) {
+    doneMap[key] = now;
+    delete doneDelMap[key];
+  } else {
+    delete doneMap[key];
+    doneDelMap[key] = now;
+  }
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  updateTabCounts();
+  TAB_ORDER.forEach(t => { if (t === 'today' || t === 'mail' || t === 'clinic') dirtyTabs.add(t); });
+  if (activeTab === 'today') ensureTabRendered('today');
+  else if (activeTab === 'mail') ensureTabRendered('mail');
+  else if (activeTab === 'clinic') ensureTabRendered('clinic');
+  scheduleIdleTabPrewarm();
+  showToast(next ? `✅ ทำเครื่องหมายจัดการแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : '↩️ ยกเลิกเครื่องหมายจัดการแล้ว', 2000);
+  if (key.startsWith('mail:') && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing) {
+    const mailItem = findMailList().find(m => getMailDoneKey(m) === key);
+    const tid = String(mailItem && mailItem.thread_id || '').trim();
+    if (tid && tid !== '-') {
+      postToCaptureEndpoint({ action: 'gmail_sync_read', mode: next ? 'mark_read' : 'mark_unread', thread_ids: [tid] })
+        .then(res => { if (res && res.needs_gmail_auth) _gmailSyncAuthMissing = true; })
+        .catch(() => {});
+    }
+  }
+}
+
+function togglePin(key, label) {
+  if (!key) return;
+  const now = Date.now();
+  const next = !pinMap[key];
+  if (next) {
+    pinMap[key] = now;
+    delete pinDelMap[key];
+  } else {
+    delete pinMap[key];
+    pinDelMap[key] = now;
+  }
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  updateTabCounts();
+  const tab = key.split(':')[0];
+  dirtyTabs.add('today');
+  if (TAB_ORDER.includes(tab)) dirtyTabs.add(tab);
+  ensureTabRendered(activeTab);
+  scheduleIdleTabPrewarm();
+  showToast(next ? `⭐ ปักหมุดแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : 'ถอนหมุดเรียบร้อย', 2000);
+}
+
+function floatPinned(rows, tab) {
+  return rows.slice().sort((a, b) => {
+    const pa = isPinned(getPinKey(tab, a)) ? 1 : 0;
+    const pb = isPinned(getPinKey(tab, b)) ? 1 : 0;
+    return pb - pa;
+  });
+}
+
+function countPinnedIn(tab, items) {
+  return items.reduce((c, it) => c + (isPinned(getPinKey(tab, it)) ? 1 : 0), 0);
+}
+
+const SWIPE_EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
+let bgSlideActive = false;
+let bgPeerTab = null;
+let bgCurEl = null;
+let bgPeerEl = null;
+
+function getBgLayers() {
+  if (!bgCurEl) bgCurEl = document.getElementById('bg-current');
+  if (!bgPeerEl) bgPeerEl = document.getElementById('bg-peer');
+  return [bgCurEl, bgPeerEl];
+}
+
+function setBgCurrent(tabId) {
+  const safeTab = TAB_META[tabId] ? tabId : 'today';
+  const [bgCur, bgPeer] = getBgLayers();
+  if (bgCur) {
+    bgCur.style.transition = '';
+    bgCur.style.transform = '';
+    bgCur.style.background = `var(--tab-bg-${safeTab})`;
+  }
+  if (bgPeer) {
+    bgPeer.style.display = 'none';
+    bgPeer.style.transition = '';
+    bgPeer.style.transform = '';
+  }
+  bgPeerTab = null;
+  bgSlideActive = false;
+}
+
+function resetBgEdge() {
+  const [bgCur, bgPeer] = getBgLayers();
+  if (bgCur) {
+    bgCur.style.transition = 'none';
+    bgCur.style.transform = 'translate3d(0, 0, 0)';
+  }
+  if (bgPeer) {
+    bgPeer.style.display = 'none';
+    bgPeer.style.transition = '';
+    bgPeer.style.transform = '';
+  }
+  bgPeerTab = null;
+}
+
+function updateBgDrag(clampedDx, stageWidth, dir, targetTab, cachedVw) {
+  const [bgCur, bgPeer] = getBgLayers();
+  if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
+  bgSlideActive = true;
+  const vw = cachedVw || window.innerWidth || stageWidth || 1;
+  const bgDx = (clampedDx / (stageWidth || 1)) * vw;
+  if (bgPeerTab !== targetTab) {
+    bgPeer.style.background = `var(--tab-bg-${targetTab})`;
+    bgPeerTab = targetTab;
+  }
+  bgPeer.style.display = 'block';
+  bgCur.style.transition = 'none';
+  bgPeer.style.transition = 'none';
+  bgCur.style.transform = `translate3d(${bgDx.toFixed(2)}px, 0, 0)`;
+  bgPeer.style.transform = `translate3d(${(bgDx + dir * vw).toFixed(2)}px, 0, 0)`;
+}
+
+function primeBgSlide(fromTab, targetTab, dir) {
+  const [bgCur, bgPeer] = getBgLayers();
+  if (!bgCur || !bgPeer || !TAB_META[targetTab]) return;
+  const vw = window.innerWidth || 1;
+  bgSlideActive = true;
+  bgCur.style.background = `var(--tab-bg-${TAB_META[fromTab] ? fromTab : 'clinic'})`;
+  bgCur.style.transition = 'none';
+  bgCur.style.transform = 'translate3d(0, 0, 0)';
+  bgPeer.style.background = `var(--tab-bg-${targetTab})`;
+  bgPeerTab = targetTab;
+  bgPeer.style.display = 'block';
+  bgPeer.style.transition = 'none';
+  bgPeer.style.transform = `translate3d(${(dir * vw).toFixed(2)}px, 0, 0)`;
+  void bgPeer.offsetWidth;
+}
+
+function animateBgSlide(dir, durationMs, commit) {
+  const [bgCur, bgPeer] = getBgLayers();
+  if (!bgCur || !bgPeer) return;
+  const vw = window.innerWidth || 1;
+  bgCur.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
+  bgPeer.style.transition = `transform ${durationMs}ms ${SWIPE_EASE}`;
+  if (commit) {
+    bgCur.style.transform = `translate3d(${(-dir * vw).toFixed(2)}px, 0, 0)`;
+    bgPeer.style.transform = 'translate3d(0, 0, 0)';
+  } else {
+    bgCur.style.transform = 'translate3d(0, 0, 0)';
+    bgPeer.style.transform = `translate3d(${(dir * vw).toFixed(2)}px, 0, 0)`;
+  }
+}
+
+function triggerMascotOutfitSwap(mascotBtn) {
+  if (!mascotBtn || prefersReducedMotion()) return;
+  clearTimeout(mascotBtn._swapTimer);
+  if (mascotBtn._swapRaf) cancelAnimationFrame(mascotBtn._swapRaf);
+  mascotBtn.classList.remove('is-swapping');
+  mascotBtn._swapRaf = requestAnimationFrame(() => {
+    mascotBtn._swapRaf = 0;
+    mascotBtn.classList.add('is-swapping');
+    mascotBtn._swapTimer = setTimeout(() => mascotBtn.classList.remove('is-swapping'), 520);
+  });
+}
+
+function previewHeaderForTab(tabId) {
+  const meta = TAB_META[tabId] || TAB_META.clinic;
+  const titleEl = document.getElementById('page-title-text');
+  if (titleEl && titleEl.textContent !== meta.title) {
+    titleEl.textContent = meta.title;
+  }
+  const cntSrc = document.getElementById('cnt-' + tabId);
+  const ptCnt = document.getElementById('page-title-count');
+  if (ptCnt && cntSrc) {
+    ptCnt.textContent = cntSrc.textContent;
+    ptCnt.classList.toggle('has-urgent', cntSrc.classList.contains('has-urgent'));
+  }
+
+  document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
+    const sel = dot.getAttribute('data-dot-tab') === tabId;
+    dot.classList.toggle('active', sel);
+    dot.setAttribute('aria-selected', sel ? 'true' : 'false');
+    dot.setAttribute('tabindex', sel ? '0' : '-1');
+  });
+  const srcWebp = document.getElementById('mascot-src-webp');
+  const img = document.getElementById('mascot-img');
+  if (srcWebp && srcWebp.getAttribute('srcset') !== meta.webp) {
+    srcWebp.setAttribute('srcset', meta.webp);
+    if (img) img.setAttribute('src', meta.png);
+    triggerMascotOutfitSwap(document.getElementById('hero-mascot'));
+  }
+}
+
+function applyTabTheme(tabId, dir = 0, animate = true) {
+  const meta = TAB_META[tabId] || TAB_META.clinic;
+  if (document.body && document.body.dataset) {
+    document.body.dataset.themeTab = tabId;
+  }
+  if (!bgSlideActive) {
+    setBgCurrent(tabId);
+  }
+  const titleEl = document.getElementById('page-title-text');
+  if (titleEl) {
+    const titleChanged = titleEl.textContent !== meta.title;
+    titleEl.textContent = meta.title;
+    if (titleChanged && animate && dir !== 0 && !prefersReducedMotion()) {
+      titleEl.classList.remove('is-sliding-next', 'is-sliding-prev');
+      void titleEl.offsetWidth;
+      titleEl.classList.add(dir > 0 ? 'is-sliding-next' : 'is-sliding-prev');
+    }
+  }
+  const cntSrc = document.getElementById('cnt-' + tabId);
+  const ptCnt = document.getElementById('page-title-count');
+  if (ptCnt && cntSrc) {
+    ptCnt.textContent = cntSrc.textContent;
+    ptCnt.classList.toggle('has-urgent', cntSrc.classList.contains('has-urgent'));
+  }
+
+  document.querySelectorAll('#page-dots .page-dot').forEach(dot => {
+    const sel = dot.getAttribute('data-dot-tab') === tabId;
+    dot.classList.toggle('active', sel);
+    dot.setAttribute('aria-selected', sel ? 'true' : 'false');
+    dot.setAttribute('tabindex', sel ? '0' : '-1');
+  });
+  document.querySelectorAll('#page-picker-menu .picker-item').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('data-picker-tab') === tabId);
+  });
+
+  const srcWebp = document.getElementById('mascot-src-webp');
+  const img = document.getElementById('mascot-img');
+  const mascotBtn = document.getElementById('hero-mascot');
+  const curWebp = srcWebp ? srcWebp.getAttribute('srcset') : '';
+  if (curWebp !== meta.webp) {
+    if (srcWebp) srcWebp.setAttribute('srcset', meta.webp);
+    if (img) img.setAttribute('src', meta.png);
+    if (animate) triggerMascotOutfitSwap(mascotBtn);
+  }
+}
+
+function togglePagePicker() {
+  const menu = document.getElementById('page-picker-menu');
+  const btn = document.getElementById('page-title-btn');
+  if (!menu) return;
+  const open = !menu.classList.contains('is-open');
+  if (open) {
+    closeMascotPopup({ skipHistoryBack: true });
+    pushOverlayHistory('picker');
+  } else {
+    clearOverlayHistory('picker');
+  }
+  menu.classList.toggle('is-open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function closePagePicker(opts = {}) {
+  const menu = document.getElementById('page-picker-menu');
+  const btn = document.getElementById('page-title-btn');
+  const wasOpen = !!(menu && menu.classList.contains('is-open'));
+  if (menu) menu.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (wasOpen) clearOverlayHistory('picker', opts);
+}
+
+function cheerMascot() {
+  const el = document.getElementById('hero-mascot');
+  if (el && !prefersReducedMotion()) {
+    el.classList.remove('is-cheering');
+    void el.offsetWidth;
+    el.classList.add('is-cheering');
+    clearTimeout(el._cheerTimer);
+    el._cheerTimer = setTimeout(() => el.classList.remove('is-cheering'), 680);
+  }
+}
+
+function openMascotPopup() {
+  const popup = document.getElementById('mascot-popup');
+  const btn = document.getElementById('hero-mascot');
+  if (!popup) return;
+  const wasOpen = popup.classList.contains('is-open');
+  closePagePicker({ skipHistoryBack: true });
+  popup.classList.add('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!wasOpen) pushOverlayHistory('mascot');
+}
+
+function closeMascotPopup(opts = {}) {
+  const popup = document.getElementById('mascot-popup');
+  const btn = document.getElementById('hero-mascot');
+  const wasOpen = !!(popup && popup.classList.contains('is-open'));
+  if (popup) popup.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (wasOpen) clearOverlayHistory('mascot', opts);
+}
+
+function toggleMascotPopup() {
+  cheerMascot();
+  const popup = document.getElementById('mascot-popup');
+  if (!popup) return;
+  if (popup.classList.contains('is-open')) closeMascotPopup();
+  else openMascotPopup();
+}
+
+function parseBangkokDate(str) {
+  const s = String(str || '').trim();
+  if (!s || s === '-') return null;
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/);
+  const iso = m ? (m[1] + 'T' + (m[2] || '00:00:00') + '+07:00') : s;
+  const dt = new Date(iso);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+function formatSyncAge(dt) {
+  if (!dt) return { label: '', hoursOld: null };
+  const diffMs = Date.now() - dt.getTime();
+  const mins = Math.max(0, Math.floor(diffMs / 60000));
+  const hoursOld = diffMs / 3600000;
+  if (mins < 2) return { label: 'ไม่กี่นาทีที่แล้ว', hoursOld };
+  if (mins < 60) return { label: `${mins} นาทีที่แล้ว`, hoursOld };
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return { label: `${hrs} ชม.ที่แล้ว`, hoursOld };
+  const days = Math.floor(hrs / 24);
+  return { label: `${days} วันที่แล้ว`, hoursOld };
+}
+
+function renderSyncStatus() {
+  const el = document.getElementById('header-sub');
+  const dot = document.getElementById('mascot-status-dot');
+  const meta = DB.metadata || {};
+  const lastUpdated = meta.last_updated || '-';
+  const dt = parseBangkokDate(lastUpdated);
+  const age = formatSyncAge(dt);
+  const warnings = Array.isArray(meta.sync?.warnings) ? meta.sync.warnings : [];
+  const warnSuffix = warnings.length ? ` • ⚠️ ${warnings.length} เตือน` : '';
+  if (dot) dot.classList.remove('status-stale', 'status-offline', 'status-warn');
+  if (el) el.classList.remove('sync-fresh', 'sync-stale', 'sync-offline');
+  if (lastSyncSource === 'cache') {
+    if (el) {
+      el.classList.add('sync-offline');
+      el.textContent = `📦 แคชออฟไลน์: ${lastUpdated}${warnSuffix}`;
+    }
+    if (dot) dot.classList.add('status-offline');
+  } else if (lastSyncSource === 'import') {
+    if (el) {
+      el.classList.add('sync-fresh');
+      el.textContent = `📤 นำเข้า: ${lastUpdated}${warnSuffix}`;
+    }
+    if (dot && warnings.length) dot.classList.add('status-warn');
+  } else if (age.hoursOld !== null && age.hoursOld >= 24) {
+    if (el) {
+      el.classList.add('sync-stale');
+      el.textContent = `⚠️ อัปเดต: ${lastUpdated} (ค้าง ${age.label})${warnSuffix}`;
+    }
+    if (dot) dot.classList.add('status-stale');
+  } else {
+    if (el) {
+      el.classList.add('sync-fresh');
+      el.textContent = `🔄 อัปเดต: ${lastUpdated}${age.label ? ' (' + age.label + ')' : ''}${warnSuffix}`;
+    }
+    if (dot && warnings.length) dot.classList.add('status-warn');
+  }
+}
+
+/* ==================== DARK MODE TOGGLE ==================== */
+function getSystemScheme() {
+  return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+
+function getEffectiveScheme() {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const val = meta ? meta.content : 'light dark';
+  if (val === 'dark' || val === 'light') return val;
+  return getSystemScheme();
+}
+
+function syncThemeBtnAria() {
+  const btn = document.getElementById('theme-btn');
+  if (!btn) return;
+  const eff = getEffectiveScheme();
+  btn.setAttribute('aria-label', eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด');
+  btn.title = eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
+}
+
+function toggleTheme() {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (!meta) return;
+  if (!prefersReducedMotion()) {
+    const root = document.documentElement;
+    if (root && root.classList) {
+      root.classList.add('theme-transitioning');
+      clearTimeout(window._themeFadeTimer);
+      window._themeFadeTimer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
+    }
+    const btn = document.getElementById('theme-btn');
+    if (btn && btn.classList) {
+      btn.classList.remove('is-flipping');
+      void btn.offsetWidth;
+      btn.classList.add('is-flipping');
+      clearTimeout(window._themeFlipTimer);
+      window._themeFlipTimer = setTimeout(() => btn.classList.remove('is-flipping'), 360);
+    }
+  }
+  const sys = getSystemScheme();
+  const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
+  if (target === sys) {
+    meta.content = 'light dark';
+    try { localStorage.removeItem('color-scheme'); } catch (e) {}
+  } else {
+    meta.content = target;
+    try { localStorage.setItem('color-scheme', target); } catch (e) {}
+  }
+  syncThemeBtnAria();
+}
+
+function initThemeToggle() {
+  syncThemeBtnAria();
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', syncThemeBtnAria);
+  }
+  window.addEventListener('storage', e => {
+    if (e.key === 'color-scheme') {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.content = (e.newValue === 'light' || e.newValue === 'dark') ? e.newValue : 'light dark';
+      syncThemeBtnAria();
+    }
+  });
+}
+
+/* ==================== SYNC DIAGNOSTICS DIALOG ==================== */
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS || !CSS.supports || !CSS.supports('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+  } catch (e) {
+    supportsDisplayTransition = false;
+  }
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return !!(window.CSS && CSS.supports && CSS.supports('overlay', 'auto') && canTransitionDisplay());
+}
+
+async function closeAnimatedDialog(dialog, overlayName, opts = {}) {
+  if (!dialog || !dialog.open || dialog._closing) return;
+  if (!supportsTopLayerExit()) {
+    dialog._closing = true;
+    dialog.setAttribute('data-closing', '');
+    void dialog.offsetWidth;
+    try {
+      const anims = typeof dialog.getAnimations === 'function' ? dialog.getAnimations({ subtree: true }) : [];
+      if (anims.length > 0) {
+        await Promise.race([
+          Promise.allSettled(anims.map(a => a.finished)),
+          new Promise(r => setTimeout(r, 360))
+        ]);
+      }
+    } catch (e) {}
+    dialog._closing = false;
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  if (dialog.open) dialog.close();
+  if (overlayName) clearOverlayHistory(overlayName, opts);
+}
+
+function openAnimatedDialog(dialog, overlayName) {
+  if (!dialog) return;
+  const wasOpen = !!dialog.open;
+  dialog._closing = false;
+  dialog.removeAttribute('data-closing');
+  if (!wasOpen) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    if (overlayName) pushOverlayHistory(overlayName);
+  }
+}
+
+function initDialogDismiss(dialog, closeFn) {
+  if (!dialog) return;
+  dialog.addEventListener('cancel', e => {
+    e.preventDefault();
+    closeFn();
+  });
+  // Mandatory fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+      if (!inside) closeFn();
+    });
+  }
+}
+
+function closeSyncDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('sync-dialog'), 'sync', opts);
+}
+
+function initSyncDialog() {
+  initDialogDismiss(document.getElementById('sync-dialog'), () => closeSyncDialog());
+}
+
+function openSyncDialog() {
+  const dialog = document.getElementById('sync-dialog');
+  const body = document.getElementById('sync-dialog-body');
+  if (!dialog || !body) return;
+  const meta = DB.metadata || {};
+  const sync = meta.sync || {};
+  const src = sync.source || {};
+  const counts = sync.counts || {
+    brief_log: (DB.brief_log || []).length,
+    project_board: (DB.project_board || []).length,
+    stock_master: (DB.stock_master || []).length,
+    watchlist: (DB.watchlist || []).length,
+    note_inbox: (DB.note_inbox || []).length,
+    email_digest: findMailList().length,
+    weekly_days: findWeeklySchedule().length
+  };
+  const warnings = Array.isArray(sync.warnings) ? sync.warnings : [];
+  const priceSync = sync.price_sync || null;
+  const age = formatSyncAge(parseBangkokDate(meta.last_updated));
+  const sourceLabel = lastSyncSource === 'live' ? 'ส่วนตัว (Apps Script Private Drive)' : (lastSyncSource === 'cache' ? 'แคชออฟไลน์ในเครื่อง (Offline)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด'));
+  const priceFailed = priceSync && Array.isArray(priceSync.failed_items) ? priceSync.failed_items : [];
+
+  const priceBlock = priceSync
+    ? `<div class="${priceFailed.length ? 'dlg-warn-box' : 'dlg-ok-box'}">
+        <div style="font-weight:800;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>${priceFailed.length ? `⚠️ ราคาสินทรัพย์ (สำเร็จ ${priceSync.ok}/${priceSync.total}, พลาด ${priceSync.failed})` : `📈 ราคาสินทรัพย์ (ซิงก์ครบ ${priceSync.ok}/${priceSync.total} ตัว)`}</span>
+          ${isCaptureConfigured() ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตตอนนี้</button>` : ''}
+        </div>
+        <div style="font-size:0.74rem;opacity:0.9;">อัปเดตล่าสุด: ${esc(priceSync.updated_at || '-')} • ตารางอัตโนมัติ: ${esc(priceSync.schedule || 'ทุกวัน 04:00 น. (Asia/Bangkok)')}</div>
+        ${priceFailed.length ? `<ul class="dlg-warn-list" style="margin-top:5px;">${priceFailed.map(f => `<li><b>${esc(f.ticker)}</b> (${esc(f.market || '-')}): ${esc(f.error || 'ดึงไม่สำเร็จ')}${f.tried && f.tried.length ? ` [ลอง: ${esc(f.tried.join(', '))}]` : ''}</li>`).join('')}</ul>` : ''}
+      </div>`
+    : `<div class="dlg-ok-box" style="background:var(--surface-soft);border-color:var(--border);color:var(--text-body);">
+        <div style="font-weight:700;">📈 ราคาสินทรัพย์ (ตั้งเวลาอัตโนมัติ 04:00 น.)</div>
+        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ยังไม่มีข้อมูลราคาจาก Code.gs v6.3.0 — หลัง Deploy และรัน <code>installAllTriggers()</code> ราคาจะอัปเดตทุกวันเวลา 04:00 น.</div>
+      </div>`;
+
+  body.innerHTML = `
+    <dl class="dlg-kv">
+      <dt>แหล่งข้อมูล</dt><dd>${esc(sourceLabel)}</dd>
+      <dt>อัปเดตล่าสุด</dt><dd>${esc(meta.last_updated || '-')}${age.label ? ` (${esc(age.label)})` : ''}</dd>
+      <dt>Schema</dt><dd>${esc(meta.schema_version || '-')}</dd>
+      <dt>Sync Engine</dt><dd>${sync.code_version ? `v${esc(sync.code_version)}` : '-'} ${sync.trigger ? `(${esc(sync.trigger)})` : ''} ${sync.build_ms != null ? `• ${esc(sync.build_ms)} ms` : ''}</dd>
+      <dt>แหล่งอีเมล</dt><dd>${esc(sync.email_source || '-')}</dd>
+      <dt>Weekly Doc</dt><dd>${esc(src.weekly_doc || '-')}</dd>
+      <dt>Master Doc</dt><dd>${esc(src.master_doc_updated || '-')}</dd>
+      <dt>Email Doc</dt><dd>${esc(src.email_doc_updated || '-')}</dd>
+    </dl>
+    <div>
+      <div style="font-weight:700;margin-bottom:6px;color:var(--text-body);">จำนวนข้อมูลที่ซิงก์</div>
+      <div class="dlg-counts">
+        <div class="dlg-cnt-cell"><strong>${counts.brief_log ?? 0}</strong><span>Brief Log</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.project_board ?? 0}</strong><span>Projects</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.stock_master ?? 0}</strong><span>Stocks</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.watchlist ?? 0}</strong><span>Watchlist</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.email_digest ?? 0}</strong><span>Emails</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.note_inbox ?? 0}</strong><span>Notes</span></div>
+      </div>
+    </div>
+    ${priceBlock}
+    <div class="sync-health-box" id="sync-health-box">
+      <div style="font-weight:800;">🩺 สถานะหลังบ้าน (Gmail Sync &amp; Triggers)</div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">${isCaptureConfigured() ? '⏳ กำลังตรวจสอบสิทธิ์และ Trigger...' : 'เข้าสู่ระบบเพื่อตรวจสอบสถานะหลังบ้าน'}</div>
+    </div>
+    ${warnings.length
+      ? `<div class="dlg-warn-box"><div style="font-weight:800;margin-bottom:4px;">⚠️ คำเตือนจากระบบซิงก์ (${warnings.length})</div><ul class="dlg-warn-list">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
+      : `<div class="dlg-ok-box">✅ ไม่พบคำเตือนจากการซิงก์รอบล่าสุด</div>`
+    }
+  `;
+  openAnimatedDialog(dialog, 'sync');
+
+  if (isCaptureConfigured() && navigator.onLine) {
+    postToCaptureEndpoint({ action: 'ping' }).then(res => {
+      const box = document.getElementById('sync-health-box');
+      if (!box) return;
+      const h = res && res.health;
+      if (!h) {
+        box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน (Apps Script v${esc(res.version || '-')})</div>
+          <div style="font-size:0.72rem;color:var(--sync-stale-fg);margin-top:2px;">ℹ️ กรุณาอัปเดต Code.gs เป็น v6.6.0 เพื่อดูสถานะ Gmail Sync &amp; Triggers</div>`;
+        return;
+      }
+      const tr = h.triggers || {};
+      const pill = (ok, label) => `<span class="sync-health-pill ${ok ? 'is-ok' : 'is-warn'}">${ok ? '✅' : '⚠️'} ${esc(label)}</span>`;
+      box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน (Apps Script v${esc(res.version || '-')})</div>
+        <div class="sync-health-grid">
+          ${pill(Boolean(h.gmail_auth_ready), h.gmail_auth_ready ? 'Gmail Sync พร้อม' : 'ยังไม่เปิดสิทธิ์ Gmail')}
+          ${pill(Boolean(tr.has_sync), 'Sync ทุก 10 นาที')}
+          ${pill(Boolean(tr.has_weekly), 'Weekly จันทร์ 06:00')}
+          ${pill(Boolean(tr.has_price), 'ราคา 04:00 น.')}
+        </div>
+        ${!h.gmail_auth_ready ? `<div style="font-size:0.71rem;color:var(--muted);margin-top:5px;">รัน <code>authorizeGmailSync()</code> ใน Apps Script 1 ครั้งแล้ว Deploy New Version</div>` : ''}`;
+    }).catch(err => {
+      const box = document.getElementById('sync-health-box');
+      if (box) {
+        box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน</div>
+          <div style="font-size:0.72rem;color:var(--sync-off-fg);margin-top:2px;">❌ ตรวจสอบไม่สำเร็จ: ${esc(err.message)}</div>`;
+      }
+    });
+  }
+}
+
+/* ==================== v9.22.0: CONFIRM / PIN DIALOGS, QUEUE UI & SW UPDATE ==================== */
+function openConfirmDialog(opts = {}) {
+  const dlg = document.getElementById('confirm-dialog');
+  if (!dlg) return Promise.resolve(false);
+  if (_confirmResolver) {
+    const prev = _confirmResolver;
+    _confirmResolver = null;
+    prev(false);
+  }
+  const titleEl = document.getElementById('confirm-dialog-title');
+  const msgEl = document.getElementById('confirm-dialog-msg');
+  const okEl = document.getElementById('confirm-dialog-ok');
+  const cancelEl = document.getElementById('confirm-dialog-cancel');
+  if (titleEl) titleEl.textContent = opts.title || 'ยืนยันการดำเนินการ';
+  if (msgEl) msgEl.textContent = opts.message || '';
+  if (okEl) {
+    okEl.textContent = opts.confirmLabel || 'ยืนยัน';
+    okEl.className = opts.danger === false ? 'btn-sm primary' : 'btn-sm danger';
+  }
+  if (cancelEl) cancelEl.textContent = opts.cancelLabel || 'ยกเลิก';
+  return new Promise(resolve => {
+    _confirmResolver = resolve;
+    openAnimatedDialog(dlg, 'confirm');
+    setTimeout(() => { if (cancelEl) cancelEl.focus(); }, 40);
+  });
+}
+
+function resolveConfirmDialog(accepted) {
+  const dlg = document.getElementById('confirm-dialog');
+  const res = _confirmResolver;
+  _confirmResolver = null;
+  if (dlg && dlg.open) closeAnimatedDialog(dlg, 'confirm');
+  if (res) res(Boolean(accepted));
+}
+
+function closeConfirmDialog(opts = {}) {
+  const res = _confirmResolver;
+  _confirmResolver = null;
+  closeAnimatedDialog(document.getElementById('confirm-dialog'), 'confirm', opts);
+  if (res) res(false);
+}
+
+function initConfirmDialog() {
+  initDialogDismiss(document.getElementById('confirm-dialog'), () => closeConfirmDialog());
+}
+
+function setPinDialogStatus(type, msg) {
+  const el = document.getElementById('pin-dialog-status');
+  if (!el) return;
+  if (!msg) { el.className = 'cap-status'; el.textContent = ''; return; }
+  el.className = 'cap-status is-show is-' + type;
+  el.textContent = msg;
+}
+
+function openPinDialog() {
+  const dlg = document.getElementById('pin-dialog');
+  if (!dlg) return;
+  const p1 = document.getElementById('pin-input-1');
+  const p2 = document.getElementById('pin-input-2');
+  if (p1) p1.value = '';
+  if (p2) p2.value = '';
+  setPinDialogStatus('', '');
+  openAnimatedDialog(dlg, 'pin');
+  setTimeout(() => { if (p1) p1.focus(); }, 60);
+}
+
+function closePinDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('pin-dialog'), 'pin', opts);
+}
+
+async function submitPinDialog() {
+  const p1 = String(document.getElementById('pin-input-1')?.value || '').trim();
+  const p2 = String(document.getElementById('pin-input-2')?.value || '').trim();
+  if (!/^\d{4,8}$/.test(p1)) {
+    setPinDialogStatus('err', '⚠️ กรุณาใช้ตัวเลข 4–8 หลักเท่านั้น');
+    return;
+  }
+  if (p1 !== p2) {
+    setPinDialogStatus('err', '❌ รหัส PIN ทั้งสองครั้งไม่ตรงกัน');
+    return;
+  }
+  const btn = document.getElementById('pin-save-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const salt = new Uint8Array(16);
+    window.crypto.getRandomValues(salt);
+    const iter = 100000;
+    const hash = await derivePinHash(p1, salt, iter);
+    localStorage.setItem(SB_LOCAL_PIN_KEY, JSON.stringify({ salt: bytesToB64(salt), hash, iter }));
+    sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
+    closePinDialog();
+    refreshPrivacySettingsUi();
+    applyPrivateMetadataUi();
+    showToast('🔑 ตั้งรหัส PIN เรียบร้อยแล้ว', 2400);
+  } catch (err) {
+    setPinDialogStatus('err', `❌ ตั้งรหัส PIN ไม่สำเร็จ: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function initPinDialog() {
+  initDialogDismiss(document.getElementById('pin-dialog'), () => closePinDialog());
+  const form = document.getElementById('pin-dialog-form');
+  if (form) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      submitPinDialog();
+    });
+  }
+}
+
+function updateOfflineQueueUi() {
+  const n = Array.isArray(captureQueue) ? captureQueue.length : 0;
+  const row = document.getElementById('mp-queue-row');
+  const cnt = document.getElementById('mp-queue-count');
+  const dot = document.getElementById('mascot-status-dot');
+  if (row) row.classList.toggle('is-hidden', n <= 0);
+  if (cnt) cnt.textContent = String(n);
+  if (dot) dot.classList.toggle('has-queue', n > 0);
+}
+
+function applySwUpdate(worker) {
+  if (!worker) {
+    window.location.reload();
+    return;
+  }
+  try {
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  } catch (e) {
+    window.location.reload();
+  }
+}
+
+function promptSwUpdateAvailable(worker) {
+  showToast('✨ มีเวอร์ชันใหม่พร้อมใช้งาน', 12000, {
+    label: 'รีโหลดเลย',
+    onClick: () => applySwUpdate(worker)
+  });
+}
+
+function initSwUpdateMonitor() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker) return;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_swReloading) return;
+    _swReloading = true;
+    window.location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js').then(reg => {
+    _swReg = reg;
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      promptSwUpdateAvailable(reg.waiting);
+    }
+    reg.addEventListener('updatefound', () => {
+      const installing = reg.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          promptSwUpdateAvailable(installing);
+        }
+      });
+    });
+  }).catch(() => {});
+}
+
+async function checkAppUpdate(opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker) {
+    if (!silent) showToast('เบราว์เซอร์นี้ไม่รองรับการอัปเดตอัตโนมัติ — ลองรีเฟรชหน้าเว็บ', 2600);
+    return false;
+  }
+  try {
+    const reg = _swReg || await navigator.serviceWorker.getRegistration('./sw.js');
+    if (!reg) {
+      if (!silent) window.location.reload();
+      return false;
+    }
+    await reg.update();
+    if (reg.waiting) {
+      promptSwUpdateAvailable(reg.waiting);
+      return true;
+    }
+    if (!silent) showToast(`✓ ใช้งานเวอร์ชันล่าสุดแล้ว (v${APP_VERSION})`, 2400);
+    return false;
+  } catch (err) {
+    if (!silent) showToast(`⚠️ เช็กอัปเดตไม่สำเร็จ: ${err.message}`, 2600);
+    return false;
+  }
+}
+
+/* ==================== CLINIC PERIOD FILTER HELPERS ==================== */
+function getClinicPeriodRange(period, todayIso) {
+  const p = String(period || 'all');
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(todayIso || '')) ? String(todayIso) : getTodayBangkokIso();
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  const pad = n => (n < 10 ? '0' + n : String(n));
+  if (p === 'month') {
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { start: `${y}-${pad(m)}-01`, end: `${y}-${pad(m)}-${pad(lastDay)}`, label: 'เดือนนี้' };
+  }
+  if (p === 'quarter') {
+    const qStartM = Math.floor((m - 1) / 3) * 3 + 1;
+    const qEndM = qStartM + 2;
+    const lastDay = new Date(Date.UTC(y, qEndM, 0)).getUTCDate();
+    return { start: `${y}-${pad(qStartM)}-01`, end: `${y}-${pad(qEndM)}-${pad(lastDay)}`, label: 'ไตรมาสนี้' };
+  }
+  if (p === 'fy') {
+    // ปีงบประมาณไทย: 1 ต.ค. – 30 ก.ย.
+    const fyStartY = m >= 10 ? y : (y - 1);
+    const fyEndY = fyStartY + 1;
+    return { start: `${fyStartY}-10-01`, end: `${fyEndY}-09-30`, label: `ปีงบฯ ${fyEndY + 543}` };
+  }
+  return { start: '', end: '', label: 'ทั้งหมด' };
+}
+
+function isDateInClinicPeriod(isoDate, period, todayIso) {
+  if (!period || period === 'all') return true;
+  const s = String(isoDate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const range = getClinicPeriodRange(period, todayIso);
+  if (!range.start || !range.end) return true;
+  return s >= range.start && s <= range.end;
+}
+
+function clinicPeriodLabel(period, todayIso) {
+  return getClinicPeriodRange(period, todayIso).label;
+}
+

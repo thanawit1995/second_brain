@@ -277,10 +277,39 @@ function makeEnv({
             return wrapRow(nr);
           }
         });
+        const elemTextOf = el => {
+          if (!el || !el.paragraph || !el.paragraph.elements) return '';
+          return el.paragraph.elements.map(e => (e.textRun && e.textRun.content) || '').join('').replace(/\n$/, '');
+        };
+        const wrapChild = el => ({
+          _raw: el,
+          getText: () => elemTextOf(el),
+          setHeading: h => {
+            if (el.paragraph) el.paragraph.paragraphStyle = { namedStyleType: h === 'H1' ? 'HEADING_1' : (h === 'H2' ? 'HEADING_2' : h) };
+            return wrapChild(el);
+          }
+        });
         return {
           getId: () => id,
           getBody: () => ({
-            getTables: () => docObj.body.content.filter(el => el.table).map(el => wrapTable(el.table))
+            getTables: () => docObj.body.content.filter(el => el.table).map(el => wrapTable(el.table)),
+            getNumChildren: () => docObj.body.content.length,
+            getChild: idx => wrapChild(docObj.body.content[idx]),
+            insertParagraph: (idx, txt) => {
+              const el = para(String(txt) + '\n');
+              docObj.body.content.splice(idx, 0, el);
+              return wrapChild(el);
+            },
+            appendParagraph: txt => {
+              const el = para(String(txt) + '\n');
+              docObj.body.content.push(el);
+              return wrapChild(el);
+            },
+            removeChild: child => {
+              const raw = child && child._raw ? child._raw : child;
+              const i = docObj.body.content.indexOf(raw);
+              if (i >= 0) docObj.body.content.splice(i, 1);
+            }
           }),
           saveAndClose: () => {}
         };
@@ -548,12 +577,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.5-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.6-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.5.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.6.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1093,7 +1122,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.5.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.6.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1229,7 +1258,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.5.0');
+  assert.strictEqual(ping.version, '6.6.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1417,7 +1446,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.5-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.6-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1809,6 +1838,103 @@ test('v6.5.0: gmail_sync_read handles mark_read, mark_unread, pull, missing IDs,
   assert.strictEqual(na.ok, true);
   assert.strictEqual(na.gmail_synced, false);
   assert.strictEqual(na.needs_gmail_auth, true);
+});
+
+test('v6.6.0: ping returns health status for Gmail auth and installed triggers', () => {
+  const env = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    props: { CAPTURE_TOKEN: 'tok-hlth' },
+    gmailThreads: { t1: { unread: true } }
+  });
+  env.sandbox.installAllTriggers();
+  const ping = JSON.parse(env.sandbox.doPost({
+    postData: { contents: JSON.stringify({ token: 'tok-hlth', action: 'ping' }) }
+  }).body);
+  assert.strictEqual(ping.ok, true);
+  assert.strictEqual(ping.version, '6.6.0');
+  assert.ok(ping.health, 'ping must include health object');
+  assert.strictEqual(ping.health.gmail_auth_ready, true);
+  assert.strictEqual(ping.health.triggers.ok, true);
+  assert.strictEqual(ping.health.triggers.has_sync, true);
+  assert.strictEqual(ping.health.triggers.has_weekly, true);
+  assert.strictEqual(ping.health.triggers.has_price, true);
+
+  const envNoAuth = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    props: { CAPTURE_TOKEN: 'tok-hlth' },
+    gmailAuthError: 'Permission denied'
+  });
+  const pingNoAuth = JSON.parse(envNoAuth.sandbox.doPost({
+    postData: { contents: JSON.stringify({ token: 'tok-hlth', action: 'ping' }) }
+  }).body);
+  assert.strictEqual(pingNoAuth.health.gmail_auth_ready, false);
+  assert.strictEqual(pingNoAuth.health.triggers.has_sync, false);
+});
+
+test('v6.6.0: capture_weekly_3x3 replaces existing 3x3, supports short Thai items, preserves table/footer, and round-trips via runSync_', () => {
+  const weeklyDocObj = doc('2026-12-11_SYS_Weekly-Work-W50', [
+    para('Weekly Work W50\n'),
+    table([
+      ['วันที่', 'งานเช้า', 'ยอดเช้า', 'งานบ่าย', 'ยอดบ่าย', 'OT', 'ยอด OT', 'รวม', 'HW', 'Pal', 'ประเด็น'],
+      ['2026-12-11', 'OPD', '20', 'PCU', '10', 'ไม่มี', '0', '30', 'N', 'N', '-']
+    ]),
+    para('3 Bottlenecks (ปัญหาคอขวดและอุปสรรคหน้างาน)\n'),
+    para('1. ของเดิม: ข้อความเก่าที่ต้องถูกแทนที่\n'),
+    para('3 Systems Wins (ผลงานการพัฒนาระบบปฐมภูมิและความก้าวหน้า)\n'),
+    para('1. (รอสรุปปิดสัปดาห์)\n'),
+    para('3 Next Actions (สิ่งที่ต้องดำเนินการต่อในสัปดาห์ถัดไป)\n'),
+    para('1. (รอสรุปปิดสัปดาห์)\n'),
+    para('เอกสารนี้จัดทำอัตโนมัติสำหรับระบบ Second Brain\n')
+  ]);
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: weeklyDocObj },
+    base: syntheticBase(),
+    props: { CAPTURE_TOKEN: 'tok-3x3' },
+    weeklyFile: { id: WEEKLY_ID, name: '2026-12-11_SYS_Weekly-Work-W50', updated: '2026-12-11T08:00:00Z' }
+  });
+  const res = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'tok-3x3',
+        action: 'capture_weekly_3x3',
+        sync: false,
+        bottlenecks: ['คิวยาว: ช่วงเช้าวันจันทร์', 'ระบบล่ม'],
+        wins: ['เปิดคลินิกใหม่: ลดเวลารอ 20%'],
+        actions: ['นัดประชุมทีม']
+      })
+    }
+  }).body);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.action, 'capture_weekly_3x3');
+  assert.strictEqual(res.bottlenecks, 2);
+  assert.strictEqual(res.wins, 1);
+  assert.strictEqual(res.actions, 1);
+
+  const tables = weeklyDocObj.body.content.filter(el => el.table);
+  assert.strictEqual(tables.length, 1, 'weekly schedule table must be preserved');
+  const texts = weeklyDocObj.body.content
+    .filter(el => el.paragraph)
+    .map(el => el.paragraph.elements.map(e => e.textRun.content).join('').trim());
+  assert.ok(texts.some(t => t.startsWith('เอกสารนี้จัดทำ')), 'footer must be preserved');
+  assert.ok(!texts.some(t => t.includes('ข้อความเก่าที่ต้องถูกแทนที่')), 'old 3x3 item must be removed');
+  assert.ok(texts.some(t => t.includes('คิวยาว: ช่วงเช้าวันจันทร์')));
+  assert.ok(texts.some(t => t.includes('ระบบล่ม')));
+  assert.ok(texts.some(t => t.includes('นัดประชุมทีม')));
+
+  // Round-trip through runSync_
+  const syncRes = env.sandbox.runSync_({ force: true, trigger: 'test' });
+  assert.strictEqual(syncRes.status, 'ok');
+  const synced = env.calls.driveWrites.length
+    ? JSON.parse(env.calls.driveWrites[0].content)
+    : decodePut(env.calls.puts[0]);
+  assert.strictEqual(synced.weekly_summary_3x3.bottlenecks.length, 2);
+  assert.strictEqual(synced.weekly_summary_3x3.bottlenecks[0].title, 'คิวยาว');
+  assert.strictEqual(synced.weekly_summary_3x3.bottlenecks[0].desc, 'ช่วงเช้าวันจันทร์');
+  assert.strictEqual(synced.weekly_summary_3x3.bottlenecks[1].title, 'ระบบล่ม');
+  assert.strictEqual(synced.weekly_summary_3x3.wins[0].title, 'เปิดคลินิกใหม่');
+  assert.strictEqual(synced.weekly_summary_3x3.actions[0].title, 'นัดประชุมทีม');
 });
 
 if (process.env.FIXTURE_DIR) {
