@@ -13,6 +13,7 @@ let _currentDetailCtx = null;
 let _openedGmailAt = 0;
 let _lastGmailPullAt = 0;
 let _gmailSyncInFlight = false;
+let _gmailPushInFlight = 0;
 let _gmailSyncAuthMissing = false;
 
 function getSavedApiUrl() {

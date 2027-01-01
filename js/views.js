@@ -189,7 +189,7 @@ function syncTabControls(tabId, animate = true) {
   closeMascotPopup({ skipHistoryBack: true });
   closePagePicker({ skipHistoryBack: true });
   applyTabTheme(tabId, dir, animate && dir !== 0);
-  if (tabId === 'mail' && _appUnlocked && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing && (Date.now() - _lastGmailPullAt >= 60000)) {
+  if (tabId === 'mail' && _appUnlocked && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing && (Date.now() - _lastGmailPullAt >= 15000)) {
     syncGmailReadStatus({ silent: true });
   }
 }
@@ -2576,9 +2576,12 @@ async function undoMarkMailsReadBulk(items) {
 
   const threadIds = validMailThreadIds(list);
   if (isCaptureConfigured() && navigator.onLine && threadIds.length) {
+    _gmailPushInFlight++;
     try {
       await postToCaptureEndpoint({ action: 'gmail_sync_read', mode: 'mark_unread', thread_ids: threadIds });
-    } catch (e) {}
+    } catch (e) {} finally {
+      _gmailPushInFlight = Math.max(0, _gmailPushInFlight - 1);
+    }
   }
   showToast(`↩️ ยกเลิกการอ่านแล้ว ${list.length} ฉบับ`, 2400);
 }
@@ -2609,6 +2612,7 @@ async function markMailsReadBulk(targetMails) {
   const undoOpt = { label: '↩️ เลิกทำ', onClick: () => undoMarkMailsReadBulk(unread) };
   const threadIds = validMailThreadIds(unread);
   if (isCaptureConfigured() && navigator.onLine && threadIds.length) {
+    _gmailPushInFlight++;
     try {
       const res = await postToCaptureEndpoint({ action: 'gmail_sync_read', mode: 'mark_read', thread_ids: threadIds });
       if (res && res.needs_gmail_auth) {
@@ -2624,6 +2628,8 @@ async function markMailsReadBulk(targetMails) {
     } catch (err) {
       showToast(`✅ อ่านทั้งหมด ${unread.length} ฉบับแล้ว (ซิงก์ Gmail ไม่สำเร็จ: ${err.message})`, 6000, undoOpt);
       return;
+    } finally {
+      _gmailPushInFlight = Math.max(0, _gmailPushInFlight - 1);
     }
   }
   showToast(`✅ ทำเครื่องหมายอ่านแล้ว ${unread.length} ฉบับ`, 6000, undoOpt);
@@ -2640,13 +2646,39 @@ function markTodayActionMailsReadAll() {
   markMailsReadBulk(actionMails);
 }
 
+function applyGmailReadPull(mails, readIds, unreadIds, now = Date.now()) {
+  const readSet = new Set(Array.isArray(readIds) ? readIds : []);
+  const unreadSet = new Set(Array.isArray(unreadIds) ? unreadIds : []);
+  let markedRead = 0;
+  let markedUnread = 0;
+  (Array.isArray(mails) ? mails : []).forEach(m => {
+    const tid = String(m && m.thread_id || '').trim();
+    if (!tid || tid === '-') return;
+    const k = getMailDoneKey(m);
+    if (readSet.has(tid)) {
+      if (!doneMap[k]) {
+        doneMap[k] = now;
+        delete doneDelMap[k];
+        markedRead++;
+      }
+    } else if (unreadSet.has(tid)) {
+      if (doneMap[k]) {
+        delete doneMap[k];
+        doneDelMap[k] = now;
+        markedUnread++;
+      }
+    }
+  });
+  return { markedRead, markedUnread, changed: markedRead + markedUnread };
+}
+
 async function syncGmailReadStatus(opts = {}) {
   const silent = Boolean(opts && opts.silent);
   if (!isCaptureConfigured() || !navigator.onLine) {
     if (!silent) showToast('⚠️ กรุณาเชื่อมต่ออินเทอร์เน็ตและเข้าสู่ระบบก่อนซิงก์ Gmail', 2600);
     return false;
   }
-  if (_gmailSyncInFlight) return false;
+  if (_gmailSyncInFlight || _gmailPushInFlight > 0) return false;
   const mails = findMailList();
   const threadIds = validMailThreadIds(mails);
   if (!threadIds.length) {
@@ -2667,19 +2699,7 @@ async function syncGmailReadStatus(opts = {}) {
       return false;
     }
     _gmailSyncAuthMissing = false;
-    const readSet = new Set(Array.isArray(res.read_ids) ? res.read_ids : []);
-    const now = Date.now();
-    let changed = 0;
-    mails.forEach(m => {
-      const tid = String(m.thread_id || '').trim();
-      if (!tid || !readSet.has(tid)) return;
-      const k = getMailDoneKey(m);
-      if (!doneMap[k]) {
-        doneMap[k] = now;
-        delete doneDelMap[k];
-        changed++;
-      }
-    });
+    const { markedRead, markedUnread, changed } = applyGmailReadPull(mails, res.read_ids, res.unread_ids, Date.now());
     if (changed > 0) {
       marksDirty = true;
       marksMutSeq++;
@@ -2693,7 +2713,12 @@ async function syncGmailReadStatus(opts = {}) {
       scheduleIdleTabPrewarm();
     }
     if (!silent) {
-      showToast(changed > 0 ? `🔄 ซิงก์จาก Gmail แล้ว: อ่านเพิ่ม ${changed} ฉบับ` : '✓ สถานะตรงกับ Gmail ล่าสุดแล้ว', 2600);
+      showToast(
+        changed > 0
+          ? `🔄 ซิงก์จาก Gmail แล้ว: อ่านเพิ่ม ${markedRead} / ยังไม่อ่าน ${markedUnread}`
+          : '✓ สถานะตรงกับ Gmail ล่าสุดแล้ว',
+        2600
+      );
     }
     return true;
   } catch (err) {
@@ -3873,10 +3898,14 @@ async function syncData(silent) {
       applyPrivateMetadataUi();
       renderSyncStatus();
     }
+    const shouldPullGmail = navigator.onLine
+      && !_gmailSyncAuthMissing
+      && validMailThreadIds(findMailList()).length > 0
+      && (!silent || _lastGmailPullAt === 0 || ((activeTab === 'mail' || activeTab === 'today') && Date.now() - _lastGmailPullAt >= 15000));
+    if (shouldPullGmail) {
+      syncGmailReadStatus({ silent: true });
+    }
     if (!silent) {
-      if (navigator.onLine && !_gmailSyncAuthMissing && validMailThreadIds(findMailList()).length > 0) {
-        syncGmailReadStatus({ silent: true });
-      }
       cheerMascot(false);
       const nextUpdated = DB?.metadata?.last_updated || '-';
       const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));
@@ -4265,8 +4294,10 @@ function initHistoryNavigation() {
     if (isCaptureConfigured() && (marksDirty || Date.now() - _lastMarksPullAt >= 15000)) {
       syncMarksWithCloud('merge', { silent: true });
     }
-    if (isCaptureConfigured() && _openedGmailAt > 0 && !_gmailSyncAuthMissing && (Date.now() - _openedGmailAt < 30 * 60 * 1000)) {
-      _openedGmailAt = 0;
+    const returnedFromGmail = _openedGmailAt > 0 && (Date.now() - _openedGmailAt < 30 * 60 * 1000);
+    const shouldResumeGmailPull = returnedFromGmail || ((activeTab === 'mail' || activeTab === 'today') && (Date.now() - _lastGmailPullAt >= 15000));
+    if (isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing && shouldResumeGmailPull) {
+      if (returnedFromGmail) _openedGmailAt = 0;
       syncGmailReadStatus({ silent: true });
     }
   });

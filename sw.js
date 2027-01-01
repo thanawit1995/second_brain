@@ -1,11 +1,11 @@
-const CACHE_NAME = 'second-brain-v9.22.1';
+const CACHE_NAME = 'second-brain-v9.22.2';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9.22.1',
-  './js/core.js?v=9.22.1',
-  './js/auth-edit.js?v=9.22.1',
-  './js/views.js?v=9.22.1',
+  './styles.css?v=9.22.2',
+  './js/core.js?v=9.22.2',
+  './js/auth-edit.js?v=9.22.2',
+  './js/views.js?v=9.22.2',
   './manifest.json',
   './assets/sky.webp',
   './assets/sky.jpg',

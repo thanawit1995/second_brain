@@ -10,7 +10,7 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.22.1';
+const APP_VERSION = '9.22.2';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
@@ -530,9 +530,11 @@ function toggleDone(key, label) {
     const mailItem = findMailList().find(m => getMailDoneKey(m) === key);
     const tid = String(mailItem && mailItem.thread_id || '').trim();
     if (tid && tid !== '-') {
+      _gmailPushInFlight++;
       postToCaptureEndpoint({ action: 'gmail_sync_read', mode: next ? 'mark_read' : 'mark_unread', thread_ids: [tid] })
         .then(res => { if (res && res.needs_gmail_auth) _gmailSyncAuthMissing = true; })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { _gmailPushInFlight = Math.max(0, _gmailPushInFlight - 1); });
     }
   }
 }

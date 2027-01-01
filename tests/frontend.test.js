@@ -338,6 +338,34 @@ test('format3x3Item: formats object and string safely with HTML escaping', () =>
   assert.strictEqual(sandbox.format3x3Item(null), '');
 });
 
+test('applyGmailReadPull: marks read_ids, unmarks unread_ids with tombstones, and ignores missing thread IDs', () => {
+  const { sandbox } = loadFrontendEnv();
+  const mails = [
+    { thread_id: 't1', subject: 'A' },
+    { thread_id: 't2', subject: 'B' },
+    { thread_id: 't3', subject: 'C' },
+    { thread_id: 't4', subject: 'D' }
+  ];
+  const ts = 1700000000000;
+  vm.runInContext(`
+    doneMap = { 'mail:t2': ${ts - 5000}, 'mail:t3': ${ts - 5000} };
+    doneDelMap = { 'mail:t1': ${ts - 5000} };
+  `, sandbox);
+  const res = sandbox.applyGmailReadPull(mails, ['t1', 'unknown-read'], ['t2', 'unknown-unread'], ts);
+  assert.strictEqual(res.markedRead, 1);
+  assert.strictEqual(res.markedUnread, 1);
+  assert.strictEqual(res.changed, 2);
+
+  const state = vm.runInContext('({ doneMap, doneDelMap })', sandbox);
+  assert.strictEqual(state.doneMap['mail:t1'], ts, 't1 marked read');
+  assert.strictEqual('mail:t1' in state.doneDelMap, false, 't1 delete tombstone cleared');
+  assert.strictEqual('mail:t2' in state.doneMap, false, 't2 marked unread');
+  assert.strictEqual(state.doneDelMap['mail:t2'], ts, 't2 delete tombstone written for LWW sync');
+  assert.strictEqual(state.doneMap['mail:t3'], ts - 5000, 't3 untouched');
+  assert.strictEqual('mail:t4' in state.doneMap, false, 't4 untouched');
+  assert.strictEqual('mail:t4' in state.doneDelMap, false, 't4 untouched');
+});
+
 let failed = 0;
 for (const t of tests) {
   try {
