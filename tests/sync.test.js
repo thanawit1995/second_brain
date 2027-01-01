@@ -21,7 +21,7 @@ const crypto = require('crypto');
 
 const CODE_PATH = path.join(__dirname, '..', 'Code.gs');
 const MASTER_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8';
-const BASE_ID = '1fpujdTavBLtKX3zHFTVKi7xWLxlAs9B4';
+const BASE_ID = '1jjp_xCjNBF-rlS-Z6fpMq7RzqrkNRoC4';
 const WEEKLY_ID = 'weekly-doc-id';
 
 /* ---------------------------------------------------------------- builders */
