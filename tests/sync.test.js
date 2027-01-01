@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const crypto = require('crypto');
 
 const CODE_PATH = path.join(__dirname, '..', 'Code.gs');
 const MASTER_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8';
@@ -411,7 +412,13 @@ function makeEnv({
     LockService: { getScriptLock: () => ({ tryLock: () => lockFree, releaseLock: () => {} }) },
     Utilities: {
       Charset: { UTF_8: 'UTF-8' },
-      base64Encode: s => Buffer.from(s, 'utf8').toString('base64'),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      getUuid: () => crypto.randomUUID(),
+      computeDigest: (algo, text) => Array.from(crypto.createHash(algo || 'sha256').update(String(text), 'utf8').digest()),
+      computeHmacSha256Signature: (val, key) => Array.from(crypto.createHmac('sha256', String(key)).update(String(val), 'utf8').digest()),
+      base64Encode: s => (Array.isArray(s) || s instanceof Uint8Array || Buffer.isBuffer(s)
+        ? Buffer.from(s)
+        : Buffer.from(String(s), 'utf8')).toString('base64'),
       newBlob: s => ({ getBytes: () => Buffer.from(s, 'utf8') }),
       sleep: ms => calls.sleeps.push(ms),
       formatDate: (dt, tz, fmt) => {
@@ -514,12 +521,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.3-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.4-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.3.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.4.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1059,7 +1066,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.3.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.4.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1195,7 +1202,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.3.0');
+  assert.strictEqual(ping.version, '6.4.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1383,7 +1390,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.3-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.4-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1494,6 +1501,114 @@ test('v6.3.0: setupPrivateMode generates token, sets private_drive, writes Drive
   assert.strictEqual(env.calls.puts.length, 0);
   assert.strictEqual(env.calls.deletes.length, 1);
   assert.strictEqual(res.github_cleanup.deleted, true);
+});
+
+test('v6.4.0: setupOwnerLogin and doPost login verify username/password (case-insensitive) and issue working session token', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { SYNC_TARGET_MODE: 'private_drive' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  const setup = env.sandbox.setupOwnerLogin('Thanawit', 'MyPass123!');
+  assert.strictEqual(setup.ok, true);
+  assert.strictEqual(setup.username, 'Thanawit');
+  assert.ok(!env.store.AUTH_CRED_JSON.includes('MyPass123!'), 'password must NEVER be stored in plaintext');
+
+  // Wrong password rejected
+  const bad = post({ action: 'login', username: 'thanawit', password: 'wrong' });
+  assert.strictEqual(bad.ok, false);
+  assert.match(bad.error, /ไม่ถูกต้อง/);
+
+  // Valid login (case-insensitive username)
+  const ok = post({ action: 'login', username: 'thanawit', password: 'MyPass123!', device_label: 'Android' });
+  assert.strictEqual(ok.ok, true);
+  assert.ok(ok.session_token && ok.session_token.startsWith('sess_'));
+  assert.ok(ok.data && ok.data.brief_log.length > 0);
+  assert.strictEqual(env.calls.puts.length, 0);
+
+  // Session token authenticates get_data & ping & doGet
+  const gd = post({ action: 'get_data', token: ok.session_token, known_updated: ok.last_updated });
+  assert.strictEqual(gd.ok, true);
+  assert.strictEqual(gd.unchanged, true);
+  const pg = post({ action: 'ping', token: ok.session_token });
+  assert.strictEqual(pg.auth_type, 'session');
+  assert.strictEqual(pg.has_login, true);
+  assert.strictEqual(pg.username, 'Thanawit');
+  const getOk = JSON.parse(env.sandbox.doGet({ parameter: { token: ok.session_token } }).body);
+  assert.strictEqual(getOk.status, 'ok');
+});
+
+test('v6.4.0: logout revokes single session while keeping other devices active, and all_devices revokes everyone', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), props: { SYNC_TARGET_MODE: 'private_drive' } });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+  env.sandbox.setupOwnerLogin('owner', 'pass1234');
+
+  const d1 = post({ action: 'login', username: 'owner', password: 'pass1234', device_label: 'Phone' });
+  const d2 = post({ action: 'login', username: 'owner', password: 'pass1234', device_label: 'Laptop' });
+  assert.strictEqual(post({ action: 'ping', token: d1.session_token }).ok, true);
+  assert.strictEqual(post({ action: 'ping', token: d2.session_token }).ok, true);
+
+  // Single-device logout revokes d1 only
+  const l1 = post({ action: 'logout', token: d1.session_token, all_devices: false });
+  assert.strictEqual(l1.ok, true);
+  assert.strictEqual(post({ action: 'ping', token: d1.session_token }).ok, false, 'd1 must be revoked immediately');
+  assert.strictEqual(post({ action: 'ping', token: d2.session_token }).ok, true, 'd2 must stay active');
+
+  // Login d3, then all_devices logout revokes d2 AND d3
+  const d3 = post({ action: 'login', username: 'owner', password: 'pass1234', device_label: 'Tablet' });
+  const lAll = post({ action: 'logout', token: d2.session_token, all_devices: true });
+  assert.strictEqual(lAll.ok, true);
+  assert.strictEqual(post({ action: 'ping', token: d2.session_token }).ok, false);
+  assert.strictEqual(post({ action: 'ping', token: d3.session_token }).ok, false);
+});
+
+test('v6.4.0: set_credentials sets initial login via CAPTURE_TOKEN, requires current password later, and revokes other sessions', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), props: { CAPTURE_TOKEN: 'boot-tok', SYNC_TARGET_MODE: 'private_drive' } });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // Initial setup via CAPTURE_TOKEN
+  const s1 = post({ action: 'set_credentials', token: 'boot-tok', username: 'thanawit', new_password: 'firstPassword' });
+  assert.strictEqual(s1.ok, true);
+  assert.ok(s1.session_token.startsWith('sess_'));
+
+  // Device 2 logs in with firstPassword
+  const d2 = post({ action: 'login', username: 'thanawit', password: 'firstPassword' });
+  assert.strictEqual(d2.ok, true);
+
+  // Changing password via session WITHOUT correct current_password fails
+  const failChg = post({ action: 'set_credentials', token: s1.session_token, username: 'thanawit', current_password: 'nope', new_password: 'secondPassword' });
+  assert.strictEqual(failChg.ok, false);
+  assert.match(failChg.error, /รหัสผ่านเดิม/);
+
+  // Changing password WITH correct current_password succeeds, returns fresh session, revokes d2 and old s1
+  const okChg = post({ action: 'set_credentials', token: s1.session_token, username: 'thanawit', current_password: 'firstPassword', new_password: 'secondPassword' });
+  assert.strictEqual(okChg.ok, true);
+  assert.strictEqual(post({ action: 'ping', token: d2.session_token }).ok, false, 'other devices revoked after password change');
+  assert.strictEqual(post({ action: 'ping', token: s1.session_token }).ok, false, 'old session revoked');
+  assert.strictEqual(post({ action: 'ping', token: okChg.session_token }).ok, true, 'fresh session active');
+  assert.strictEqual(post({ action: 'login', username: 'thanawit', password: 'firstPassword' }).ok, false);
+  assert.strictEqual(post({ action: 'login', username: 'thanawit', password: 'secondPassword' }).ok, true);
+});
+
+test('v6.4.0: login brute-force rate limiting locks out after 10 wrong password attempts', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), props: { SYNC_TARGET_MODE: 'private_drive' } });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+  env.sandbox.setupOwnerLogin('owner', 'StrongPass99');
+  for (let i = 0; i < 9; i++) {
+    const r = post({ action: 'login', username: 'owner', password: 'bad' + i });
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(r.rate_limited, false);
+  }
+  const tenth = post({ action: 'login', username: 'owner', password: 'bad9' });
+  assert.strictEqual(tenth.ok, false);
+  assert.strictEqual(tenth.rate_limited, true);
+  // Real password blocked while locked out
+  const blocked = post({ action: 'login', username: 'owner', password: 'StrongPass99' });
+  assert.strictEqual(blocked.ok, false);
+  assert.strictEqual(blocked.rate_limited, true);
 });
 
 if (process.env.FIXTURE_DIR) {

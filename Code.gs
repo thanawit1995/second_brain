@@ -26,8 +26,8 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.3.0';
-const SCHEMA_VERSION = '6.3-Private-PWA';
+const SYNC_VERSION = '6.4.0';
+const SCHEMA_VERSION = '6.4-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
@@ -55,6 +55,9 @@ const TZ = 'Asia/Bangkok';
 
 const AUTH_MAX_FAILS = 10;
 const AUTH_LOCKOUT_MS = 15 * 60 * 1000;
+const PASSWORD_HASH_ITER = 1000;
+const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+const MAX_ACTIVE_SESSIONS = 8;
 const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
 const MARKS_MAX_TOMBSTONES = 300;
 
@@ -65,6 +68,8 @@ const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
 const PROP_LIVE_DATA_FILE_ID = 'LIVE_DATA_FILE_ID';
 const PROP_SYNC_TARGET = 'SYNC_TARGET_MODE';
 const PROP_AUTH_FAILS = 'AUTH_FAIL_TRACKER';
+const PROP_AUTH_CRED = 'AUTH_CRED_JSON';
+const PROP_AUTH_SESSIONS = 'AUTH_SESSIONS_JSON';
 const PROP_PRICE_CACHE = 'ASSET_PRICE_CACHE_V1';
 const PROP_PRICE_STATUS = 'ASSET_PRICE_STATUS_V1';
 const PROP_PRICE_OVERRIDES = 'PRICE_SYMBOL_OVERRIDES';
@@ -132,21 +137,42 @@ function pushUpdatedJsonToGitHub() {
   return forceSyncNow();
 }
 
-/** สร้างหรือแสดง CAPTURE_TOKEN สำหรับเชื่อมต่อ Quick Capture จากแอป PWA */
+/** สร้างหรือแสดง CAPTURE_TOKEN สำหรับเชื่อมต่อครั้งแรก/สำรอง */
 function setupCaptureToken() {
   const props = PropertiesService.getScriptProperties();
   let tok = props.getProperty(PROP_CAPTURE_TOKEN);
   if (!tok || !tok.trim()) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let gen = '';
-    for (let i = 0; i < 32; i++) gen += chars.charAt(Math.floor(Math.random() * chars.length));
-    tok = gen;
+    tok = generateSecureToken_('').slice(0, 32);
     props.setProperty(PROP_CAPTURE_TOKEN, tok);
-    Logger.log('สร้าง CAPTURE_TOKEN ใหม่แล้ว (นำไปใส่ในแอปเมนู ⚙️ ตั้งค่า): ' + tok);
+    Logger.log('สร้าง CAPTURE_TOKEN ใหม่แล้ว: ' + tok);
   } else {
     Logger.log('มี CAPTURE_TOKEN ตั้งค่าไว้อยู่แล้ว (ความยาว ' + tok.length + ' ตัวอักษร)');
   }
   return tok;
+}
+
+/**
+ * ตั้งค่า Username / Password จาก Apps Script Editor (1-click)
+ *  - เรียก setupOwnerLogin('thanawit', 'yourpass') หรือกด Run ตรงๆ (จะใช้ INITIAL_USERNAME/INITIAL_PASSWORD หรือสุ่มรหัสชั่วคราวให้)
+ */
+function setupOwnerLogin(username, password) {
+  const props = PropertiesService.getScriptProperties();
+  const u = String(username || props.getProperty('INITIAL_USERNAME') || 'thanawit').trim();
+  const rawPass = String(password || props.getProperty('INITIAL_PASSWORD') || '').trim();
+  const isGenerated = !rawPass;
+  const p = isGenerated ? generateSecureToken_('').slice(0, 12) : rawPass;
+  const saved = saveAuthCred_(u, p, props);
+  props.setProperty(PROP_SYNC_TARGET, 'private_drive');
+  saveAuthSessions_([], props);
+  clearAuthFailures_(props);
+  Logger.log('=== ตั้งค่าบัญชีเข้าสู่ระบบ Second Brain (v' + SYNC_VERSION + ') สำเร็จ ===');
+  Logger.log('Username: ' + saved.username);
+  if (isGenerated) {
+    Logger.log('Password (ชั่วคราว — แนะนำให้เปลี่ยนในแอปหลังเข้าสู่ระบบ): ' + p);
+  } else {
+    Logger.log('Password: (บันทึกแบบเข้ารหัสแล้ว)');
+  }
+  return { ok: true, username: saved.username, generated: isGenerated, temporary_password: isGenerated ? p : '' };
 }
 
 /** ตั้งค่าโหมดส่วนตัว (1-click): สร้าง CAPTURE_TOKEN, ย้ายการซิงก์ไป Private Drive และลบไฟล์ public บน GitHub */
@@ -166,8 +192,133 @@ function setupPrivateMode() {
   Logger.log('CAPTURE_TOKEN: ' + tok);
   Logger.log('ซิงก์เข้า Private Drive: ' + JSON.stringify(syncRes));
   Logger.log('สถานะการลบไฟล์ Public GitHub: ' + JSON.stringify(ghDelete));
-  Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version → Execute as: Me / Who has access: Anyone แล้วนำ Web App URL + CAPTURE_TOKEN ไปกรอกในหน้าล็อกแอป');
+  Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version → Execute as: Me / Who has access: Anyone แล้วเข้าสู่ระบบในแอปเพื่อตั้ง Username / Password');
   return { ok: true, token: tok, sync: syncRes, github_cleanup: ghDelete };
+}
+
+function sha256B64_(text) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text == null ? '' : text), Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(digest);
+}
+
+function generateSecureToken_(prefix) {
+  const seed = [Utilities.getUuid(), Utilities.getUuid(), Date.now(), Math.random()].join(':');
+  const b64 = sha256B64_(seed).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64b = sha256B64_('tok2:' + seed).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return String(prefix || '') + b64 + b64b.slice(0, 10);
+}
+
+function hashPassword_(password, salt, iter) {
+  const rounds = Math.max(100, Number(iter || PASSWORD_HASH_ITER));
+  const passStr = String(password == null ? '' : password);
+  const saltStr = String(salt == null ? '' : salt);
+  let acc = Utilities.base64Encode(Utilities.computeHmacSha256Signature(saltStr + ':0:' + passStr, passStr));
+  for (let i = 1; i < rounds; i++) {
+    acc = Utilities.base64Encode(Utilities.computeHmacSha256Signature(acc + ':' + i, saltStr + ':' + passStr));
+  }
+  return acc;
+}
+
+function loadAuthCred_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const raw = props.getProperty(PROP_AUTH_CRED);
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && obj.username && obj.salt && obj.hash) return obj;
+  } catch (e) {}
+  return null;
+}
+
+function saveAuthCred_(username, password, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const u = String(username || '').trim();
+  const p = String(password || '').trim();
+  if (u.length < 3 || u.length > 40) {
+    throw new Error('ชื่อผู้ใช้ต้องมีความยาว 3–40 ตัวอักษร');
+  }
+  if (!/^[a-zA-Z0-9._@-]+$/.test(u)) {
+    throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และ . _ @ -');
+  }
+  if (p.length < 6) {
+    throw new Error('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
+  }
+  const salt = Utilities.getUuid() + ':' + generateSecureToken_('').slice(0, 16);
+  const iter = PASSWORD_HASH_ITER;
+  const cred = {
+    username: u,
+    salt: salt,
+    hash: hashPassword_(p, salt, iter),
+    iter: iter,
+    updated_at: nowBangkok_()
+  };
+  props.setProperty(PROP_AUTH_CRED, JSON.stringify(cred));
+  return { username: cred.username, updated_at: cred.updated_at };
+}
+
+function loadAuthSessions_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const raw = props.getProperty(PROP_AUTH_SESSIONS);
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    const now = Date.now();
+    return arr.filter(function (s) {
+      return s && s.id && s.hash && Number(s.expires_at || 0) > now;
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveAuthSessions_(sessions, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const list = Array.isArray(sessions) ? sessions.slice() : [];
+  list.sort(function (a, b) { return Number(b.expires_at || 0) - Number(a.expires_at || 0); });
+  const capped = list.slice(0, MAX_ACTIVE_SESSIONS);
+  props.setProperty(PROP_AUTH_SESSIONS, JSON.stringify(capped));
+  return capped;
+}
+
+function issueSession_(props, label) {
+  props = props || PropertiesService.getScriptProperties();
+  const rawToken = generateSecureToken_('sess_');
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  const id = Utilities.getUuid();
+  const sessions = loadAuthSessions_(props);
+  sessions.push({
+    id: id,
+    hash: sha256B64_(rawToken),
+    label: truncate_(String(label || 'web').trim(), 40),
+    created_at: nowBangkok_(),
+    expires_at: expiresAt
+  });
+  saveAuthSessions_(sessions, props);
+  return { token: rawToken, id: id, expires_at: expiresAt };
+}
+
+function revokeSession_(rawToken, allDevices, props) {
+  props = props || PropertiesService.getScriptProperties();
+  if (allDevices) {
+    saveAuthSessions_([], props);
+    return { revoked: 'all' };
+  }
+  const targetHash = sha256B64_(String(rawToken || '').trim());
+  const next = loadAuthSessions_(props).filter(function (s) {
+    return !constantTimeEqual_(targetHash, s.hash);
+  });
+  saveAuthSessions_(next, props);
+  return { revoked: 'single', remaining: next.length };
+}
+
+function revokeOtherSessions_(keepSessionId, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const next = loadAuthSessions_(props).filter(function (s) {
+    return s.id === keepSessionId;
+  });
+  saveAuthSessions_(next, props);
+  return next.length;
 }
 
 function constantTimeEqual_(a, b) {
@@ -183,44 +334,87 @@ function constantTimeEqual_(a, b) {
   return diff === 0;
 }
 
-function verifyAccessToken_(provided, props) {
-  props = props || PropertiesService.getScriptProperties();
-  const expectedToken = props.getProperty(PROP_CAPTURE_TOKEN);
-  if (!expectedToken || !expectedToken.trim()) {
-    return { ok: false, error: 'ยังไม่ได้ตั้งค่า CAPTURE_TOKEN ใน Script Properties (รัน setupPrivateMode() ใน Apps Script)' };
-  }
-  let tracker = { count: 0, lockedUntil: 0 };
+function readAuthFailTracker_(props) {
   try {
     const raw = props.getProperty(PROP_AUTH_FAILS);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        tracker = { count: Number(parsed.count || 0), lockedUntil: Number(parsed.lockedUntil || 0) };
+        return { count: Number(parsed.count || 0), lockedUntil: Number(parsed.lockedUntil || 0) };
       }
     }
   } catch (e) {}
-  const now = Date.now();
-  if (tracker.lockedUntil && now < tracker.lockedUntil) {
+  return { count: 0, lockedUntil: 0 };
+}
+
+function checkAuthLockout_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const tracker = readAuthFailTracker_(props);
+  if (tracker.lockedUntil && Date.now() < tracker.lockedUntil) {
     return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่' };
   }
-  const ok = constantTimeEqual_(String(provided || '').trim(), expectedToken.trim());
-  if (!ok) {
-    const prevCount = (tracker.lockedUntil && now >= tracker.lockedUntil) ? 0 : tracker.count;
-    const nextCount = prevCount + 1;
-    const nextTracker = {
-      count: nextCount,
-      lockedUntil: nextCount >= AUTH_MAX_FAILS ? now + AUTH_LOCKOUT_MS : 0
-    };
-    props.setProperty(PROP_AUTH_FAILS, JSON.stringify(nextTracker));
-    if (nextTracker.lockedUntil) {
-      return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' };
-    }
-    return { ok: false, error: 'Token ไม่ถูกต้อง' };
-  }
+  return { ok: true };
+}
+
+function recordAuthFailure_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const tracker = readAuthFailTracker_(props);
+  const prevCount = (tracker.lockedUntil && now >= tracker.lockedUntil) ? 0 : tracker.count;
+  const nextCount = prevCount + 1;
+  const nextTracker = {
+    count: nextCount,
+    lockedUntil: nextCount >= AUTH_MAX_FAILS ? now + AUTH_LOCKOUT_MS : 0
+  };
+  props.setProperty(PROP_AUTH_FAILS, JSON.stringify(nextTracker));
+  return Boolean(nextTracker.lockedUntil);
+}
+
+function clearAuthFailures_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const tracker = readAuthFailTracker_(props);
   if (tracker.count || tracker.lockedUntil) {
     try { props.deleteProperty(PROP_AUTH_FAILS); } catch (e) { props.setProperty(PROP_AUTH_FAILS, '{}'); }
   }
-  return { ok: true };
+}
+
+function verifyRequestAuth_(provided, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cred = loadAuthCred_(props);
+  const expectedToken = props.getProperty(PROP_CAPTURE_TOKEN);
+  const hasToken = Boolean(expectedToken && expectedToken.trim());
+  if (!cred && !hasToken) {
+    return { ok: false, error: 'ยังไม่ได้ตั้งค่าระบบยืนยันตัวตนใน Apps Script (รัน setupOwnerLogin() หรือ setupPrivateMode())' };
+  }
+  const lockChk = checkAuthLockout_(props);
+  if (!lockChk.ok) return lockChk;
+
+  const tok = String(provided || '').trim();
+  if (tok) {
+    // 1. Check active revocable session tokens
+    const tokHash = sha256B64_(tok);
+    const sessions = loadAuthSessions_(props);
+    for (let i = 0; i < sessions.length; i++) {
+      if (constantTimeEqual_(tokHash, sessions[i].hash)) {
+        clearAuthFailures_(props);
+        return { ok: true, authType: 'session', sessionId: sessions[i].id };
+      }
+    }
+    // 2. Check legacy/setup CAPTURE_TOKEN
+    if (hasToken && constantTimeEqual_(tok, expectedToken.trim())) {
+      clearAuthFailures_(props);
+      return { ok: true, authType: 'capture_token' };
+    }
+  }
+  const locked = recordAuthFailure_(props);
+  if (locked) {
+    return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' };
+  }
+  return { ok: false, error: 'เซสชันหมดอายุหรือรหัสไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่' };
+}
+
+function verifyAccessToken_(provided, props) {
+  return verifyRequestAuth_(provided, props);
 }
 
 /**
@@ -2522,7 +2716,7 @@ function saveStoredMarks_(props, marks) {
 
 /**
  * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
- * Actions: ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
+ * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
  */
 function doPost(e) {
   let body;
@@ -2534,14 +2728,121 @@ function doPost(e) {
   }
 
   const props = PropertiesService.getScriptProperties();
-  const auth = verifyAccessToken_(body && body.token, props);
+  const action = String((body && body.action) || '').trim();
+
+  if (action === 'login') {
+    const lockChk = checkAuthLockout_(props);
+    if (!lockChk.ok) {
+      return jsonOut_({ ok: false, action: 'login', error: lockChk.error, rate_limited: true });
+    }
+    const cred = loadAuthCred_(props);
+    if (!cred) {
+      return jsonOut_({
+        ok: false,
+        action: 'login',
+        error: 'ยังไม่ได้ตั้งค่า Username / Password (เข้าสู่ระบบครั้งแรกด้วย CAPTURE_TOKEN เพื่อตั้งในเมนูความปลอดภัย หรือรัน setupOwnerLogin() ใน Apps Script)'
+      });
+    }
+    const u = String(body.username || '').trim().toLowerCase();
+    const p = String(body.password || '').trim();
+    const userOk = constantTimeEqual_(u, String(cred.username || '').trim().toLowerCase());
+    const passOk = constantTimeEqual_(hashPassword_(p, cred.salt, cred.iter), cred.hash);
+    if (!userOk || !passOk) {
+      const locked = recordAuthFailure_(props);
+      return jsonOut_({
+        ok: false,
+        action: 'login',
+        error: locked ? 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+        rate_limited: locked
+      });
+    }
+    clearAuthFailures_(props);
+    const sess = issueSession_(props, body.device_label || 'web');
+    const marks = loadStoredMarks_(props);
+    let data = readDriveLiveMasterJson_(props);
+    if (!data) {
+      try {
+        runSync_({ force: true, trigger: 'first_login' });
+        data = readDriveLiveMasterJson_(props);
+      } catch (err) {
+        return jsonOut_({
+          ok: true,
+          action: 'login',
+          session_token: sess.token,
+          expires_at: sess.expires_at,
+          username: cred.username,
+          marks: marks,
+          data_error: String(err && err.message || err)
+        });
+      }
+    }
+    const lastUpdated = (data && data.metadata && data.metadata.last_updated) ? String(data.metadata.last_updated) : '';
+    return jsonOut_({
+      ok: true,
+      action: 'login',
+      session_token: sess.token,
+      expires_at: sess.expires_at,
+      username: cred.username,
+      last_updated: lastUpdated,
+      data: data,
+      marks: marks
+    });
+  }
+
+  const auth = verifyRequestAuth_(body && body.token, props);
   if (!auth.ok) {
     return jsonOut_({ ok: false, error: auth.error, rate_limited: Boolean(auth.rateLimited) });
   }
 
-  const action = String(body.action || '').trim();
   if (action === 'ping') {
-    return jsonOut_({ ok: true, action: 'ping', version: SYNC_VERSION, server_time: nowBangkok_(), price_sync: getPriceSyncStatus_(props) });
+    const cred = loadAuthCred_(props);
+    return jsonOut_({
+      ok: true,
+      action: 'ping',
+      version: SYNC_VERSION,
+      server_time: nowBangkok_(),
+      has_login: Boolean(cred),
+      username: cred ? cred.username : '',
+      auth_type: auth.authType,
+      price_sync: getPriceSyncStatus_(props)
+    });
+  }
+
+  if (action === 'logout') {
+    const rev = revokeSession_(body.token, Boolean(body.all_devices), props);
+    return jsonOut_({ ok: true, action: 'logout', all_devices: Boolean(body.all_devices), revoked: rev.revoked });
+  }
+
+  if (action === 'set_credentials') {
+    const cLock = LockService.getScriptLock();
+    if (!cLock.tryLock(LOCK_WAIT_MS)) {
+      return jsonOut_({ ok: false, action: 'set_credentials', error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
+    }
+    try {
+      const existing = loadAuthCred_(props);
+      if (existing && auth.authType !== 'capture_token') {
+        const curPass = String(body.current_password || '').trim();
+        const curOk = curPass && constantTimeEqual_(hashPassword_(curPass, existing.salt, existing.iter), existing.hash);
+        if (!curOk) {
+          return jsonOut_({ ok: false, action: 'set_credentials', error: 'รหัสผ่านเดิมไม่ถูกต้อง' });
+        }
+      }
+      const saved = saveAuthCred_(body.username || (existing ? existing.username : ''), body.new_password || body.password || '', props);
+      const newSess = issueSession_(props, body.device_label || 'web');
+      revokeOtherSessions_(newSess.id, props);
+      clearAuthFailures_(props);
+      return jsonOut_({
+        ok: true,
+        action: 'set_credentials',
+        username: saved.username,
+        session_token: newSess.token,
+        expires_at: newSess.expires_at
+      });
+    } catch (err) {
+      return jsonOut_({ ok: false, action: 'set_credentials', error: String(err && err.message || err) });
+    } finally {
+      cLock.releaseLock();
+    }
   }
 
   if (action === 'refresh_prices') {

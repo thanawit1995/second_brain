@@ -3678,6 +3678,21 @@
   .trend-row-room {
     grid-template-columns: minmax(98px, 1.15fr) minmax(56px, 1.35fr) auto;
   }
+  .auth-link-btn {
+    align-self: center;
+    border: none;
+    background: transparent;
+    color: var(--primary-dark);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .auth-link-btn:hover { background: var(--surface-soft); }
   @media print {
     .auth-gate { display: none !important; }
   }
@@ -3697,19 +3712,40 @@
 
     <div id="auth-status" class="auth-status" role="status" aria-live="polite"></div>
 
-    <form id="auth-setup-form" class="auth-form" novalidate>
+    <form id="auth-login-form" class="auth-form" novalidate>
+      <div class="auth-field" id="auth-login-url-wrap">
+        <label for="auth-login-url">ลิงก์เซิร์ฟเวอร์ (Apps Script Web App URL)</label>
+        <input type="url" id="auth-login-url" name="webapp_url" autocomplete="url" spellcheck="false" autocapitalize="none" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="auth-field">
+        <label for="auth-user">ชื่อผู้ใช้ (Username)</label>
+        <input type="text" id="auth-user" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" required placeholder="เช่น thanawit">
+      </div>
+      <div class="auth-field">
+        <label for="auth-pass">รหัสผ่าน (Password)</label>
+        <div class="auth-input-wrap">
+          <input type="password" id="auth-pass" name="password" autocomplete="current-password" enterkeyhint="done" required placeholder="กรอกรหัสผ่าน">
+          <button type="button" class="auth-eye-btn" aria-label="แสดงหรือซ่อนรหัสผ่าน" onclick="toggleAuthPassword('auth-pass', this)">👁️</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-sm primary auth-submit" id="auth-login-btn">🔓 เข้าสู่ระบบ</button>
+      <button type="button" class="auth-link-btn" onclick="showAuthGate('setup')">🔑 เข้าสู่ระบบครั้งแรกด้วย CAPTURE_TOKEN</button>
+    </form>
+
+    <form id="auth-setup-form" class="auth-form is-hidden" novalidate>
       <div class="auth-field">
         <label for="auth-url">Apps Script Web App URL</label>
         <input type="url" id="auth-url" name="webapp_url" autocomplete="url" spellcheck="false" autocapitalize="none" required placeholder="https://script.google.com/macros/s/.../exec">
       </div>
       <div class="auth-field">
-        <label for="auth-token">รหัสผ่านเข้าถึง (CAPTURE_TOKEN)</label>
+        <label for="auth-token">รหัสเริ่มต้น (CAPTURE_TOKEN)</label>
         <div class="auth-input-wrap">
           <input type="password" id="auth-token" name="access_token" autocomplete="current-password" spellcheck="false" enterkeyhint="done" required placeholder="วาง Token จาก setupPrivateMode()">
           <button type="button" class="auth-eye-btn" id="auth-toggle-token" aria-label="แสดงหรือซ่อนรหัสผ่าน" onclick="toggleAuthPassword('auth-token', this)">👁️</button>
         </div>
       </div>
       <button type="submit" class="btn-sm primary auth-submit" id="auth-submit-btn">🔓 ยืนยันตัวตน &amp; เปิดใช้งาน</button>
+      <button type="button" class="auth-link-btn" onclick="showAuthGate('login')">← กลับไปเข้าสู่ระบบด้วย Username / Password</button>
     </form>
 
     <form id="auth-pin-form" class="auth-form is-hidden" novalidate>
@@ -3721,16 +3757,16 @@
         </div>
       </div>
       <button type="submit" class="btn-sm primary auth-submit">🔓 ปลดล็อกแอป</button>
-      <button type="button" class="btn-sm danger auth-submit" onclick="logoutAndWipeDevice()">🚪 สลับบัญชี / ล้างข้อมูลเครื่องนี้</button>
+      <button type="button" class="btn-sm danger auth-submit" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
     </form>
 
     <details class="auth-guide" id="auth-setup-guide">
-      <summary>วิธีตั้งค่าครั้งแรก / เชื่อมต่อเครื่องอื่น</summary>
+      <summary>⚙️ ตั้งค่าลิงก์เซิร์ฟเวอร์ / วิธีตั้งรหัสครั้งแรก</summary>
       <ol>
-        <li>เปิด Google Apps Script → วาง <code>Code.gs</code> v6.3.0 แล้วกด Save</li>
-        <li>รันฟังก์ชัน <strong><code>setupPrivateMode</code></strong> 1 ครั้ง แล้วคัดลอก <code>CAPTURE_TOKEN</code> จาก Execution Log</li>
-        <li>กด <strong>Deploy → Manage deployments → Edit → New version</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>) แล้วนำ URL + Token มากรอกด้านบน</li>
-        <li>ถ้าตั้งค่าบนเครื่องแรกแล้ว ใช้ปุ่ม <strong>🔗 คัดลอกลิงก์จับคู่อุปกรณ์</strong> ในเมนูตั้งค่าเพื่อเปิดเครื่องอื่นได้ทันที</li>
+        <li>อัปเดต <code>Code.gs</code> v6.4.0 ใน Apps Script แล้วกด <strong>Deploy → Manage deployments → Edit → New version</strong></li>
+        <li>เข้าสู่ระบบด้วย <code>CAPTURE_TOKEN</code> ครั้งแรก แล้วตั้ง <strong>Username / Password</strong> ในเมนู <strong>🛡️ ความเป็นส่วนตัว</strong> (หรือรัน <code>setupOwnerLogin()</code> ใน Apps Script)</li>
+        <li>ครั้งต่อไปจะกรอกเพียง <strong>Username + Password</strong> เท่านั้น (บราวเซอร์จำ/สแกนนิ้วกรอกให้อัตโนมัติได้)</li>
+        <li>สำหรับเครื่องอื่น กด <strong>🔗 คัดลอกลิงก์เปิดแอป</strong> จากเครื่องแรกไปเปิดแล้วล็อกอินได้ทันที</li>
       </ol>
     </details>
   </div>
@@ -3888,11 +3924,12 @@
                   <div class="mp-group-label">ความเป็นส่วนตัว &amp; การแสดงผล</div>
                   <div class="mp-grid">
                     <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSettingsDialog();">🛡️ ความเป็นส่วนตัว</button>
-                    <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();">🔒 ล็อกแอป</button>
                     <button type="button" class="btn-sm theme-btn mp-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
                       <span class="theme-to-dark" aria-hidden="true">🌙 โหมดมืด</span>
                       <span class="theme-to-light" aria-hidden="true">☀️ โหมดสว่าง</span>
                     </button>
+                    <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();">🔒 ล็อกแอป</button>
+                    <button type="button" class="btn-sm danger mp-btn" onclick="closeMascotPopup();logoutAndWipeDevice({ allDevices: false });">🚪 ออกจากระบบ</button>
                   </div>
                 </div>
               </div>
@@ -4265,7 +4302,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.19.2 • Private Workspace</span>
+        <span>Second Brain v9.20.0 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -4433,10 +4470,25 @@
   <div class="dlg-body">
     <div class="priv-box">
       <div class="priv-row">
-        <span id="priv-conn-summary">โหมดส่วนตัวพร้อมใช้งาน</span>
-        <button type="button" class="btn-sm" onclick="copyDevicePairingLink()">🔗 คัดลอกลิงก์จับคู่</button>
+        <span id="priv-login-status">บัญชีเข้าสู่ระบบ: กำลังตรวจสอบ...</span>
+        <button type="button" class="btn-sm" onclick="copyServerLink()">🔗 คัดลอกลิงก์เปิดแอป</button>
       </div>
-      <div class="priv-row">
+      <details class="settings-conn-details" id="settings-cred-details">
+        <summary>🔑 ตั้ง / เปลี่ยนชื่อผู้ใช้ &amp; รหัสผ่าน</summary>
+        <form id="settings-cred-form" class="cap-form" style="margin-top:8px;" novalidate>
+          <label class="cap-field"><span>ชื่อผู้ใช้ (Username)</span><input type="text" id="cred-username" autocomplete="username" spellcheck="false" autocapitalize="none" required placeholder="เช่น thanawit"></label>
+          <label class="cap-field is-hidden" id="cred-cur-pass-wrap"><span>รหัสผ่านเดิม</span><input type="password" id="cred-cur-pass" autocomplete="current-password" placeholder="กรอกรหัสผ่านเดิม"></label>
+          <label class="cap-field"><span>รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</span><input type="password" id="cred-new-pass" autocomplete="new-password" required placeholder="ตั้งรหัสผ่านใหม่"></label>
+          <div class="cap-actions">
+            <button type="submit" class="btn-sm primary" id="cred-save-btn">💾 บันทึกรหัสผ่านใหม่</button>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <details class="priv-box settings-conn-details" id="settings-conn-details">
+      <summary>⚙️ ตัวเลือกเสริม (PIN เครื่อง &amp; Token ขั้นสูง)</summary>
+      <div class="priv-row" style="margin-top:6px;">
         <span id="priv-pin-status">PIN เครื่องนี้: ยังไม่ได้ตั้ง</span>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button type="button" class="btn-sm" onclick="promptSetLocalPin()">🔑 ตั้ง / เปลี่ยน PIN</button>
@@ -4452,14 +4504,11 @@
           <option value="30">30 นาที</option>
         </select>
       </div>
-    </div>
-
-    <details class="priv-box settings-conn-details" id="settings-conn-details">
-      <summary>⚙️ การเชื่อมต่อ Apps Script</summary>
+      <div class="cap-sep"></div>
       <label class="cap-field"><span>Apps Script Web App URL</span><input type="url" id="cap-cfg-url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="cap-field"><span>CAPTURE_TOKEN</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัสจากฟังก์ชัน setupPrivateMode()"></label>
+      <label class="cap-field"><span>CAPTURE_TOKEN (สำรอง)</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัส Token หรือเซสชันปัจจุบัน"></label>
       <div class="cap-actions">
-        <button type="button" class="btn-sm primary" onclick="testCaptureConnection()">💾 บันทึก &amp; ทดสอบเชื่อมต่อ</button>
+        <button type="button" class="btn-sm" onclick="testCaptureConnection()">💾 บันทึก &amp; ทดสอบเชื่อมต่อ</button>
       </div>
     </details>
 
@@ -4467,7 +4516,8 @@
     <div id="marks-sync-status" style="font-size:0.72rem;color:var(--muted);">ซิงก์ติ๊กถูก &amp; หมุดข้ามเครื่องอัตโนมัติ</div>
     <div class="cap-actions">
       <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ ซิงก์ติ๊กถูกตอนนี้</button>
-      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice()">🚪 ออกจากระบบ &amp; ล้างเครื่อง</button>
+      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
+      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: true })">🚫 ออกทุกเครื่อง</button>
     </div>
   </div>
 </dialog>
@@ -5533,21 +5583,87 @@ function openSyncDialog() {
 }
 
 /* ==================== v9.18.0: QUICK CAPTURE, OFFLINE QUEUE, MARKS SYNC & DETAIL MODAL ==================== */
+const DEFAULT_API_URL = '';
+const SB_API_URL_KEY = 'sb_api_url_v1';
+const SB_AUTH_USER_KEY = 'sb_auth_user_v1';
 const SB_CAPTURE_CFG_KEY = 'sb_capture_cfg_v1';
 const SB_CAPTURE_QUEUE_KEY = 'sb_capture_queue_v1';
 let captureCfg = { url: '', token: '' };
+let authUsername = '';
 let captureQueue = [];
 let captureMode = 'note';
 let _currentDetailPrompt = '';
 
+function getSavedApiUrl() {
+  if (captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url)) return captureCfg.url.trim();
+  try {
+    const u = String(localStorage.getItem(SB_API_URL_KEY) || '').trim();
+    if (/^https:\/\/script\.google\.com\//i.test(u)) return u;
+  } catch (e) {}
+  return DEFAULT_API_URL;
+}
+
+function saveApiUrl(url) {
+  const clean = String(url || '').trim();
+  if (/^https:\/\/script\.google\.com\//i.test(clean)) {
+    try { localStorage.setItem(SB_API_URL_KEY, clean); } catch (e) {}
+    captureCfg.url = clean;
+  }
+}
+
+function getDeviceLabel() {
+  try {
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Windows/i.test(ua)) return 'Windows';
+    if (/Macintosh|Mac OS/i.test(ua)) return 'Mac';
+    return 'Web';
+  } catch (e) { return 'Web'; }
+}
+
+async function postToServerUrl(url, payload, opts = {}) {
+  const cleanUrl = String(url || '').trim();
+  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
+    throw new Error('URL เซิร์ฟเวอร์ต้องขึ้นต้นด้วย https://script.google.com/');
+  }
+  const fetchPromise = fetch(cleanUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  const res = opts.timeoutMs
+    ? await Promise.race([
+        fetchPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('หมดเวลาการเชื่อมต่อ')), opts.timeoutMs))
+      ])
+    : await fetchPromise;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  if (!json || !json.ok) {
+    throw new Error((json && json.error) || 'Apps Script คืนค่าผิดพลาด');
+  }
+  return json;
+}
+
 function loadCaptureState() {
   try {
+    const savedUrl = getSavedApiUrl();
     const rawCfg = localStorage.getItem(SB_CAPTURE_CFG_KEY);
     if (rawCfg) {
       const p = JSON.parse(rawCfg);
-      if (p && typeof p === 'object') captureCfg = { url: String(p.url || '').trim(), token: String(p.token || '').trim() };
+      if (p && typeof p === 'object') {
+        captureCfg = {
+          url: String(p.url || savedUrl || '').trim(),
+          token: String(p.token || '').trim()
+        };
+      }
+    } else if (savedUrl) {
+      captureCfg = { url: savedUrl, token: '' };
     }
+    if (captureCfg.url) saveApiUrl(captureCfg.url);
   } catch (e) {}
+  try { authUsername = String(localStorage.getItem(SB_AUTH_USER_KEY) || '').trim(); } catch (e) { authUsername = ''; }
   try {
     const rawQ = localStorage.getItem(SB_CAPTURE_QUEUE_KEY);
     if (rawQ) {
@@ -5570,11 +5686,13 @@ function openSettingsDialog() {
   if (!dlg) return;
   const urlEl = document.getElementById('cap-cfg-url');
   const tokEl = document.getElementById('cap-cfg-token');
-  if (urlEl) urlEl.value = captureCfg.url;
+  if (urlEl) urlEl.value = getSavedApiUrl() || captureCfg.url;
   if (tokEl) tokEl.value = captureCfg.token;
   refreshPrivacySettingsUi();
   const connDet = document.getElementById('settings-conn-details');
   if (connDet) connDet.open = !isCaptureConfigured();
+  const credDet = document.getElementById('settings-cred-details');
+  if (credDet && !authUsername) credDet.open = true;
   setSettingsStatus('', '');
   openAnimatedDialog(dlg, 'settings');
 }
@@ -5585,6 +5703,13 @@ function closeSettingsDialog(opts = {}) {
 
 function initSettingsDialog() {
   initDialogDismiss(document.getElementById('settings-dialog'), () => closeSettingsDialog());
+  const credForm = document.getElementById('settings-cred-form');
+  if (credForm) {
+    credForm.addEventListener('submit', e => {
+      e.preventDefault();
+      submitSetCredentials();
+    });
+  }
 }
 
 function saveCaptureCfg() {
@@ -5594,6 +5719,7 @@ function saveCaptureCfg() {
     url: urlEl ? urlEl.value.trim() : captureCfg.url,
     token: tokEl ? tokEl.value.trim() : captureCfg.token
   };
+  if (captureCfg.url) saveApiUrl(captureCfg.url);
   try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
   setSettingsStatus('ok', isCaptureConfigured() ? '✅ บันทึกการตั้งค่า Web App แล้ว' : '⚠️ ล้างค่าแล้ว — กรอก URL และ Token ให้ครบเพื่อเชื่อมต่อ Apps Script');
   showToast(isCaptureConfigured() ? '✅ บันทึกการตั้งค่าแล้ว' : '⚠️ ล้างค่าการเชื่อมต่อแล้ว', 2000);
@@ -6049,31 +6175,51 @@ function setShellLocked(locked) {
   _appUnlocked = !locked;
 }
 
-function showAuthGate(mode = 'setup', msg = '') {
+function showAuthGate(mode = 'login', msg = '') {
   setShellLocked(true);
+  const loginForm = document.getElementById('auth-login-form');
   const setupForm = document.getElementById('auth-setup-form');
   const pinForm = document.getElementById('auth-pin-form');
   const title = document.getElementById('auth-gate-title');
   const sub = document.getElementById('auth-gate-sub');
   const guide = document.getElementById('auth-setup-guide');
+  const savedUrl = getSavedApiUrl();
+  if (loginForm) loginForm.classList.add('is-hidden');
+  if (setupForm) setupForm.classList.add('is-hidden');
+  if (pinForm) pinForm.classList.add('is-hidden');
+
   if (mode === 'pin') {
-    if (setupForm) setupForm.classList.add('is-hidden');
     if (pinForm) pinForm.classList.remove('is-hidden');
     if (guide) guide.style.display = 'none';
     if (title) title.textContent = 'ปลดล็อก Second Brain';
     if (sub) sub.textContent = 'กรอกรหัส PIN ของเครื่องนี้เพื่อเข้าใช้งาน';
     setTimeout(() => document.getElementById('auth-pin-input')?.focus(), 50);
-  } else {
+  } else if (mode === 'setup') {
     if (setupForm) setupForm.classList.remove('is-hidden');
-    if (pinForm) pinForm.classList.add('is-hidden');
     if (guide) guide.style.display = '';
-    if (title) title.textContent = 'Second Brain (Private)';
-    if (sub) sub.textContent = 'พื้นที่ส่วนตัว — เฉพาะเจ้าของบัญชีเท่านั้นที่เข้าถึงข้อมูลได้';
+    if (title) title.textContent = 'เข้าสู่ระบบครั้งแรก';
+    if (sub) sub.textContent = 'เชื่อมต่อด้วย CAPTURE_TOKEN เพื่อเข้าไปตั้ง Username / Password';
     const urlEl = document.getElementById('auth-url');
-    if (urlEl && captureCfg.url) urlEl.value = captureCfg.url;
+    if (urlEl && savedUrl) urlEl.value = savedUrl;
     setTimeout(() => {
       if (urlEl && !urlEl.value) urlEl.focus();
       else document.getElementById('auth-token')?.focus();
+    }, 50);
+  } else {
+    if (loginForm) loginForm.classList.remove('is-hidden');
+    if (guide) guide.style.display = '';
+    if (title) title.textContent = 'Second Brain (Private)';
+    if (sub) sub.textContent = 'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านของคุณ';
+    const urlWrap = document.getElementById('auth-login-url-wrap');
+    const urlEl = document.getElementById('auth-login-url');
+    if (urlEl && savedUrl) urlEl.value = savedUrl;
+    if (urlWrap) urlWrap.style.display = savedUrl ? 'none' : '';
+    const userEl = document.getElementById('auth-user');
+    if (userEl && authUsername && !userEl.value) userEl.value = authUsername;
+    setTimeout(() => {
+      if (!savedUrl && urlEl && !urlEl.value) urlEl.focus();
+      else if (userEl && !userEl.value) userEl.focus();
+      else document.getElementById('auth-pass')?.focus();
     }, 50);
   }
   setAuthStatus(msg ? 'err' : '', msg);
@@ -6136,8 +6282,17 @@ function applyPrivateMetadataUi() {
 }
 
 function refreshPrivacySettingsUi() {
-  const conn = document.getElementById('priv-conn-summary');
-  if (conn) conn.textContent = isCaptureConfigured() ? '🔒 เชื่อมต่อโหมดส่วนตัวแล้ว' : '⚠️ ยังไม่ได้จับคู่ Web App';
+  const loginSt = document.getElementById('priv-login-status');
+  if (loginSt) {
+    loginSt.textContent = authUsername
+      ? `บัญชี: ${authUsername} ✅`
+      : (isCaptureConfigured() ? 'ยังไม่ได้ตั้ง Username / Password' : 'ยังไม่ได้เข้าสู่ระบบ');
+  }
+  const credUser = document.getElementById('cred-username');
+  if (credUser && authUsername && !credUser.value) credUser.value = authUsername;
+  const curWrap = document.getElementById('cred-cur-pass-wrap');
+  const isSessionTok = String(captureCfg.token || '').startsWith('sess_');
+  if (curWrap) curWrap.classList.toggle('is-hidden', !(authUsername && isSessionTok));
   const pinSt = document.getElementById('priv-pin-status');
   const rmBtn = document.getElementById('priv-pin-remove-btn');
   const has = hasLocalPin();
@@ -6201,26 +6356,36 @@ function lockAppNow() {
   showAuthGate('pin');
 }
 
-function copyDevicePairingLink() {
-  if (!isCaptureConfigured()) {
-    showToast('⚠️ กรุณาตั้งค่า URL และ Token ก่อนสร้างลิงก์จับคู่', 2600);
+function copyServerLink() {
+  const url = getSavedApiUrl();
+  if (!url) {
+    showToast('⚠️ กรุณาเชื่อมต่อเซิร์ฟเวอร์ก่อนคัดลอกลิงก์', 2600);
     return;
   }
   try {
-    const payload = JSON.stringify({ u: captureCfg.url, t: captureCfg.token });
-    const link = window.location.origin + window.location.pathname + '#pair=' + utf8ToB64Url(payload);
-    copyTextToClipboard(link, '🔗 คัดลอกลิงก์จับคู่แล้ว — เปิดในอีกเครื่องเพื่อเชื่อมต่อ (อย่าส่งให้ผู้อื่น!)');
+    const link = window.location.origin + window.location.pathname + '#server=' + utf8ToB64Url(url);
+    copyTextToClipboard(link, '🔗 คัดลอกลิงก์เปิดแอปแล้ว (ไม่มีรหัสผ่าน) — เปิดในอีกเครื่องแล้วล็อกอินด้วย Username / Password');
   } catch (e) {
-    showToast('❌ สร้างลิงก์จับคู่ไม่สำเร็จ', 2400);
+    showToast('❌ สร้างลิงก์ไม่สำเร็จ', 2400);
   }
 }
 
-function logoutAndWipeDevice() {
-  if (!window.confirm('ออกจากระบบและล้างข้อมูล Second Brain ทั้งหมดในเครื่องนี้?')) return;
+function copyDevicePairingLink() {
+  copyServerLink();
+}
+
+function wipeLocalSessionData(opts = {}) {
+  const keepApiUrl = !opts.wipeServerUrl;
+  const savedUrl = keepApiUrl ? getSavedApiUrl() : '';
   if (_marksSyncTimer) { clearTimeout(_marksSyncTimer); _marksSyncTimer = null; }
   try {
-    Object.keys(localStorage).forEach(k => { if (k.startsWith('sb_')) localStorage.removeItem(k); });
+    Object.keys(localStorage).forEach(k => {
+      if (!k.startsWith('sb_')) return;
+      if (keepApiUrl && k === SB_API_URL_KEY) return;
+      localStorage.removeItem(k);
+    });
     Object.keys(sessionStorage).forEach(k => { if (k.startsWith('sb_')) sessionStorage.removeItem(k); });
+    if (savedUrl) localStorage.setItem(SB_API_URL_KEY, savedUrl);
   } catch (e) {}
   if (window.caches && caches.keys) {
     caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
@@ -6231,13 +6396,113 @@ function logoutAndWipeDevice() {
   marksDirty = false;
   lastDataStamp = '';
   lastSyncSource = 'unknown';
-  captureCfg = { url: '', token: '' };
+  authUsername = '';
+  captureCfg = { url: savedUrl, token: '' };
   captureQueue = [];
   closeCaptureDialog({ fromHistory: true });
   closeSettingsDialog({ fromHistory: true });
   applyPrivateMetadataUi();
-  showAuthGate('setup');
-  showToast('🚪 ล้างข้อมูลออกจากเครื่องนี้เรียบร้อยแล้ว', 2600);
+}
+
+async function logoutAndWipeDevice(opts = {}) {
+  const allDevices = Boolean(opts && opts.allDevices);
+  const confirmMsg = allDevices
+    ? 'ออกจากระบบทุกเครื่องพร้อมกัน? เครื่องอื่นทั้งหมดจะต้องล็อกอินด้วยรหัสผ่านใหม่ทันที'
+    : 'ออกจากระบบและล้างข้อมูลออกจากเครื่องนี้?';
+  if (!window.confirm(confirmMsg)) return;
+  if (isCaptureConfigured()) {
+    try {
+      await postToServerUrl(captureCfg.url, { token: captureCfg.token, action: 'logout', all_devices: allDevices }, { timeoutMs: 4000 });
+    } catch (e) {}
+  }
+  wipeLocalSessionData(opts);
+  showAuthGate('login');
+  showToast(allDevices ? '🚫 ออกจากระบบทุกเครื่องเรียบร้อยแล้ว' : '🚪 ออกจากระบบและล้างข้อมูลเครื่องนี้แล้ว', 2600);
+}
+
+async function loginWithPassword(url, username, password) {
+  const cleanUrl = String(url || getSavedApiUrl() || '').trim();
+  const cleanUser = String(username || '').trim();
+  const cleanPass = String(password || '').trim();
+  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
+    throw new Error('กรุณากรอกลิงก์ Apps Script Web App URL ให้ถูกต้อง');
+  }
+  if (!cleanUser || !cleanPass) {
+    throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบ');
+  }
+  const res = await postToServerUrl(cleanUrl, {
+    action: 'login',
+    username: cleanUser,
+    password: cleanPass,
+    device_label: getDeviceLabel()
+  });
+  saveApiUrl(cleanUrl);
+  captureCfg = { url: cleanUrl, token: String(res.session_token || '').trim() };
+  authUsername = String(res.username || cleanUser).trim();
+  try {
+    localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg));
+    localStorage.setItem(SB_AUTH_USER_KEY, authUsername);
+    sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
+  } catch (e) {}
+  if (res.marks) applyMergedCloudMarks(res.marks);
+  if (res.data) {
+    DB = normalizeDbClient(res.data);
+    lastDataStamp = dataStampOf(res.data);
+    lastSyncSource = 'live';
+    try { localStorage.setItem('sb_master_data_cache', JSON.stringify(res.data)); } catch (e) {}
+  }
+  const passEl = document.getElementById('auth-pass');
+  if (passEl) passEl.value = '';
+  enterUnlockedApp({ skipInitialSync: Boolean(res.data) });
+  showToast(`✅ ยินดีต้อนรับ ${authUsername}`, 2200);
+  return true;
+}
+
+async function submitSetCredentials() {
+  if (!isCaptureConfigured()) {
+    setSettingsStatus('err', '⚠️ กรุณาเข้าสู่ระบบก่อนตั้งชื่อผู้ใช้และรหัสผ่าน');
+    return;
+  }
+  const u = String(document.getElementById('cred-username')?.value || '').trim();
+  const curPass = String(document.getElementById('cred-cur-pass')?.value || '').trim();
+  const newPass = String(document.getElementById('cred-new-pass')?.value || '').trim();
+  if (u.length < 3) {
+    setSettingsStatus('err', '⚠️ ชื่อผู้ใช้ต้องมีอย่างน้อย 3 ตัวอักษร');
+    return;
+  }
+  if (newPass.length < 6) {
+    setSettingsStatus('err', '⚠️ รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+    return;
+  }
+  const btn = document.getElementById('cred-save-btn');
+  if (btn) btn.disabled = true;
+  setSettingsStatus('ok', '⏳ กำลังบันทึกรหัสผ่านใหม่...');
+  try {
+    const res = await postToCaptureEndpoint({
+      action: 'set_credentials',
+      username: u,
+      current_password: curPass,
+      new_password: newPass,
+      device_label: getDeviceLabel()
+    });
+    if (res.session_token) {
+      captureCfg.token = String(res.session_token).trim();
+      try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
+    }
+    authUsername = String(res.username || u).trim();
+    try { localStorage.setItem(SB_AUTH_USER_KEY, authUsername); } catch (e) {}
+    const cpEl = document.getElementById('cred-cur-pass');
+    const npEl = document.getElementById('cred-new-pass');
+    if (cpEl) cpEl.value = '';
+    if (npEl) npEl.value = '';
+    refreshPrivacySettingsUi();
+    setSettingsStatus('ok', `✅ ตั้งบัญชี ${authUsername} เรียบร้อยแล้ว (เครื่องอื่นต้องล็อกอินใหม่)`);
+    showToast('✅ บันทึก Username / Password เรียบร้อย', 2400);
+  } catch (err) {
+    setSettingsStatus('err', `❌ บันทึกไม่สำเร็จ: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function verifyAndPairCredentials(url, token, opts = {}) {
@@ -6253,6 +6518,7 @@ async function verifyAndPairCredentials(url, token, opts = {}) {
   captureCfg = { url: cleanUrl, token: cleanTok };
   try {
     const res = await postToCaptureEndpoint({ action: 'get_data', known_updated: '' });
+    saveApiUrl(cleanUrl);
     try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
     if (res.marks) applyMergedCloudMarks(res.marks);
     if (res.data) {
@@ -6263,7 +6529,7 @@ async function verifyAndPairCredentials(url, token, opts = {}) {
     }
     try { sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1'); } catch (e) {}
     enterUnlockedApp({ skipInitialSync: Boolean(res.data) });
-    if (!opts.silent) showToast('✅ ยืนยันตัวตนสำเร็จ เปิดใช้งานโหมดส่วนตัวแล้ว', 2600);
+    if (!opts.silent) showToast('✅ ยืนยันตัวตนสำเร็จ — ตั้ง Username / Password ในเมนู 🛡️ ความเป็นส่วนตัว ได้เลย', 3200);
     return true;
   } catch (err) {
     captureCfg = prevCfg;
@@ -6273,6 +6539,24 @@ async function verifyAndPairCredentials(url, token, opts = {}) {
 
 async function handlePairingHash() {
   const h = String(window.location.hash || '');
+  const sm = h.match(/#server=([A-Za-z0-9\-_]+)/);
+  if (sm) {
+    const encodedUrl = sm[1];
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    try {
+      const serverUrl = b64UrlToUtf8(encodedUrl).trim();
+      if (!/^https:\/\/script\.google\.com\//i.test(serverUrl)) throw new Error('ลิงก์เซิร์ฟเวอร์ไม่ถูกต้อง');
+      saveApiUrl(serverUrl);
+      showAuthGate('login');
+      setAuthStatus('ok', '🔗 เชื่อมต่อลิงก์เซิร์ฟเวอร์แล้ว — กรอก Username / Password เพื่อเข้าสู่ระบบ');
+      return true;
+    } catch (err) {
+      showAuthGate('login', '❌ ลิงก์เปิดแอปไม่ถูกต้อง: ' + (err.message || err));
+      return false;
+    }
+  }
   const m = h.match(/#pair=([A-Za-z0-9\-_]+)/);
   if (!m) return false;
   const encoded = m[1];
@@ -6289,7 +6573,7 @@ async function handlePairingHash() {
     await verifyAndPairCredentials(parsed.u, parsed.t);
     return true;
   } catch (err) {
-    showAuthGate('setup', '❌ ลิงก์จับคู่ไม่ถูกต้องหรือหมดอายุ: ' + (err.message || err));
+    showAuthGate('login', '❌ ลิงก์จับคู่ไม่ถูกต้องหรือหมดอายุ: ' + (err.message || err));
     return false;
   } finally {
     _pairingActive = false;
@@ -6297,6 +6581,25 @@ async function handlePairingHash() {
 }
 
 function initAuthGate() {
+  const loginForm = document.getElementById('auth-login-form');
+  if (loginForm) {
+    loginForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const url = document.getElementById('auth-login-url')?.value || getSavedApiUrl();
+      const user = document.getElementById('auth-user')?.value || '';
+      const pass = document.getElementById('auth-pass')?.value || '';
+      const btn = document.getElementById('auth-login-btn');
+      if (btn) btn.disabled = true;
+      setAuthStatus('info', '⏳ กำลังตรวจสอบชื่อผู้ใช้และรหัสผ่าน...');
+      try {
+        await loginWithPassword(url, user, pass);
+      } catch (err) {
+        setAuthStatus('err', '❌ ' + (err.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
   const setupForm = document.getElementById('auth-setup-form');
   if (setupForm) {
     setupForm.addEventListener('submit', async e => {
@@ -10489,7 +10792,7 @@ function initDelegation() {
 /* ==================== DATA SYNC (Authenticated Private Drive via Apps Script) ==================== */
 async function syncData(silent) {
   if (!isAppUnlocked() || !isCaptureConfigured()) {
-    if (!silent) showAuthGate(isCaptureConfigured() ? 'pin' : 'setup');
+    if (!silent) showAuthGate(isCaptureConfigured() ? 'pin' : 'login');
     return;
   }
   const btn = document.getElementById('sync-btn');
@@ -10541,9 +10844,10 @@ async function syncData(silent) {
     }
   } catch (err) {
     const msg = String(err && err.message || err);
-    if (/Token ไม่ถูกต้อง|Unauthorized|ยังไม่ได้ตั้งค่า CAPTURE_TOKEN/i.test(msg)) {
+    if (/เซสชันหมดอายุ|Token ไม่ถูกต้อง|Unauthorized|ยังไม่ได้ตั้งค่า/i.test(msg)) {
+      wipeLocalSessionData();
       if (!silent) showToast(`🔒 ${msg}`, 4000);
-      showAuthGate('setup', `🔒 ${msg}`);
+      showAuthGate('login', `🔒 ${msg}`);
       return;
     }
     lastSyncSource = 'cache';
@@ -10865,8 +11169,8 @@ function initHistoryNavigation() {
   initTabIndicator();
   initMobileSwipe();
 
-  // Check #pair= BEFORE initHistoryNavigation() overwrites location.hash
-  const hasPairHash = /#pair=([A-Za-z0-9\-_]+)/.test(String(window.location.hash || ''));
+  // Check #server= / #pair= BEFORE initHistoryNavigation() overwrites location.hash
+  const hasPairHash = /#(?:pair|server)=([A-Za-z0-9\-_]+)/.test(String(window.location.hash || ''));
   if (hasPairHash) {
     handlePairingHash();
   }
@@ -10916,7 +11220,7 @@ function initHistoryNavigation() {
       refreshPrivacySettingsUi();
       applyPrivateMetadataUi();
     }
-    if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY) {
+    if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY || e.key === SB_AUTH_USER_KEY) {
       loadCaptureState();
       updateCaptureFabBadge();
       refreshPrivacySettingsUi();
@@ -10941,7 +11245,7 @@ function initHistoryNavigation() {
   } else if (isAppUnlocked()) {
     enterUnlockedApp();
   } else {
-    showAuthGate(isCaptureConfigured() ? 'pin' : 'setup');
+    showAuthGate(isCaptureConfigured() ? 'pin' : 'login');
   }
 })();
 </script>
