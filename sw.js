@@ -1,5 +1,4 @@
-const CACHE_NAME = 'second-brain-v9.18.0';
-const DATA_CACHE_KEY = './00_MASTER_DATA.json';
+const CACHE_NAME = 'second-brain-v9.19.0';
 const ASSETS = [
   './',
   './index.html',
@@ -40,21 +39,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // JSON data: Network-First with cache write so offline fallback works
-  if (url.pathname.endsWith('00_MASTER_DATA.json')) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).then(res => {
-        if (res && res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(DATA_CACHE_KEY, clone)).catch(() => {});
-        }
-        return res;
-      }).catch(() =>
-        caches.match(DATA_CACHE_KEY).then(r => r || caches.match(event.request, { ignoreSearch: true }))
-      )
-    );
-    return;
-  }
+  // Never cache private JSON data in Service Worker Cache Storage
+  if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) return;
 
   // Navigation / HTML: Network-First with fallback to cached index.html
   if (event.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {

@@ -133,8 +133,8 @@ function makeEnv({
 }) {
   const INDEX_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';
   const WEEKLY_FOLDER = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';
-  const calls = { docsGet: [], fetch: [], yahooFetch: [], sleeps: [], logs: [], puts: [], emails: [], triggers: [] };
-  const store = Object.assign({ GITHUB_TOKEN: 'test-token' }, props);
+  const calls = { docsGet: [], fetch: [], yahooFetch: [], sleeps: [], logs: [], puts: [], deletes: [], driveWrites: [], emails: [], triggers: [] };
+  const store = Object.assign({ GITHUB_TOKEN: 'test-token', SYNC_TARGET_MODE: 'github_legacy' }, props);
   let remoteSha = 'sha-1';
   let fetchCount = 0;
   let createdSeq = 0;
@@ -142,6 +142,7 @@ function makeEnv({
 
   const folders = { [INDEX_ID]: [], [WEEKLY_FOLDER]: [] };
   const makeFile = (id, name, updated, content, parentId) => {
+    let fileContent = String(content == null ? '' : content);
     const f = {
       _parent: parentId || null,
       getId: () => id,
@@ -149,7 +150,12 @@ function makeEnv({
       getUrl: () => 'https://docs.google.com/document/d/' + id + '/edit',
       isTrashed: () => false,
       getLastUpdated: () => new Date(updated),
-      getBlob: () => ({ getDataAsString: () => content }),
+      getBlob: () => ({ getDataAsString: () => fileContent }),
+      setContent: next => {
+        fileContent = String(next == null ? '' : next);
+        calls.driveWrites.push({ id, name, content: fileContent, mode: 'update' });
+        return f;
+      },
       moveTo: targetFolder => {
         if (f._parent && folders[f._parent]) {
           folders[f._parent] = folders[f._parent].filter(x => x.getId() !== id);
@@ -222,7 +228,16 @@ function makeEnv({
         if (!files[id]) throw new Error('Drive mock: unknown file ' + id);
         return files[id];
       },
-      getFolderById: id => ({ getId: () => id }),
+      getFolderById: id => ({
+        getId: () => id,
+        createFile: (name, content, mimeType) => {
+          const nid = 'drive-created-' + (++createdSeq);
+          const f = makeFile(nid, name, new Date().toISOString(), content, id);
+          files[nid] = f;
+          calls.driveWrites.push({ id: nid, name, content: String(content), mimeType, mode: 'create' });
+          return f;
+        }
+      }),
       searchFiles: q => {
         const pm = String(q || '').match(/'([^']+)'\s+in\s+parents/);
         const folderId = pm ? pm[1] : null;
@@ -378,6 +393,11 @@ function makeEnv({
           remoteSha = 'sha-' + (calls.puts.length + 1);
           return response(200, { commit: { sha: 'commit-' + calls.puts.length } });
         }
+        if (opts.method === 'delete') {
+          const body = JSON.parse(opts.payload);
+          calls.deletes.push(body);
+          return response(200, { commit: { sha: 'del-commit-' + calls.deletes.length } });
+        }
         return response(404, { message: 'mock: unhandled ' + url });
       }
     },
@@ -494,12 +514,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.2-AutoSync-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.3-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.2.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.3.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -554,9 +574,12 @@ test('lock busy → skipped without touching documents', () => {
   assert.strictEqual(env.calls.docsGet.length, 0);
 });
 
-test('doGet defaults to cheap status endpoint', () => {
-  const env = makeEnv({ docs: {}, base: syntheticBase(), weeklyFile, props: { LAST_SYNC_STATUS: '{"status":"ok","at":"x"}' } });
-  const out = env.sandbox.doGet({ parameter: {} });
+test('doGet requires token and defaults to cheap status endpoint', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), weeklyFile, props: { CAPTURE_TOKEN: 'secret-tok', LAST_SYNC_STATUS: '{"status":"ok","at":"x"}' } });
+  const unauth = JSON.parse(env.sandbox.doGet({ parameter: {} }).body);
+  assert.strictEqual(unauth.ok, false);
+  assert.match(unauth.error, /Unauthorized/);
+  const out = env.sandbox.doGet({ parameter: { token: 'secret-tok' } });
   assert.deepStrictEqual(JSON.parse(out.body), { status: 'ok', at: 'x' });
   assert.strictEqual(env.calls.docsGet.length, 0);
 });
@@ -1036,7 +1059,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.2.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.3.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1172,7 +1195,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.2.0');
+  assert.strictEqual(ping.version, '6.3.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1340,6 +1363,137 @@ test('v6.2.0: updating 00_MASTER_DATA_BASE.json lastUpdated invalidates signatur
   assert.strictEqual(status.status, 'ok');
   assert.strictEqual(env.calls.puts.length, 2);
   assert.ok(env.store.LAST_SYNCED_SIGNATURE.includes('base:2026-12-31T16:00:00.000Z'));
+});
+
+test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, adds metadata.links, updates in place, and falls back to remote GitHub once', () => {
+  const remoteHistory = [
+    { captured: '2026-12-01', source_file: 'archived.pdf', origin: 'lecture', topic: 'old', processed: 'Y', links_to: 'Ref', doc_url: 'https://drive.google.com/file/d/ARCH1/view' }
+  ];
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    remoteJson: { note_inbox: remoteHistory },
+    weeklyFile,
+    props: { SYNC_TARGET_MODE: '' } // default -> private_drive
+  });
+  const st1 = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(st1.status, 'ok');
+  assert.strictEqual(st1.target, 'private_drive');
+  assert.strictEqual(env.calls.puts.length, 0, 'must NOT push data to public GitHub');
+  assert.strictEqual(env.calls.driveWrites.length, 1);
+  assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
+  const saved1 = JSON.parse(env.calls.driveWrites[0].content);
+  assert.strictEqual(saved1.metadata.schema_version, '6.3-Private-PWA');
+  assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
+  assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
+
+  // Second run updates existing Drive file in place
+  const st2 = env.sandbox.forceSyncNow();
+  assert.strictEqual(st2.status, 'ok');
+  assert.strictEqual(env.calls.puts.length, 0);
+  assert.strictEqual(env.calls.driveWrites.length, 2);
+  assert.strictEqual(env.calls.driveWrites[1].mode, 'update');
+  assert.strictEqual(env.calls.driveWrites[1].id, env.calls.driveWrites[0].id);
+});
+
+test('v6.3.0: doPost get_data returns full payload, honors known_updated, and merges incoming marks', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'priv-tok', SYNC_TARGET_MODE: 'private_drive' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // First fetch auto-syncs into Drive if missing and merges marks
+  const r1 = post({
+    token: 'priv-tok',
+    action: 'get_data',
+    known_updated: '',
+    marks: { done: { 'mail:abc': 1798700000000 }, done_del: {}, pins: { 'stock:GOOGL': 1798700000000 }, pins_del: {} }
+  });
+  assert.strictEqual(r1.ok, true);
+  assert.strictEqual(r1.unchanged, false);
+  assert.ok(r1.data && r1.data.brief_log.length > 0);
+  assert.strictEqual(r1.marks.done['mail:abc'], 1798700000000);
+  assert.strictEqual(r1.marks.pins['stock:GOOGL'], 1798700000000);
+  assert.strictEqual(env.calls.puts.length, 0);
+
+  // Second fetch with matching known_updated returns unchanged: true
+  const r2 = post({ token: 'priv-tok', action: 'get_data', known_updated: r1.last_updated });
+  assert.strictEqual(r2.ok, true);
+  assert.strictEqual(r2.unchanged, true);
+  assert.strictEqual(r2.data, undefined);
+  assert.strictEqual(r2.marks.done['mail:abc'], 1798700000000);
+});
+
+test('v6.3.0: doPost sync_marks LWW tombstones resolve check, uncheck, re-check, and pins across devices', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), props: { CAPTURE_TOKEN: 'tok-lww' } });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+  const t1 = 1798700001000;
+  const t2 = 1798700002000;
+  const t3 = 1798700003000;
+
+  // Device A checks mail:10 at t1 and pins stock:NVDA at t1
+  const a1 = post({ token: 'tok-lww', action: 'sync_marks', mode: 'merge', done: { 'mail:10': t1 }, done_del: {}, pins: { 'stock:NVDA': t1 }, pins_del: {} });
+  assert.strictEqual(a1.marks.done['mail:10'], t1);
+  assert.strictEqual(a1.marks.pins['stock:NVDA'], t1);
+
+  // Device B unchecks mail:10 at t2 (> t1) and unpins stock:NVDA at t2
+  const b1 = post({ token: 'tok-lww', action: 'sync_marks', mode: 'merge', done: {}, done_del: { 'mail:10': t2 }, pins: {}, pins_del: { 'stock:NVDA': t2 } });
+  assert.strictEqual(b1.marks.done['mail:10'], undefined, 'newer tombstone must remove done mark');
+  assert.strictEqual(b1.marks.done_del['mail:10'], t2);
+  assert.strictEqual(b1.marks.pins['stock:NVDA'], undefined, 'newer tombstone must remove pin');
+
+  // Stale Device A re-sends old check at t1 (< t2) -> must NOT resurrect!
+  const a2 = post({ token: 'tok-lww', action: 'sync_marks', mode: 'merge', done: { 'mail:10': t1 }, done_del: {}, pins: { 'stock:NVDA': t1 }, pins_del: {} });
+  assert.strictEqual(a2.marks.done['mail:10'], undefined, 'stale check must not override newer uncheck');
+  assert.strictEqual(a2.marks.pins['stock:NVDA'], undefined, 'stale pin must not override newer unpin');
+
+  // Device B checks mail:10 again at t3 (> t2) -> must resurrect!
+  const b2 = post({ token: 'tok-lww', action: 'sync_marks', mode: 'merge', done: { 'mail:10': t3 }, done_del: {}, pins: {}, pins_del: {} });
+  assert.strictEqual(b2.marks.done['mail:10'], t3, 'newer check must override older tombstone');
+  assert.strictEqual(b2.marks.done_del['mail:10'], undefined);
+});
+
+test('v6.3.0: brute-force rate limiting locks out after 10 wrong token attempts', () => {
+  const env = makeEnv({ docs: {}, base: syntheticBase(), props: { CAPTURE_TOKEN: 'real-secret' } });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+  for (let i = 0; i < 9; i++) {
+    const res = post({ token: 'bad-' + i, action: 'ping' });
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(res.rate_limited, false);
+  }
+  const tenth = post({ token: 'bad-9', action: 'ping' });
+  assert.strictEqual(tenth.ok, false);
+  assert.strictEqual(tenth.rate_limited, true);
+  // Even real token is blocked during lockout window
+  const blocked = post({ token: 'real-secret', action: 'ping' });
+  assert.strictEqual(blocked.ok, false);
+  assert.strictEqual(blocked.rate_limited, true);
+  // After lockout expires, valid token succeeds and resets tracker
+  const tr = JSON.parse(env.store.AUTH_FAIL_TRACKER);
+  tr.lockedUntil = Date.now() - 1000;
+  env.store.AUTH_FAIL_TRACKER = JSON.stringify(tr);
+  const okRes = post({ token: 'real-secret', action: 'ping' });
+  assert.strictEqual(okRes.ok, true);
+  assert.strictEqual(env.store.AUTH_FAIL_TRACKER, undefined);
+});
+
+test('v6.3.0: setupPrivateMode generates token, sets private_drive, writes Drive live JSON, and deletes public GitHub file', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile
+  });
+  const res = env.sandbox.setupPrivateMode();
+  assert.strictEqual(res.ok, true);
+  assert.ok(res.token && res.token.length >= 32);
+  assert.strictEqual(env.store.SYNC_TARGET_MODE, 'private_drive');
+  assert.strictEqual(env.calls.driveWrites.length, 1);
+  assert.strictEqual(env.calls.puts.length, 0);
+  assert.strictEqual(env.calls.deletes.length, 1);
+  assert.strictEqual(res.github_cleanup.deleted, true);
 });
 
 if (process.env.FIXTURE_DIR) {

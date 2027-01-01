@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#0f4c81",
-  "description": "Personal Knowledge & Clinical Management System — นพ.ธนวิชญ์",
+  "description": "Personal Knowledge & Workspace Dashboard",
   "icons": [
     {
       "src": "./icon-192.png",

@@ -1,21 +1,21 @@
-# Second Brain WebApp (GitHub-Native JSON Architecture)
+# Second Brain WebApp (Private Drive + Authenticated PWA v9.19.0)
 
-ระบบฐานข้อมูลกลางและแดชบอร์ดส่วนบุคคลสำหรับ นพ.ธนวิชญ์
-เปลี่ยนผ่านสู่สถาปัตยกรรม **GitHub-Native Static JSON over CDN** เต็มรูปแบบ
+ระบบฐานข้อมูลกลางและแดชบอร์ดส่วนบุคคลแบบ **Private Owner-Only**
 
-## คุณสมบัติเด่น (Features):
-- ⚡ **ความเร็วระดับเสี้ยววินาที:** โหลดและซิงก์ข้อมูลตรงจาก `./00_MASTER_DATA.json` ในเวลาไม่ถึง 0.1 วินาที (เร็วกว่าเดิม 100 เท่า)
-- 🛡️ **หมดปัญหาการเชื่อมต่อ:** ตัดปัญหา CORS, ปัญหา Google Apps Script Timeout, และปัญหาหลายบัญชี Google ตีกันในเบราว์เซอร์มือถือ
-- 📱 **รองรับ PWA 100%:** เปิดใช้งานได้ทั้งบน Desktop, iPad, iPhone, Android พร้อมโหมด Offline
-- 📋 **ข้อมูลครบถ้วนทุกมิติ:**
-  - 🩺 คลินิก: ข้อมูลสรุปสะสม 40+ วัน, ตารางสัปดาห์นี้ W45, สรุปประเด็น 3x3
-  - 🚀 ระบบ: กระดานติดตาม 7 โครงการพัฒนาระบบปฐมภูมิ
-  - 📈 หุ้น: 16 หุ้น Deep Dive + 16 หุ้น Watchlist
-  - 📧 เมล: สรุปและแจ้งเตือนอีเมลประจำวัน พร้อมลิงก์ตรงสู่ Gmail
-  - 📝 โน้ต: กล่องสืบค้นโน้ต 726+ ไฟล์แบบ Instant Search
+## คุณสมบัติเด่น (Features)
+- 🔒 **ความเป็นส่วนตัวสูงสุด (Owner-Only):** ข้อมูลจริงถูกย้ายออกจาก GitHub สาธารณะไปเก็บใน **Private Google Drive** (`00_MASTER_DATA_LIVE.json` เฉพาะบัญชีเจ้าของ) เสิร์ฟผ่าน Google Apps Script Web App ที่ยืนยันตัวตนด้วย `CAPTURE_TOKEN` (constant-time + rate limit) พร้อมหน้าจอล็อกแอป, PIN เครื่อง (PBKDF2 SHA-256), ล็อกอัตโนมัติ และ `noindex` / `robots.txt`
+- ☁️ **ซิงก์ข้ามเครื่องอัตโนมัติ (LWW Tombstones):** กดติ๊กถูกอีเมล ยกเลิกติ๊ก หรือปักหมุดที่เครื่องไหน จะซิงก์ไปทุกเครื่องอัตโนมัติ พร้อมระบบจับคู่อุปกรณ์แบบ 1-tap pairing link (`#pair=...`)
+- 🩺 **คลินิก:** วิเคราะห์ภาระงานห้องตรวจรวม **เช้า–บ่าย** จัดอันดับตามยอดผู้ป่วยรวม แตะเพื่อกรองได้ทั้งคาบเช้า–บ่าย, Heatmap, ตารางสัปดาห์ และ 3x3 Summary
+- 🚀 **ระบบ / หุ้น / Watchlist / เมล / โน้ต:** ครบทุกมิติ พร้อม Quick Capture และอัปเดตราคาสินทรัพย์อัตโนมัติเวลา 04:00 น.
 
-## วิธีนำขึ้น GitHub Pages:
-1. แตกไฟล์ ZIP นี้ลงในโฟลเดอร์ Repository `second_brain` บนเครื่องของคุณ
-2. อัปโหลด (Commit & Push) ไฟล์ทั้งหมดขึ้น Branch `main`
-3. ไปที่ GitHub Repository > **Settings** > **Pages** ตรวจสอบว่า Source เป็น `Deploy from a branch` (Branch: `main`, Folder: `/ (root)`)
-4. เปิดแดชบอร์ดผ่าน GitHub Pages ของคุณได้ทันที!
+## การตั้งค่าใช้งานครั้งแรก
+ดูขั้นตอนครบถ้วนใน [SYNC_SETUP.md](SYNC_SETUP.md) (หัวข้อ **5. อัปเกรดเป็น v6.3.0 / v9.19.0**):
+1. วาง `Code.gs` v6.3.0 ลงใน Google Apps Script แล้วกด Save
+2. รันฟังก์ชัน **`setupPrivateMode`** 1 ครั้ง แล้วคัดลอก `CAPTURE_TOKEN`
+3. Deploy Web App เวอร์ชันใหม่ (`Execute as: Me`, `Who has access: Anyone`)
+4. กรอก **Web App URL** + **`CAPTURE_TOKEN`** บนหน้าล็อกแอป แล้วใช้ปุ่ม **`🔗 คัดลอกลิงก์จับคู่`** สำหรับอุปกรณ์อื่น
+
+## ทดสอบ Offline
+```bash
+node tests/sync.test.js
+```

@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>try{var m=document.querySelector('meta[name="color-scheme"]');var s=localStorage.getItem('color-scheme');if(m&&(s==='light'||s==='dark'))m.content=s;}catch(e){}</script>
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#0f4c81" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
-<title>Second Brain — นพ.ธนวิชญ์ (FM Sukhothai)</title>
+<title>Second Brain — Private Workspace</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3450,9 +3451,257 @@
     th, td { border-color: #cbd5e1 !important; color: #0f172a !important; }
     .tab-panel:not(.active) { display: none !important; }
   }
+  /* ==================== v9.19.0: OWNER LOCK GATE & PRIVACY ==================== */
+  body.is-locked #app-shell,
+  body.is-locked #capture-fab,
+  body.is-locked #scroll-top-btn,
+  body.is-locked .ptr-indicator {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .auth-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+    background: radial-gradient(circle at top left, rgba(215, 239, 254, 0.96), rgba(235, 247, 253, 0.98) 52%, rgba(236, 250, 244, 0.98));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    overflow-y: auto;
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .auth-gate {
+    background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.98), rgba(11, 18, 32, 0.99));
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .auth-gate {
+      background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.98), rgba(11, 18, 32, 0.99));
+    }
+  }
+  .auth-gate.is-hidden { display: none !important; }
+  .auth-card {
+    width: min(420px, 100%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 24px 20px 20px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .auth-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .auth-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    font-size: 1.45rem;
+    background: var(--primary-grad);
+    color: #fff;
+    flex-shrink: 0;
+    box-shadow: 0 8px 20px rgba(15, 76, 129, 0.25);
+  }
+  .auth-head h2 {
+    margin: 0;
+    font-size: 1.08rem;
+    color: var(--text);
+  }
+  .auth-head p {
+    margin: 3px 0 0;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .auth-form.is-hidden { display: none; }
+  .auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .auth-field label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-body);
+  }
+  .auth-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .auth-field input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.16s, box-shadow 0.16s;
+  }
+  .auth-input-wrap input { padding-right: 44px; }
+  .auth-field input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+  }
+  .auth-eye-btn {
+    position: absolute;
+    right: 6px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 0.92rem;
+    line-height: 1;
+  }
+  .auth-eye-btn:hover { color: var(--text); background: var(--hover-bg, rgba(148,163,184,0.14)); }
+  .auth-submit {
+    width: 100%;
+    justify-content: center;
+    padding: 11px 14px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    border-radius: 12px;
+  }
+  .auth-status {
+    display: none;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 0.77rem;
+    line-height: 1.45;
+  }
+  .auth-status.is-show { display: block; }
+  .auth-status.is-err { background: var(--sync-off-bg); color: var(--sync-off-fg); border: 1px solid rgba(220, 38, 38, 0.3); }
+  .auth-status.is-ok { background: rgba(16, 185, 129, 0.12); color: var(--sync-fresh-fg); border: 1px solid rgba(16, 185, 129, 0.3); }
+  .auth-status.is-info { background: var(--surface-soft); color: var(--text-body); border: 1px solid var(--border); }
+  .auth-guide {
+    border-top: 1px solid var(--border-soft);
+    padding-top: 10px;
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+  .auth-guide summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--text-body);
+  }
+  .auth-guide ol {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.45;
+  }
+  .priv-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+  }
+  .priv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    color: var(--text-body);
+  }
+  .priv-row select {
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.74rem;
+  }
+  .btn-sm.danger {
+    color: var(--sync-off-fg);
+    border-color: rgba(220, 38, 38, 0.35);
+    background: var(--sync-off-bg);
+  }
+  .btn-sm.danger:hover { filter: brightness(0.97); }
+  .trend-row-room {
+    grid-template-columns: minmax(98px, 1.15fr) minmax(56px, 1.35fr) auto;
+  }
+  @media print {
+    .auth-gate { display: none !important; }
+  }
 </style>
 </head>
-<body class="mode-mobile">
+<body class="mode-mobile is-locked">
+
+<div id="auth-gate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="auth-badge" aria-hidden="true">🔒</div>
+      <div>
+        <h2 id="auth-gate-title">Second Brain (Private)</h2>
+        <p id="auth-gate-sub">พื้นที่ส่วนตัว — เฉพาะเจ้าของบัญชีเท่านั้นที่เข้าถึงข้อมูลได้</p>
+      </div>
+    </div>
+
+    <div id="auth-status" class="auth-status" role="status" aria-live="polite"></div>
+
+    <form id="auth-setup-form" class="auth-form" novalidate>
+      <div class="auth-field">
+        <label for="auth-url">Apps Script Web App URL</label>
+        <input type="url" id="auth-url" name="webapp_url" autocomplete="url" spellcheck="false" autocapitalize="none" required placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="auth-field">
+        <label for="auth-token">รหัสผ่านเข้าถึง (CAPTURE_TOKEN)</label>
+        <div class="auth-input-wrap">
+          <input type="password" id="auth-token" name="access_token" autocomplete="current-password" spellcheck="false" enterkeyhint="done" required placeholder="วาง Token จาก setupPrivateMode()">
+          <button type="button" class="auth-eye-btn" id="auth-toggle-token" aria-label="แสดงหรือซ่อนรหัสผ่าน" onclick="toggleAuthPassword('auth-token', this)">👁️</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-sm primary auth-submit" id="auth-submit-btn">🔓 ยืนยันตัวตน &amp; เปิดใช้งาน</button>
+    </form>
+
+    <form id="auth-pin-form" class="auth-form is-hidden" novalidate>
+      <div class="auth-field">
+        <label for="auth-pin-input">รหัส PIN ปลดล็อกเครื่องนี้</label>
+        <div class="auth-input-wrap">
+          <input type="password" id="auth-pin-input" name="app_pin" inputmode="numeric" autocomplete="current-password" enterkeyhint="done" required placeholder="กรอกรหัส PIN 4–8 หลัก">
+          <button type="button" class="auth-eye-btn" aria-label="แสดงหรือซ่อน PIN" onclick="toggleAuthPassword('auth-pin-input', this)">👁️</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-sm primary auth-submit">🔓 ปลดล็อกแอป</button>
+      <button type="button" class="btn-sm danger auth-submit" onclick="logoutAndWipeDevice()">🚪 สลับบัญชี / ล้างข้อมูลเครื่องนี้</button>
+    </form>
+
+    <details class="auth-guide" id="auth-setup-guide">
+      <summary>วิธีตั้งค่าครั้งแรก / เชื่อมต่อเครื่องอื่น</summary>
+      <ol>
+        <li>เปิด Google Apps Script → วาง <code>Code.gs</code> v6.3.0 แล้วกด Save</li>
+        <li>รันฟังก์ชัน <strong><code>setupPrivateMode</code></strong> 1 ครั้ง แล้วคัดลอก <code>CAPTURE_TOKEN</code> จาก Execution Log</li>
+        <li>กด <strong>Deploy → Manage deployments → Edit → New version</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>) แล้วนำ URL + Token มากรอกด้านบน</li>
+        <li>ถ้าตั้งค่าบนเครื่องแรกแล้ว ใช้ปุ่ม <strong>🔗 คัดลอกลิงก์จับคู่อุปกรณ์</strong> ในเมนูตั้งค่าเพื่อเปิดเครื่องอื่นได้ทันที</li>
+      </ol>
+    </details>
+  </div>
+</div>
 
 <div class="bg-stage" id="bg-stage" aria-hidden="true">
   <div class="bg-layer bg-current" id="bg-current"></div>
@@ -3466,7 +3715,7 @@
   </div>
 </div>
 
-<div class="app-shell">
+<div class="app-shell" id="app-shell" inert aria-hidden="true">
   <!-- DESKTOP LEFT SIDEBAR -->
   <aside class="sidebar">
     <div>
@@ -3562,7 +3811,7 @@
             </div>
             <div class="hero-bubble-stack">
               <div class="hero-bubble">
-                <h1>สวัสดีค่ะ หมอธนวิชญ์ ✨</h1>
+                <h1 id="hero-greeting">Second Brain ✨</h1>
                 <div class="hero-meta-row">
                   <span class="hero-meta-pill" id="live-date">📅 -</span>
                   <span class="hero-meta-pill" id="live-time">🕒 -</span>
@@ -3592,11 +3841,11 @@
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">ทางลัดด่วน</div>
                   <div class="mp-links-grid">
-                    <a class="mp-link-tile sky" href="https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="โฟลเดอร์ Weekly Work" aria-label="โฟลเดอร์ Weekly Work">
+                    <a class="mp-link-tile sky is-hidden" id="mp-link-weekly" href="#" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="โฟลเดอร์ Weekly Work" aria-label="โฟลเดอร์ Weekly Work">
                       <span class="mp-link-ico" aria-hidden="true">📅</span>
                       <span class="mp-link-lbl">Weekly</span>
                     </a>
-                    <a class="mp-link-tile amber" href="https://docs.google.com/document/d/1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8/edit" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="00_MASTER_LOG_DB">
+                    <a class="mp-link-tile amber is-hidden" id="mp-link-master" href="#" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="00_MASTER_LOG_DB">
                       <span class="mp-link-ico" aria-hidden="true">🗄️</span>
                       <span class="mp-link-lbl">Master Log</span>
                     </a>
@@ -3607,8 +3856,10 @@
                   </div>
                 </div>
                 <div class="mp-group mp-group-sep">
-                  <div class="mp-group-label">การแสดงผล</div>
+                  <div class="mp-group-label">ความเป็นส่วนตัว &amp; การแสดงผล</div>
                   <div class="mp-grid">
+                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openCaptureDialog('settings');">🛡️ ความเป็นส่วนตัว</button>
+                    <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();">🔒 ล็อกแอป</button>
                     <button type="button" class="btn-sm mp-btn" id="view-btn" onclick="cycleViewMode()">⚡ Auto</button>
                     <button type="button" class="btn-sm theme-btn mp-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
                       <span class="theme-to-dark" aria-hidden="true">🌙 โหมดมืด</span>
@@ -3656,7 +3907,7 @@
               <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
                 <button type="button" class="btn-sm" id="weekly-view-btn" onclick="toggleWeeklyView()">📋 รายการ</button>
                 <button type="button" class="btn-sm" id="toggle-all-btn" aria-expanded="false" onclick="toggleAllWeekly()" style="display:none;">📖 ขยายทั้งหมด</button>
-                <a class="btn-sm primary" id="weekly-doc-link" href="https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>
+                <a class="btn-sm primary is-hidden" id="weekly-doc-link" href="#" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>
               </div>
             </div>
             <div class="wk-chart-wrap" id="weekly-chart"></div>
@@ -3947,7 +4198,7 @@
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="note-count" aria-live="polite">0 รายการ</span>
                 <button type="button" class="btn-sm filter-toggle-btn" id="note-filter-btn" aria-expanded="false" aria-controls="note-filter-drawer" onclick="toggleFilterDrawer('note')">🔍 กรอง/เรียง</button>
-                <a class="btn-sm primary" href="https://drive.google.com/drive/folders/18ZAUf5D_Zww3smFVIooLC54rP4iKauWL" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
+                <a class="btn-sm primary is-hidden" id="note-drive-link" href="#" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
               </div>
             </div>
             <div class="active-filter-strip" id="note-active-strip"></div>
@@ -3986,7 +4237,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.18.0 • Pastel Healthcare UI</span>
+        <span>Second Brain v9.19.0 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -4144,19 +4395,45 @@
     </div>
 
     <div id="cap-pane-settings" class="cap-form is-hidden">
-      <p class="cap-hint">เชื่อมต่อกับ Google Apps Script Web App (<code>Code.gs</code> v6.2.0) เพื่อบันทึกกลับเข้า <code>00_MASTER_LOG_DB</code>, สั่งอัปเดตราคาทันที และซิงก์หมุด/ติ๊กเสร็จข้ามเครื่อง</p>
+      <p class="cap-hint">เชื่อมต่อกับ Google Apps Script Web App (<code>Code.gs</code> v6.3.0) ในโหมดส่วนตัว — ข้อมูลเก็บเฉพาะใน Private Google Drive และซิงก์หมุด/ติ๊กเสร็จข้ามเครื่องอัตโนมัติ</p>
       <label class="cap-field"><span>Apps Script Web App URL</span><input type="url" id="cap-cfg-url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="cap-field"><span>CAPTURE_TOKEN</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัสจากฟังก์ชัน setupCaptureToken()"></label>
+      <label class="cap-field"><span>CAPTURE_TOKEN</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัสจากฟังก์ชัน setupPrivateMode()"></label>
       <div class="cap-actions">
         <button type="button" class="btn-sm primary" onclick="saveCaptureCfg()">💾 บันทึก</button>
         <button type="button" class="btn-sm" onclick="testCaptureConnection()">🧪 ทดสอบเชื่อมต่อ</button>
-        <button type="button" class="btn-sm" onclick="triggerRemotePriceRefresh()">📈 อัปเดตราคาตอนนี้</button>
+        <button type="button" class="btn-sm" onclick="triggerRemotePriceRefresh()">📈 อัปเดตราคา</button>
       </div>
       <div class="cap-sep"></div>
-      <div style="font-size:0.74rem;font-weight:700;color:var(--text-body);">☁️ ซิงก์หมุดปัก &amp; รายการติ๊กเสร็จข้ามเครื่อง</div>
+      <div class="priv-box">
+        <div style="font-size:0.75rem;font-weight:800;color:var(--text);">🛡️ ความเป็นส่วนตัว &amp; การจับคู่อุปกรณ์</div>
+        <div class="priv-row">
+          <span id="priv-conn-summary">โหมดส่วนตัวพร้อมใช้งาน</span>
+          <button type="button" class="btn-sm" onclick="copyDevicePairingLink()">🔗 คัดลอกลิงก์จับคู่</button>
+        </div>
+        <div class="priv-row">
+          <span id="priv-pin-status">PIN เครื่องนี้: ยังไม่ได้ตั้ง</span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" onclick="promptSetLocalPin()">🔑 ตั้ง / เปลี่ยน PIN</button>
+            <button type="button" class="btn-sm is-hidden" id="priv-pin-remove-btn" onclick="removeLocalPin()">ลบ PIN</button>
+          </div>
+        </div>
+        <div class="priv-row">
+          <label for="priv-autolock-select">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน</label>
+          <select id="priv-autolock-select" onchange="setAutoLockMinutes(this.value)">
+            <option value="0">ปิด</option>
+            <option value="5">5 นาที</option>
+            <option value="15">15 นาที</option>
+            <option value="30">30 นาที</option>
+          </select>
+        </div>
+      </div>
+      <div class="cap-sep"></div>
+      <div style="font-size:0.74rem;font-weight:700;color:var(--text-body);">☁️ ซิงก์หมุดปัก &amp; รายการติ๊กเสร็จข้ามเครื่อง (Auto-sync เปิดอยู่)</div>
+      <div id="marks-sync-status" style="font-size:0.71rem;color:var(--muted);">ซิงก์อัตโนมัติทุกครั้งที่กดติ๊ก/ปักหมุด และเมื่อเปิดแอป</div>
       <div class="cap-actions">
         <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ รวมข้อมูล (Merge)</button>
         <button type="button" class="btn-sm" onclick="syncMarksWithCloud('pull')">⬇️ ดึงจาก Cloud</button>
+        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice()">🚪 ออกจากระบบ &amp; ล้างเครื่อง</button>
       </div>
     </div>
   </div>
@@ -4188,10 +4465,29 @@ function parseHashTab() {
 }
 
 const SB_DONE_KEY = 'sb_done_items_v1';
+const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
+const SB_PIN_DEL_KEY = 'sb_pin_del_v1';
+const SB_MARKS_DIRTY_KEY = 'sb_marks_dirty_v1';
+const SB_LOCAL_PIN_KEY = 'sb_local_pin_v1';
+const SB_PIN_UNLOCKED_KEY = 'sb_pin_unlocked_v1';
+const SB_AUTOLOCK_MIN_KEY = 'sb_autolock_min_v1';
 const SB_SYS_VIEW_KEY = 'sb_sys_view_v1';
+const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
+const MARKS_MAX_TOMBSTONES = 300;
 let doneMap = {};
+let doneDelMap = {};
 let pinMap = {};
+let pinDelMap = {};
+let marksDirty = false;
+let marksMutSeq = 0;
+let _marksSyncTimer = null;
+let _marksSyncInFlight = false;
+let _lastMarksPullAt = 0;
+let _lastActivityAt = Date.now();
+let _autoLockTimer = null;
+let _appUnlocked = false;
+let _pairingActive = false;
 let todayShowDone = false;
 let cmdScope = 'all';
 let cmdActiveIdx = 0;
@@ -4436,35 +4732,141 @@ function clearOverlayHistory(name, opts = {}) {
   }
 }
 
-/* ==================== LOCAL CHECKOFF & PIN STORE ==================== */
+/* ==================== LOCAL CHECKOFF & PIN STORE (LWW + Tombstones) ==================== */
+function sanitizeMarkObj(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  Object.keys(obj).forEach(k => {
+    const n = Number(obj[k]);
+    if (k && Number.isFinite(n) && n > 0) out[k] = n;
+  });
+  return out;
+}
+
+function capClientTombstones(delObj) {
+  const keys = Object.keys(delObj);
+  if (keys.length <= MARKS_MAX_TOMBSTONES) return delObj;
+  keys.sort((a, b) => Number(delObj[b] || 0) - Number(delObj[a] || 0));
+  const capped = {};
+  for (let i = 0; i < MARKS_MAX_TOMBSTONES; i++) capped[keys[i]] = delObj[keys[i]];
+  return capped;
+}
+
+function mergeMarkMaps(aVal, aDel, bVal, bDel, ttlMs) {
+  const av = sanitizeMarkObj(aVal);
+  const ad = sanitizeMarkObj(aDel);
+  const bv = sanitizeMarkObj(bVal);
+  const bd = sanitizeMarkObj(bDel);
+  const now = Date.now();
+  const keys = new Set([...Object.keys(av), ...Object.keys(ad), ...Object.keys(bv), ...Object.keys(bd)]);
+  const val = {};
+  const del = {};
+  keys.forEach(k => {
+    const setTs = Math.max(av[k] || 0, bv[k] || 0);
+    const delTs = Math.max(ad[k] || 0, bd[k] || 0);
+    if (setTs > delTs) {
+      if (ttlMs > 0 && setTs > 1e11 && now - setTs > ttlMs) return;
+      val[k] = setTs;
+    } else if (delTs > 0) {
+      if (delTs > 1e11 && now - delTs > MARKS_TTL_MS) return;
+      del[k] = delTs;
+    }
+  });
+  return { val, del: capClientTombstones(del) };
+}
+
+function pruneMapByTtl(mapObj, ttlMs) {
+  const cleaned = sanitizeMarkObj(mapObj);
+  const cutoff = Date.now() - ttlMs;
+  let pruned = false;
+  Object.keys(cleaned).forEach(k => {
+    if (cleaned[k] > 1e11 && cleaned[k] < cutoff) {
+      delete cleaned[k];
+      pruned = true;
+    }
+  });
+  return { map: cleaned, pruned };
+}
+
 function loadLocalMarks() {
   try {
     const rawDone = localStorage.getItem(SB_DONE_KEY);
-    doneMap = rawDone ? (JSON.parse(rawDone) || {}) : {};
-    if (typeof doneMap !== 'object' || Array.isArray(doneMap)) doneMap = {};
-    const cutoff = Date.now() - 60 * 24 * 3600 * 1000;
-    let pruned = false;
-    Object.keys(doneMap).forEach(k => {
-      if (typeof doneMap[k] !== 'number' || doneMap[k] < cutoff) {
-        delete doneMap[k];
-        pruned = true;
-      }
-    });
-    if (pruned) localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
+    const r1 = pruneMapByTtl(rawDone ? JSON.parse(rawDone) : {}, MARKS_TTL_MS);
+    doneMap = r1.map;
+    if (r1.pruned) localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
   } catch (e) { doneMap = {}; }
   try {
+    const rawDoneDel = localStorage.getItem(SB_DONE_DEL_KEY);
+    const r2 = pruneMapByTtl(rawDoneDel ? JSON.parse(rawDoneDel) : {}, MARKS_TTL_MS);
+    doneDelMap = capClientTombstones(r2.map);
+    if (r2.pruned) localStorage.setItem(SB_DONE_DEL_KEY, JSON.stringify(doneDelMap));
+  } catch (e) { doneDelMap = {}; }
+  try {
     const rawPin = localStorage.getItem(SB_PIN_KEY);
-    pinMap = rawPin ? (JSON.parse(rawPin) || {}) : {};
-    if (typeof pinMap !== 'object' || Array.isArray(pinMap)) pinMap = {};
+    pinMap = sanitizeMarkObj(rawPin ? JSON.parse(rawPin) : {});
   } catch (e) { pinMap = {}; }
+  try {
+    const rawPinDel = localStorage.getItem(SB_PIN_DEL_KEY);
+    const r3 = pruneMapByTtl(rawPinDel ? JSON.parse(rawPinDel) : {}, MARKS_TTL_MS);
+    pinDelMap = capClientTombstones(r3.map);
+    if (r3.pruned) localStorage.setItem(SB_PIN_DEL_KEY, JSON.stringify(pinDelMap));
+  } catch (e) { pinDelMap = {}; }
+  try {
+    marksDirty = localStorage.getItem(SB_MARKS_DIRTY_KEY) === '1';
+  } catch (e) { marksDirty = false; }
 }
 
-function saveDoneMap() {
-  try { localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap)); } catch (e) {}
+function saveLocalMarks() {
+  try {
+    localStorage.setItem(SB_DONE_KEY, JSON.stringify(doneMap));
+    localStorage.setItem(SB_DONE_DEL_KEY, JSON.stringify(capClientTombstones(doneDelMap)));
+    localStorage.setItem(SB_PIN_KEY, JSON.stringify(pinMap));
+    localStorage.setItem(SB_PIN_DEL_KEY, JSON.stringify(capClientTombstones(pinDelMap)));
+    if (marksDirty) localStorage.setItem(SB_MARKS_DIRTY_KEY, '1');
+    else localStorage.removeItem(SB_MARKS_DIRTY_KEY);
+  } catch (e) {}
 }
 
-function savePinMap() {
-  try { localStorage.setItem(SB_PIN_KEY, JSON.stringify(pinMap)); } catch (e) {}
+function saveDoneMap() { saveLocalMarks(); }
+function savePinMap() { saveLocalMarks(); }
+
+function buildMarksPayload() {
+  return {
+    done: doneMap,
+    done_del: capClientTombstones(doneDelMap),
+    pins: pinMap,
+    pins_del: capClientTombstones(pinDelMap)
+  };
+}
+
+function applyMergedCloudMarks(cloudMarks) {
+  if (!cloudMarks || typeof cloudMarks !== 'object') return false;
+  const prevSig = JSON.stringify({ d: doneMap, dd: doneDelMap, p: pinMap, pd: pinDelMap });
+  const mDone = mergeMarkMaps(doneMap, doneDelMap, cloudMarks.done, cloudMarks.done_del, MARKS_TTL_MS);
+  const mPins = mergeMarkMaps(pinMap, pinDelMap, cloudMarks.pins, cloudMarks.pins_del, 0);
+  doneMap = mDone.val;
+  doneDelMap = mDone.del;
+  pinMap = mPins.val;
+  pinDelMap = mPins.del;
+  saveLocalMarks();
+  const nextSig = JSON.stringify({ d: doneMap, dd: doneDelMap, p: pinMap, pd: pinDelMap });
+  const changed = prevSig !== nextSig;
+  if (changed && _appUnlocked) {
+    updateTabCounts();
+    TAB_ORDER.forEach(t => dirtyTabs.add(t));
+    ensureTabRendered(activeTab);
+    scheduleIdleTabPrewarm();
+  }
+  return changed;
+}
+
+function scheduleAutoMarksSync() {
+  if (!_appUnlocked || !isCaptureConfigured()) return;
+  if (_marksSyncTimer) clearTimeout(_marksSyncTimer);
+  _marksSyncTimer = setTimeout(() => {
+    _marksSyncTimer = null;
+    syncMarksWithCloud('merge', { silent: true });
+  }, 400);
 }
 
 function getMailDoneKey(m) {
@@ -4495,10 +4897,19 @@ function isPinned(key) {
 
 function toggleDone(key, label) {
   if (!key) return;
+  const now = Date.now();
   const next = !doneMap[key];
-  if (next) doneMap[key] = Date.now();
-  else delete doneMap[key];
-  saveDoneMap();
+  if (next) {
+    doneMap[key] = now;
+    delete doneDelMap[key];
+  } else {
+    delete doneMap[key];
+    doneDelMap[key] = now;
+  }
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
   updateTabCounts();
   TAB_ORDER.forEach(t => { if (t === 'today' || t === 'mail' || t === 'clinic') dirtyTabs.add(t); });
   if (activeTab === 'today') ensureTabRendered('today');
@@ -4510,10 +4921,19 @@ function toggleDone(key, label) {
 
 function togglePin(key, label) {
   if (!key) return;
+  const now = Date.now();
   const next = !pinMap[key];
-  if (next) pinMap[key] = Date.now();
-  else delete pinMap[key];
-  savePinMap();
+  if (next) {
+    pinMap[key] = now;
+    delete pinDelMap[key];
+  } else {
+    delete pinMap[key];
+    pinDelMap[key] = now;
+  }
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
   updateTabCounts();
   const tab = key.split(':')[0];
   dirtyTabs.add('today');
@@ -5006,7 +5426,7 @@ function openSyncDialog() {
   const warnings = Array.isArray(sync.warnings) ? sync.warnings : [];
   const priceSync = sync.price_sync || null;
   const age = formatSyncAge(parseBangkokDate(meta.last_updated));
-  const sourceLabel = lastSyncSource === 'live' ? 'ออนไลน์ (GitHub Live)' : (lastSyncSource === 'cache' ? 'แคชออฟไลน์ (Offline)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด'));
+  const sourceLabel = lastSyncSource === 'live' ? 'ส่วนตัว (Apps Script Private Drive)' : (lastSyncSource === 'cache' ? 'แคชออฟไลน์ในเครื่อง (Offline)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด'));
   const priceFailed = priceSync && Array.isArray(priceSync.failed_items) ? priceSync.failed_items : [];
 
   const priceBlock = priceSync
@@ -5020,7 +5440,7 @@ function openSyncDialog() {
       </div>`
     : `<div class="dlg-ok-box" style="background:var(--surface-soft);border-color:var(--border);color:var(--text-body);">
         <div style="font-weight:700;">📈 ราคาสินทรัพย์ (ตั้งเวลาอัตโนมัติ 04:00 น.)</div>
-        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ยังไม่มีข้อมูลราคาจาก Code.gs v6.2.0 — หลัง Deploy และรัน <code>installAllTriggers()</code> ราคาจะอัปเดตทุกวันเวลา 04:00 น.</div>
+        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ยังไม่มีข้อมูลราคาจาก Code.gs v6.3.0 — หลัง Deploy และรัน <code>installAllTriggers()</code> ราคาจะอัปเดตทุกวันเวลา 04:00 น.</div>
       </div>`;
 
   body.innerHTML = `
@@ -5134,6 +5554,7 @@ function setCaptureMode(mode) {
     const tokEl = document.getElementById('cap-cfg-token');
     if (urlEl) urlEl.value = captureCfg.url;
     if (tokEl) tokEl.value = captureCfg.token;
+    refreshPrivacySettingsUi();
   }
   setCaptureStatus('', '');
 }
@@ -5397,24 +5818,492 @@ async function triggerRemotePriceRefresh() {
   }
 }
 
-async function syncMarksWithCloud(mode = 'merge') {
-  saveCaptureCfg();
-  if (!isCaptureConfigured()) return;
-  setCaptureStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
+async function syncMarksWithCloud(mode = 'merge', opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  if (!silent) saveCaptureCfg();
+  if (!isCaptureConfigured()) return false;
+  if (_marksSyncInFlight && silent) {
+    scheduleAutoMarksSync();
+    return false;
+  }
+  _marksSyncInFlight = true;
+  const startSeq = marksMutSeq;
+  if (!silent) setCaptureStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
   try {
-    const res = await postToCaptureEndpoint({ action: 'sync_marks', mode, done: doneMarks, pins: pinMarks });
+    const payload = mode === 'pull'
+      ? { action: 'sync_marks', mode: 'pull' }
+      : Object.assign({ action: 'sync_marks', mode }, buildMarksPayload());
+    const res = await postToCaptureEndpoint(payload);
     if (res.marks) {
-      doneMarks = res.marks.done || {};
-      pinMarks = res.marks.pins || {};
-      saveLocalMarks();
-      updateTabCounts();
-      TAB_ORDER.forEach(t => dirtyTabs.add(t));
-      ensureTabRendered(activeTab);
+      applyMergedCloudMarks(res.marks);
     }
-    setCaptureStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMarks).length} หมุด, ${Object.keys(doneMarks).length} เสร็จ)`);
-    showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
+    if (mode !== 'pull' && marksMutSeq === startSeq) {
+      marksDirty = false;
+      saveLocalMarks();
+    }
+    _lastMarksPullAt = Date.now();
+    const statusEl = document.getElementById('marks-sync-status');
+    if (statusEl) {
+      statusEl.textContent = `ซิงก์ล่าสุดเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`;
+    }
+    if (!silent) {
+      setCaptureStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`);
+      showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
+    }
+    if (marksDirty && marksMutSeq !== startSeq) {
+      scheduleAutoMarksSync();
+    }
+    return true;
   } catch (err) {
-    setCaptureStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
+    if (!silent) setCaptureStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
+    else {
+      const statusEl = document.getElementById('marks-sync-status');
+      if (statusEl) statusEl.textContent = `⚠️ ซิงก์อัตโนมัติรอเชื่อมต่อ: ${err.message}`;
+    }
+    return false;
+  } finally {
+    _marksSyncInFlight = false;
+  }
+}
+
+/* ==================== v9.19.0: OWNER LOCK GATE, LOCAL PIN, AUTO-LOCK & PAIRING ==================== */
+function getStoredPinRecord() {
+  try {
+    const raw = localStorage.getItem(SB_LOCAL_PIN_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    return (p && p.salt && p.hash) ? p : null;
+  } catch (e) { return null; }
+}
+
+function hasLocalPin() {
+  return Boolean(getStoredPinRecord());
+}
+
+function isPinSessionUnlocked() {
+  if (!hasLocalPin()) return true;
+  try { return sessionStorage.getItem(SB_PIN_UNLOCKED_KEY) === '1'; } catch (e) { return false; }
+}
+
+function isAppUnlocked() {
+  return isCaptureConfigured() && isPinSessionUnlocked();
+}
+
+function getAutoLockMinutes() {
+  try {
+    const v = Number(localStorage.getItem(SB_AUTOLOCK_MIN_KEY) || 0);
+    return [0, 5, 15, 30].includes(v) ? v : 0;
+  } catch (e) { return 0; }
+}
+
+function setAutoLockMinutes(val) {
+  const n = Number(val);
+  const safe = [0, 5, 15, 30].includes(n) ? n : 0;
+  try { localStorage.setItem(SB_AUTOLOCK_MIN_KEY, String(safe)); } catch (e) {}
+  _lastActivityAt = Date.now();
+  showToast(safe > 0 ? `⏱️ ล็อกอัตโนมัติเมื่อไม่ใช้งาน ${safe} นาที` : '⏱️ ปิดการล็อกอัตโนมัติแล้ว', 2200);
+}
+
+function bytesToB64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function utf8ToB64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  return bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64UrlToUtf8(b64url) {
+  let b64 = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  return new TextDecoder().decode(b64ToBytes(b64));
+}
+
+async function derivePinHash(pin, saltBytes, iter = 100000) {
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error('เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส PIN (Web Crypto API)');
+  }
+  const enc = new TextEncoder();
+  const keyMat = await window.crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations: iter, hash: 'SHA-256' }, keyMat, 256);
+  return bytesToB64(new Uint8Array(bits));
+}
+
+function toggleAuthPassword(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  if (btn) btn.textContent = show ? '🙈' : '👁️';
+}
+
+function setAuthStatus(type, msg) {
+  const el = document.getElementById('auth-status');
+  if (!el) return;
+  if (!msg) { el.className = 'auth-status'; el.textContent = ''; return; }
+  el.className = 'auth-status is-show is-' + type;
+  el.textContent = msg;
+}
+
+function setShellLocked(locked) {
+  const shell = document.getElementById('app-shell');
+  const gate = document.getElementById('auth-gate');
+  document.body.classList.toggle('is-locked', locked);
+  if (shell) {
+    shell.inert = locked;
+    shell.setAttribute('aria-hidden', locked ? 'true' : 'false');
+  }
+  if (gate) gate.classList.toggle('is-hidden', !locked);
+  _appUnlocked = !locked;
+}
+
+function showAuthGate(mode = 'setup', msg = '') {
+  setShellLocked(true);
+  const setupForm = document.getElementById('auth-setup-form');
+  const pinForm = document.getElementById('auth-pin-form');
+  const title = document.getElementById('auth-gate-title');
+  const sub = document.getElementById('auth-gate-sub');
+  const guide = document.getElementById('auth-setup-guide');
+  if (mode === 'pin') {
+    if (setupForm) setupForm.classList.add('is-hidden');
+    if (pinForm) pinForm.classList.remove('is-hidden');
+    if (guide) guide.style.display = 'none';
+    if (title) title.textContent = 'ปลดล็อก Second Brain';
+    if (sub) sub.textContent = 'กรอกรหัส PIN ของเครื่องนี้เพื่อเข้าใช้งาน';
+    setTimeout(() => document.getElementById('auth-pin-input')?.focus(), 50);
+  } else {
+    if (setupForm) setupForm.classList.remove('is-hidden');
+    if (pinForm) pinForm.classList.add('is-hidden');
+    if (guide) guide.style.display = '';
+    if (title) title.textContent = 'Second Brain (Private)';
+    if (sub) sub.textContent = 'พื้นที่ส่วนตัว — เฉพาะเจ้าของบัญชีเท่านั้นที่เข้าถึงข้อมูลได้';
+    const urlEl = document.getElementById('auth-url');
+    if (urlEl && captureCfg.url) urlEl.value = captureCfg.url;
+    setTimeout(() => {
+      if (urlEl && !urlEl.value) urlEl.focus();
+      else document.getElementById('auth-token')?.focus();
+    }, 50);
+  }
+  setAuthStatus(msg ? 'err' : '', msg);
+}
+
+function applyPrivateMetadataUi() {
+  const meta = (DB && DB.metadata) || {};
+  const owner = String(meta.owner || '').trim();
+  const h1 = document.getElementById('hero-greeting');
+  if (h1) h1.textContent = owner ? `สวัสดีค่ะ ${owner} ✨` : 'Second Brain ✨';
+  if (_appUnlocked && owner) {
+    document.title = `Second Brain — ${owner}`;
+  } else {
+    document.title = 'Second Brain — Private Workspace';
+  }
+  const links = meta.links || {};
+  const weeklyA = document.getElementById('mp-link-weekly');
+  const masterA = document.getElementById('mp-link-master');
+  if (weeklyA) {
+    if (links.weekly_folder) {
+      weeklyA.href = links.weekly_folder;
+      weeklyA.classList.remove('is-hidden');
+    } else {
+      weeklyA.href = '#';
+      weeklyA.classList.add('is-hidden');
+    }
+  }
+  const wkCardLink = document.getElementById('weekly-doc-link');
+  if (wkCardLink) {
+    const wkUrl = DB?.weekly_doc_url || DB?.w42_doc_url || links.weekly_folder || '';
+    if (wkUrl) {
+      wkCardLink.href = wkUrl;
+      wkCardLink.classList.remove('is-hidden');
+    } else {
+      wkCardLink.href = '#';
+      wkCardLink.classList.add('is-hidden');
+    }
+  }
+  const noteDriveA = document.getElementById('note-drive-link');
+  if (noteDriveA) {
+    if (links.index_folder) {
+      noteDriveA.href = links.index_folder;
+      noteDriveA.classList.remove('is-hidden');
+    } else {
+      noteDriveA.href = '#';
+      noteDriveA.classList.add('is-hidden');
+    }
+  }
+  if (masterA) {
+    if (links.master_doc) {
+      masterA.href = links.master_doc;
+      masterA.classList.remove('is-hidden');
+    } else {
+      masterA.href = '#';
+      masterA.classList.add('is-hidden');
+    }
+  }
+  const lockBtn = document.getElementById('mp-lock-btn');
+  if (lockBtn) lockBtn.classList.toggle('is-hidden', !hasLocalPin());
+}
+
+function refreshPrivacySettingsUi() {
+  const conn = document.getElementById('priv-conn-summary');
+  if (conn) conn.textContent = isCaptureConfigured() ? '🔒 เชื่อมต่อโหมดส่วนตัวแล้ว' : '⚠️ ยังไม่ได้จับคู่ Web App';
+  const pinSt = document.getElementById('priv-pin-status');
+  const rmBtn = document.getElementById('priv-pin-remove-btn');
+  const has = hasLocalPin();
+  if (pinSt) pinSt.textContent = has ? 'PIN เครื่องนี้: เปิดใช้งานแล้ว ✅' : 'PIN เครื่องนี้: ยังไม่ได้ตั้ง';
+  if (rmBtn) rmBtn.classList.toggle('is-hidden', !has);
+  const sel = document.getElementById('priv-autolock-select');
+  if (sel) sel.value = String(getAutoLockMinutes());
+  const lockBtn = document.getElementById('mp-lock-btn');
+  if (lockBtn) lockBtn.classList.toggle('is-hidden', !has);
+}
+
+async function promptSetLocalPin() {
+  if (!window.crypto || !window.crypto.subtle) {
+    showToast('⚠️ เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส PIN (ต้องเปิดผ่าน HTTPS)', 3200);
+    return;
+  }
+  const p1 = window.prompt('ตั้งรหัส PIN 4–8 หลักสำหรับปลดล็อกเครื่องนี้:');
+  if (p1 === null) return;
+  const pin = String(p1).trim();
+  if (!/^\d{4,8}$/.test(pin)) {
+    showToast('⚠️ กรุณาใช้ตัวเลข 4–8 หลักเท่านั้น', 2600);
+    return;
+  }
+  const p2 = window.prompt('ยืนยันรหัส PIN อีกครั้ง:');
+  if (p2 === null) return;
+  if (String(p2).trim() !== pin) {
+    showToast('❌ รหัส PIN ทั้งสองครั้งไม่ตรงกัน', 2600);
+    return;
+  }
+  const salt = new Uint8Array(16);
+  window.crypto.getRandomValues(salt);
+  const iter = 100000;
+  const hash = await derivePinHash(pin, salt, iter);
+  try {
+    localStorage.setItem(SB_LOCAL_PIN_KEY, JSON.stringify({ salt: bytesToB64(salt), hash, iter }));
+    sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
+  } catch (e) {}
+  refreshPrivacySettingsUi();
+  applyPrivateMetadataUi();
+  showToast('🔑 ตั้งรหัส PIN เรียบร้อยแล้ว', 2400);
+}
+
+function removeLocalPin() {
+  if (!window.confirm('ต้องการลบรหัส PIN สำหรับปลดล็อกเครื่องนี้หรือไม่? (ยังต้องใช้ Token หากล็อกเอาท์)')) return;
+  try {
+    localStorage.removeItem(SB_LOCAL_PIN_KEY);
+    sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY);
+  } catch (e) {}
+  refreshPrivacySettingsUi();
+  applyPrivateMetadataUi();
+  showToast('ลบรหัส PIN เรียบร้อยแล้ว', 2000);
+}
+
+function lockAppNow() {
+  if (!hasLocalPin()) {
+    openCaptureDialog('settings');
+    showToast('ตั้งรหัส PIN ก่อนใช้งานปุ่มล็อกแอป', 2200);
+    return;
+  }
+  try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
+  showAuthGate('pin');
+}
+
+function copyDevicePairingLink() {
+  if (!isCaptureConfigured()) {
+    showToast('⚠️ กรุณาตั้งค่า URL และ Token ก่อนสร้างลิงก์จับคู่', 2600);
+    return;
+  }
+  try {
+    const payload = JSON.stringify({ u: captureCfg.url, t: captureCfg.token });
+    const link = window.location.origin + window.location.pathname + '#pair=' + utf8ToB64Url(payload);
+    copyTextToClipboard(link, '🔗 คัดลอกลิงก์จับคู่แล้ว — เปิดในอีกเครื่องเพื่อเชื่อมต่อ (อย่าส่งให้ผู้อื่น!)');
+  } catch (e) {
+    showToast('❌ สร้างลิงก์จับคู่ไม่สำเร็จ', 2400);
+  }
+}
+
+function logoutAndWipeDevice() {
+  if (!window.confirm('ออกจากระบบและล้างข้อมูล Second Brain ทั้งหมดในเครื่องนี้?')) return;
+  if (_marksSyncTimer) { clearTimeout(_marksSyncTimer); _marksSyncTimer = null; }
+  try {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith('sb_')) localStorage.removeItem(k); });
+    Object.keys(sessionStorage).forEach(k => { if (k.startsWith('sb_')) sessionStorage.removeItem(k); });
+  } catch (e) {}
+  if (window.caches && caches.keys) {
+    caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
+  }
+  DB = {};
+  doneMap = {}; doneDelMap = {};
+  pinMap = {}; pinDelMap = {};
+  marksDirty = false;
+  lastDataStamp = '';
+  lastSyncSource = 'unknown';
+  captureCfg = { url: '', token: '' };
+  captureQueue = [];
+  closeCaptureDialog({ fromHistory: true });
+  applyPrivateMetadataUi();
+  showAuthGate('setup');
+  showToast('🚪 ล้างข้อมูลออกจากเครื่องนี้เรียบร้อยแล้ว', 2600);
+}
+
+async function verifyAndPairCredentials(url, token, opts = {}) {
+  const cleanUrl = String(url || '').trim();
+  const cleanTok = String(token || '').trim();
+  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
+    throw new Error('URL ต้องขึ้นต้นด้วย https://script.google.com/');
+  }
+  if (!cleanTok) {
+    throw new Error('กรุณากรอก CAPTURE_TOKEN');
+  }
+  const prevCfg = Object.assign({}, captureCfg);
+  captureCfg = { url: cleanUrl, token: cleanTok };
+  try {
+    const res = await postToCaptureEndpoint({ action: 'get_data', known_updated: '' });
+    try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
+    if (res.marks) applyMergedCloudMarks(res.marks);
+    if (res.data) {
+      DB = normalizeDbClient(res.data);
+      lastDataStamp = dataStampOf(res.data);
+      lastSyncSource = 'live';
+      try { localStorage.setItem('sb_master_data_cache', JSON.stringify(res.data)); } catch (e) {}
+    }
+    try { sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1'); } catch (e) {}
+    enterUnlockedApp({ skipInitialSync: Boolean(res.data) });
+    if (!opts.silent) showToast('✅ ยืนยันตัวตนสำเร็จ เปิดใช้งานโหมดส่วนตัวแล้ว', 2600);
+    return true;
+  } catch (err) {
+    captureCfg = prevCfg;
+    throw err;
+  }
+}
+
+async function handlePairingHash() {
+  const h = String(window.location.hash || '');
+  const m = h.match(/#pair=([A-Za-z0-9\-_]+)/);
+  if (!m) return false;
+  const encoded = m[1];
+  // Immediately wipe token from URL bar and history
+  if (window.history && window.history.replaceState) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  try {
+    const parsed = JSON.parse(b64UrlToUtf8(encoded));
+    if (!parsed || !parsed.u || !parsed.t) throw new Error('ลิงก์จับคู่ไม่สมบูรณ์');
+    _pairingActive = true;
+    showAuthGate('setup');
+    setAuthStatus('info', '⏳ กำลังยืนยันตัวตนจากลิงก์จับคู่อุปกรณ์...');
+    await verifyAndPairCredentials(parsed.u, parsed.t);
+    return true;
+  } catch (err) {
+    showAuthGate('setup', '❌ ลิงก์จับคู่ไม่ถูกต้องหรือหมดอายุ: ' + (err.message || err));
+    return false;
+  } finally {
+    _pairingActive = false;
+  }
+}
+
+function initAuthGate() {
+  const setupForm = document.getElementById('auth-setup-form');
+  if (setupForm) {
+    setupForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const url = document.getElementById('auth-url')?.value || '';
+      const tok = document.getElementById('auth-token')?.value || '';
+      const btn = document.getElementById('auth-submit-btn');
+      if (btn) btn.disabled = true;
+      setAuthStatus('info', '⏳ กำลังตรวจสอบสิทธิ์กับ Apps Script...');
+      try {
+        await verifyAndPairCredentials(url, tok);
+      } catch (err) {
+        setAuthStatus('err', '❌ เข้าสู่ระบบไม่สำเร็จ: ' + (err.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  const pinForm = document.getElementById('auth-pin-form');
+  if (pinForm) {
+    pinForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const rec = getStoredPinRecord();
+      const inp = document.getElementById('auth-pin-input');
+      const pin = String(inp?.value || '').trim();
+      if (!rec) {
+        enterUnlockedApp();
+        return;
+      }
+      try {
+        const hash = await derivePinHash(pin, b64ToBytes(rec.salt), rec.iter || 100000);
+        if (hash === rec.hash) {
+          if (inp) inp.value = '';
+          try { sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1'); } catch (err) {}
+          enterUnlockedApp();
+          showToast('🔓 ปลดล็อกเรียบร้อยแล้ว', 1800);
+        } else {
+          setAuthStatus('err', '❌ รหัส PIN ไม่ถูกต้อง');
+          if (inp) inp.select();
+        }
+      } catch (err) {
+        setAuthStatus('err', '❌ ตรวจสอบ PIN ไม่สำเร็จ: ' + (err.message || err));
+      }
+    });
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(evName => {
+    window.addEventListener(evName, () => { _lastActivityAt = Date.now(); }, { passive: true });
+  });
+  if (!_autoLockTimer) {
+    _autoLockTimer = setInterval(() => {
+      if (!_appUnlocked || !hasLocalPin()) return;
+      const mins = getAutoLockMinutes();
+      if (mins > 0 && Date.now() - _lastActivityAt >= mins * 60 * 1000) {
+        try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
+        showAuthGate('pin');
+      }
+    }, 15000);
+  }
+}
+
+let _appBootedOnce = false;
+function enterUnlockedApp(opts = {}) {
+  _lastActivityAt = Date.now();
+  setShellLocked(false);
+  if (!lastDataStamp) {
+    try {
+      const cached = localStorage.getItem('sb_master_data_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object') {
+          DB = normalizeDbClient(parsed);
+          lastDataStamp = dataStampOf(parsed);
+          lastSyncSource = 'cache';
+        }
+      }
+    } catch (e) {}
+  }
+  applyPrivateMetadataUi();
+  refreshPrivacySettingsUi();
+  if (lastDataStamp) renderAll();
+  else renderSkeletons();
+  positionTabIndicator(activeTab, { instant: true, scroll: false });
+  applyTabTheme(activeTab, 0, false);
+  syncWeeklyViewControls();
+  TAB_ORDER.forEach(t => syncFilterDrawerUi(t));
+  if (!_appBootedOnce) {
+    _appBootedOnce = true;
+    handleLaunchParams();
+  }
+  if (!opts.skipInitialSync) {
+    syncData(true);
   }
 }
 
@@ -5572,15 +6461,16 @@ const CMD_ACTIONS = [
   { id: 'tab-mail', ico: '📧', title: 'ไปที่ Mail (สรุปอีเมล)', sub: 'Email Digest รายวันและ Action items', badge: 'แท็บ', kw: 'mail email เมล อีเมล gmail digest', run: () => switchTab('mail', { replaceHistory: true }) },
   { id: 'tab-watchlist', ico: '🔭', title: 'ไปที่ Watchlist (หุ้นรอคัดกรอง)', sub: 'รายการหุ้นรอ Deep Dive และคะแนน', badge: 'แท็บ', kw: 'watchlist หุ้น รอ คะแนน screen', run: () => switchTab('watchlist', { replaceHistory: true }) },
   { id: 'tab-note', ico: '📥', title: 'ไปที่ Notes (คลังโน้ต & เอกสาร)', sub: 'ค้นหาโน้ตทั้งหมดใน 04_Inbox-Notes', badge: 'แท็บ', kw: 'note inbox โน้ต เอกสาร drive notebook', run: () => switchTab('note', { replaceHistory: true }) },
-  { id: 'act-sync', ico: '🔄', title: 'ซิงก์ข้อมูลล่าสุดตอนนี้', sub: 'ดึงไฟล์ 00_MASTER_DATA.json ล่าสุดจาก GitHub', badge: 'คำสั่ง', kw: 'sync refresh ซิงก์ รีเฟรช โหลดใหม่', run: () => syncData(false) },
+  { id: 'act-sync', ico: '🔄', title: 'ซิงก์ข้อมูลล่าสุดตอนนี้', sub: 'ดึงข้อมูลล่าสุดจาก Private Drive ผ่าน Apps Script', badge: 'คำสั่ง', kw: 'sync refresh ซิงก์ รีเฟรช โหลดใหม่', run: () => syncData(false) },
   { id: 'act-theme', ico: '🌙', title: 'สลับโหมดมืด / โหมดสว่าง', sub: 'เปลี่ยนธีมสีของแอปทันที', badge: 'คำสั่ง', kw: 'theme dark light ธีม มืด สว่าง', run: () => toggleTheme() },
   { id: 'act-view', ico: '📱', title: 'สลับมุมมอง Auto / Desktop / Mobile', sub: 'เปลี่ยนรูปแบบการแสดงผลตารางและการ์ด', badge: 'คำสั่ง', kw: 'view desktop mobile auto มุมมอง', run: () => { cycleViewMode(); showToast('สลับมุมมองเป็น ' + viewMode.toUpperCase(), 1800); } },
   { id: 'act-diag', ico: '📋', title: 'ดูรายละเอียดการซิงก์ (Diagnostics)', sub: 'เช็คเวอร์ชันข้อมูล แหล่งที่มา และคำเตือน', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
-  { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลด 00_MASTER_DATA.json', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
-  { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', url: 'https://drive.google.com/drive/folders/1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN' },
-  { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', url: 'https://docs.google.com/document/d/1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8/edit' },
+  { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & จับคู่เครื่อง', sub: 'จัดการ PIN, ล็อกอัตโนมัติ และลิงก์จับคู่อุปกรณ์อื่น', badge: 'คำสั่ง', kw: 'privacy pin lock pair ล็อก ความเป็นส่วนตัว จับคู่', run: () => setTimeout(() => openCaptureDialog('settings'), 80) },
+  { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลดไฟล์สำรองข้อมูลส่วนตัว', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
+  { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', run: () => { const u = DB?.metadata?.links?.weekly_folder; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } },
+  { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', run: () => { const u = DB?.metadata?.links?.master_doc; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์เอกสาร (ซิงก์ข้อมูลก่อน)', 2200); } },
   { id: 'ext-gmail', ico: '✉️', title: 'เปิดกล่องจดหมาย Gmail', sub: 'เปิด Gmail Inbox ในแท็บใหม่', badge: 'ลิงก์', kw: 'gmail inbox mail จดหมาย', url: 'https://mail.google.com/mail/u/0/#inbox' },
-  { id: 'ext-drive', ico: '📂', title: 'เปิด Second Brain Drive', sub: 'โฟลเดอร์หลักคลังความรู้บน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', url: 'https://drive.google.com/drive/folders/18ZAUf5D_Zww3smFVIooLC54rP4iKauWL' }
+  { id: 'ext-drive', ico: '📂', title: 'เปิดโฟลเดอร์ 00_Index (Drive)', sub: 'โฟลเดอร์เก็บฐานข้อมูลส่วนตัวบน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', run: () => { const u = DB?.metadata?.links?.index_folder; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } }
 ];
 
 function escapeRegex(s) {
@@ -7311,7 +8201,10 @@ function renderWeekly() {
   const wkDocUrl = safeUrl(meta.current_week_doc_url || wmeta.doc_url || DB.weekly_doc_url || '');
   document.getElementById('weekly-title').textContent = `📅 ตารางงานสัปดาห์ ${wk}${wkRange ? ' (' + wkRange + ')' : ''}`;
   const wkLink = document.getElementById('weekly-doc-link');
-  if (wkLink && wkDocUrl) wkLink.href = wkDocUrl;
+  if (wkLink) {
+    if (wkDocUrl) { wkLink.href = wkDocUrl; wkLink.classList.remove('is-hidden'); }
+    else if (!DB?.metadata?.links?.weekly_folder) { wkLink.classList.add('is-hidden'); }
+  }
 
   const isDesk = !isMobileMode();
   const tbody = document.getElementById('weekly-tbody');
@@ -7609,10 +8502,47 @@ function renderClinicHeatmap(logs) {
   `;
 }
 
+const NON_CLINIC_ROOM_RE = /^(?:วันหยุด|ลา|ประชุม|อบรม|พักผ่อน|พัฒนางานระบบ|งานระบบ|ไม่มีเวรตรวจ|ไม่มีออกตรวจ|เดินทาง|academic|conference|สอบสวน|gym|yoga|tennis|สรุปปิดสัปดาห์|ภารกิจช่วงบ่าย|คลินิกช่วงบ่าย|-|$)/i;
+
+function splitSlashOutsideParens(raw) {
+  const s = String(raw || '');
+  const parts = [];
+  let buf = '';
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+    if (ch === '/' && depth === 0) {
+      if (buf.trim()) parts.push(buf.trim());
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  if (buf.trim()) parts.push(buf.trim());
+  return parts;
+}
+
+function normalizeClinicRoom(raw) {
+  if (!raw) return '';
+  const parts = splitSlashOutsideParens(raw);
+  for (const p of parts) {
+    const clean = p.replace(/\s*\((?:[^)]*(?:\d{1,2}[:.]\d{2}|น\.|เวรวันหยุด)[^)]*)\)\s*$/g, '').trim();
+    if (!clean || NON_CLINIC_ROOM_RE.test(clean)) continue;
+    const low = clean.toLowerCase();
+    if (/^home\s*ward$/i.test(clean)) return 'Home Ward';
+    if (/^(?:ราวน์\s*)?ipd\s*palliative$/i.test(clean)) return 'IPD Palliative';
+    if (/^opd\s*ตรวจสุขภาพ$/i.test(clean)) return 'ตรวจสุขภาพ';
+    if (low === 'lifestyle clinic') return 'Lifestyle Clinic';
+    return clean;
+  }
+  return '';
+}
+
 function renderClinicTrends(logs) {
   const byMonth = {};
   const byLoc = {};
-  const skipRe = /^(?:วันหยุด|ลา|ประชุม|อบรม|พักผ่อน|-|$)/i;
   logs.forEach(r => {
     if (!r.date) return;
     const ym = String(r.date).slice(0, 7);
@@ -7623,17 +8553,21 @@ function renderClinicTrends(logs) {
     if (!byMonth[ym]) byMonth[ym] = { total: 0, days: 0 };
     byMonth[ym].total += total;
     if (total > 0) byMonth[ym].days++;
-    const loc = String(r.am_work || '').split('/')[0].trim();
-    if (loc && !skipRe.test(loc)) {
-      if (!byLoc[loc]) byLoc[loc] = { days: 0, vol: 0 };
-      byLoc[loc].days++;
-      byLoc[loc].vol += am;
-    }
+    [[r.am_work, am, 'am'], [r.pm_work, pm, 'pm']].forEach(([work, slotVol, slot]) => {
+      const loc = normalizeClinicRoom(work);
+      if (!loc) return;
+      if (!byLoc[loc]) byLoc[loc] = { sessions: 0, am: 0, pm: 0, vol: 0 };
+      byLoc[loc].sessions++;
+      byLoc[loc][slot]++;
+      byLoc[loc].vol += slotVol;
+    });
   });
   const months = Object.entries(byMonth).sort((a, b) => a[0].localeCompare(b[0]));
   const maxMonth = Math.max(1, ...months.map(m => m[1].total));
-  const locs = Object.entries(byLoc).sort((a, b) => b[1].days - a[1].days).slice(0, 6);
-  const maxLoc = Math.max(1, ...locs.map(l => l[1].days));
+  const locs = Object.entries(byLoc)
+    .sort((a, b) => (b[1].vol - a[1].vol) || (b[1].sessions - a[1].sessions))
+    .slice(0, 8);
+  const maxVol = Math.max(1, ...locs.map(l => l[1].vol));
 
   const formatYm = ym => {
     const [y, m] = ym.split('-').map(Number);
@@ -7654,13 +8588,15 @@ function renderClinicTrends(logs) {
       }).join('') || '<span style="font-size:0.78rem;color:var(--muted);">ไม่มีข้อมูล</span>'}</div>
     </div>
     <div>
-      <div class="trend-block-title">📍 สถานที่ออกตรวจช่วงเช้าสูงสุด (แตะเพื่อกรอง)</div>
+      <div class="trend-block-title">📍 ห้องตรวจภาระงานสูงสุด เช้า–บ่าย (แตะเพื่อกรอง)</div>
       <div class="trend-list">${locs.map(([loc, v]) => {
-        const pct = Math.max(4, Math.round(v.days * 100 / maxLoc));
-        return `<div class="trend-row">
-          <button type="button" class="trend-label" data-clinic-loc="${esc(loc)}" title="กรอง ${esc(loc)}">${esc(loc)}</button>
+        const pct = Math.max(4, Math.round(v.vol * 100 / maxVol));
+        const avg = v.sessions ? (v.vol / v.sessions).toFixed(1) : '0';
+        const tip = `กรอง ${loc} (เช้า ${v.am} • บ่าย ${v.pm} คาบ • เฉลี่ย ${avg} ราย/คาบ)`;
+        return `<div class="trend-row trend-row-room">
+          <button type="button" class="trend-label" data-clinic-loc="${esc(loc)}" title="${esc(tip)}">${esc(loc)}</button>
           <div class="trend-bar-track"><div class="trend-bar-fill is-teal" style="width:${pct}%"></div></div>
-          <span class="trend-val">${v.days} วัน (${v.vol})</span>
+          <span class="trend-val" title="${esc(tip)}">${v.vol.toLocaleString()} ราย (${v.sessions} คาบ)</span>
         </div>`;
       }).join('') || '<span style="font-size:0.78rem;color:var(--muted);">ไม่มีข้อมูล</span>'}</div>
     </div>
@@ -7690,7 +8626,11 @@ function getFilteredClinicLogs() {
     if (chip === '__HW__' && String(r.home_ward).toUpperCase() !== 'Y') return false;
     if (chip === '__PAL__' && String(r.palliative).toUpperCase() !== 'Y') return false;
     if (chip === '__OT__' && !num(r.ot_volume ?? r.ot_vol) && (!r.overtime || r.overtime === 'ไม่มี')) return false;
-    if (chip && !chip.startsWith('__') && r.am_work !== chip) return false;
+    if (chip && !chip.startsWith('__')) {
+      const amRoom = normalizeClinicRoom(r.am_work);
+      const pmRoom = normalizeClinicRoom(r.pm_work);
+      if (amRoom !== chip && pmRoom !== chip && r.am_work !== chip && r.pm_work !== chip) return false;
+    }
     if (q && !(r._q || '').includes(q)) return false;
     return true;
   });
@@ -7738,9 +8678,24 @@ function printClinicReport() {
 
 function renderClinicChips() {
   const logs = DB.brief_log || [];
-  const freq = {};
-  logs.forEach(r => { if (r.am_work && r.am_work !== '-') freq[r.am_work] = (freq[r.am_work] || 0) + 1; });
-  const topPlaces = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  const stats = {};
+  logs.forEach(r => {
+    [[r.am_work, num(r.am_volume ?? r.am_vol)], [r.pm_work, num(r.pm_volume ?? r.pm_vol)]].forEach(([work, v]) => {
+      const room = normalizeClinicRoom(work);
+      if (!room) return;
+      if (!stats[room]) stats[room] = { vol: 0, sessions: 0 };
+      stats[room].vol += v;
+      stats[room].sessions++;
+    });
+  });
+  const topPlaces = Object.entries(stats)
+    .sort((a, b) => (b[1].vol - a[1].vol) || (b[1].sessions - a[1].sessions))
+    .slice(0, 6)
+    .map(e => e[0]);
+  const activeChip = state.clinic.chip;
+  if (activeChip && !activeChip.startsWith('__') && !topPlaces.includes(activeChip)) {
+    topPlaces.unshift(activeChip);
+  }
   renderChips('clinic', [
     { val: '', label: `ทั้งหมด (${logs.length})` },
     { val: '__HW__', label: '🏠 Home Ward' },
@@ -8478,7 +9433,7 @@ function renderPriceBannerHtml(elId) {
   const refreshBtn = hasCfg ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตราคา</button>` : '';
   if (!ps) {
     el.className = 'price-banner is-info';
-    el.innerHTML = `<div class="pb-text">ℹ️ ราคาล่าสุดยังไม่ถูกซิงก์จากระบบ (ใช้ราคาตอนวิเคราะห์แทน) • ตั้งเวลาอัปเดตอัตโนมัติ <b>04:00 น.</b> ทุกวันหลัง Deploy Code.gs v6.2.0</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">รายละเอียด</button>${refreshBtn}</div>`;
+    el.innerHTML = `<div class="pb-text">ℹ️ ราคาล่าสุดยังไม่ถูกซิงก์จากระบบ (ใช้ราคาตอนวิเคราะห์แทน) • ตั้งเวลาอัปเดตอัตโนมัติ <b>04:00 น.</b> ทุกวันหลัง Deploy Code.gs v6.3.0</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">รายละเอียด</button>${refreshBtn}</div>`;
     return;
   }
   const failed = Array.isArray(ps.failed_items) ? ps.failed_items : [];
@@ -9255,10 +10210,10 @@ function initDelegation() {
     if (locBtn) {
       const loc = locBtn.getAttribute('data-clinic-loc') || '';
       const inp = document.getElementById('clinic-search');
-      if (inp) inp.value = loc;
+      if (inp) inp.value = '';
       const clr = document.getElementById('clinic-clear');
-      if (clr) clr.style.display = loc ? 'inline-flex' : 'none';
-      state.clinic.chip = '';
+      if (clr) clr.style.display = 'none';
+      state.clinic.chip = loc;
       state.clinic.page = 1;
       syncFilterDrawerUi('clinic');
       renderClinicChips();
@@ -9267,7 +10222,7 @@ function initDelegation() {
       if (card && typeof card.scrollIntoView === 'function') {
         card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
       }
-      showToast(`📍 กรองประวัติคลินิก: ${loc}`, 1800);
+      showToast(`📍 กรองห้องตรวจ (เช้า–บ่าย): ${loc}`, 1800);
       return;
     }
     const blProjBtn = e.target.closest('[data-backlink-proj]');
@@ -9447,24 +10402,43 @@ function initDelegation() {
   }
 }
 
-/* ==================== DATA SYNC (Stale-While-Revalidate, preserves SW cache) ==================== */
+/* ==================== DATA SYNC (Authenticated Private Drive via Apps Script) ==================== */
 async function syncData(silent) {
+  if (!isAppUnlocked() || !isCaptureConfigured()) {
+    if (!silent) showAuthGate(isCaptureConfigured() ? 'pin' : 'setup');
+    return;
+  }
   const btn = document.getElementById('sync-btn');
   if (btn) btn.classList.add('syncing');
   const prevUpdated = DB?.metadata?.last_updated || '';
   const prevSource = lastSyncSource;
+  const startSeq = marksMutSeq;
   try {
-    const res = await fetch('./00_MASTER_DATA.json?t=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const raw = await res.json();
-    const nextStamp = dataStampOf(raw);
+    const req = {
+      action: 'get_data',
+      known_updated: lastSyncSource === 'live' ? prevUpdated : ''
+    };
+    if (marksDirty) req.marks = buildMarksPayload();
+    const resp = await postToCaptureEndpoint(req);
+    if (resp.marks) {
+      applyMergedCloudMarks(resp.marks);
+      if (marksDirty && marksMutSeq === startSeq) {
+        marksDirty = false;
+        saveLocalMarks();
+      }
+      _lastMarksPullAt = Date.now();
+    }
     lastSyncSource = 'live';
-    if (nextStamp !== lastDataStamp || prevSource !== 'live') {
+    if (!resp.unchanged && resp.data) {
+      const raw = resp.data;
+      const nextStamp = dataStampOf(raw);
       DB = normalizeDbClient(raw);
       lastDataStamp = nextStamp;
       try { localStorage.setItem('sb_master_data_cache', JSON.stringify(raw)); } catch (e) {}
+      applyPrivateMetadataUi();
       renderAll();
     } else {
+      applyPrivateMetadataUi();
       renderSyncStatus();
     }
     if (!silent) {
@@ -9472,16 +10446,22 @@ async function syncData(silent) {
       const nextUpdated = DB?.metadata?.last_updated || '-';
       const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));
       if (prevUpdated && nextUpdated === prevUpdated && hoursOld !== null && hoursOld >= 24) {
-        showToast(`⚠️ โหลดจาก GitHub แล้ว แต่ข้อมูลยังค้างที่ ${nextUpdated} (ตรวจ Apps Script Sync)`, 4500);
-      } else if (prevUpdated && nextUpdated === prevUpdated) {
-        showToast(`ℹ️ ข้อมูลบน GitHub เป็นเวอร์ชันล่าสุดแล้ว (${nextUpdated})`, 3200);
+        showToast(`⚠️ ซิงก์ส่วนตัวแล้ว แต่ข้อมูลยังค้างที่ ${nextUpdated} (ตรวจ Apps Script Sync)`, 4500);
+      } else if (resp.unchanged || (prevUpdated && nextUpdated === prevUpdated)) {
+        showToast(`ℹ️ ข้อมูลล่าสุดแล้ว (${nextUpdated})`, 3200);
       } else if (hoursOld !== null && hoursOld >= 24) {
         showToast(`⚠️ โหลดข้อมูลแล้ว แต่ไฟล์ยังเป็นวันที่ ${nextUpdated} (ค้างเกิน 24 ชม.)`, 4500);
       } else {
-        showToast(`✅ อัปเดตข้อมูลล่าสุดแล้ว (${nextUpdated})`, 3200);
+        showToast(`✅ อัปเดตข้อมูลส่วนตัวล่าสุดแล้ว (${nextUpdated})`, 3200);
       }
     }
   } catch (err) {
+    const msg = String(err && err.message || err);
+    if (/Token ไม่ถูกต้อง|Unauthorized|ยังไม่ได้ตั้งค่า CAPTURE_TOKEN/i.test(msg)) {
+      if (!silent) showToast(`🔒 ${msg}`, 4000);
+      showAuthGate('setup', `🔒 ${msg}`);
+      return;
+    }
     lastSyncSource = 'cache';
     if (!lastDataStamp) {
       try {
@@ -9490,6 +10470,7 @@ async function syncData(silent) {
           const parsed = JSON.parse(cached);
           DB = normalizeDbClient(parsed);
           lastDataStamp = dataStampOf(parsed);
+          applyPrivateMetadataUi();
           renderAll();
         }
       } catch (e) {}
@@ -9779,6 +10760,7 @@ function initHistoryNavigation() {
     if (savedSysView === 'kanban' || savedSysView === 'list') systemViewMode = savedSysView;
   } catch (e) {}
   initThemeToggle();
+  initAuthGate();
   initSyncDialog();
   initCmdPalette();
   initBacklinkDialog();
@@ -9793,54 +10775,64 @@ function initHistoryNavigation() {
   initTabIndicator();
   initMobileSwipe();
 
+  // Check #pair= BEFORE initHistoryNavigation() overwrites location.hash
+  const hasPairHash = /#pair=([A-Za-z0-9\-_]+)/.test(String(window.location.hash || ''));
+  if (hasPairHash) {
+    handlePairingHash();
+  }
+
   // Sync initial DOM active panel if opened via deep-link hash (e.g. #stock)
   document.querySelectorAll('.tab-panel').forEach(p => {
     p.classList.toggle('active', p.id === 'tab-' + activeTab);
   });
   syncTabControls(activeTab, false);
-  initHistoryNavigation();
-  handleLaunchParams();
+  if (!hasPairHash) initHistoryNavigation();
 
   window.addEventListener('online', () => {
-    if (captureQueue.length > 0 && isCaptureConfigured()) {
-      flushCaptureQueue({ silentEmpty: true });
+    if (_appUnlocked && isCaptureConfigured()) {
+      if (captureQueue.length > 0) flushCaptureQueue({ silentEmpty: true });
+      if (marksDirty || Date.now() - _lastMarksPullAt >= 15000) {
+        syncMarksWithCloud('merge', { silent: true });
+      }
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !_appUnlocked) return;
+    if (hasLocalPin()) {
+      const mins = getAutoLockMinutes();
+      if (mins > 0 && Date.now() - _lastActivityAt >= mins * 60 * 1000) {
+        try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
+        showAuthGate('pin');
+        return;
+      }
+    }
+    _lastActivityAt = Date.now();
+    if (isCaptureConfigured() && (marksDirty || Date.now() - _lastMarksPullAt >= 15000)) {
+      syncMarksWithCloud('merge', { silent: true });
     }
   });
 
   window.addEventListener('storage', e => {
-    if (e.key === SB_DONE_KEY || e.key === SB_PIN_KEY) {
+    if (e.key === SB_DONE_KEY || e.key === SB_DONE_DEL_KEY || e.key === SB_PIN_KEY || e.key === SB_PIN_DEL_KEY || e.key === SB_MARKS_DIRTY_KEY) {
       loadLocalMarks();
-      updateTabCounts();
-      TAB_ORDER.forEach(t => dirtyTabs.add(t));
-      ensureTabRendered(activeTab);
+      if (_appUnlocked) {
+        updateTabCounts();
+        TAB_ORDER.forEach(t => dirtyTabs.add(t));
+        ensureTabRendered(activeTab);
+      }
+    }
+    if (e.key === SB_LOCAL_PIN_KEY) {
+      refreshPrivacySettingsUi();
+      applyPrivateMetadataUi();
     }
     if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY) {
       loadCaptureState();
       updateCaptureFabBadge();
+      refreshPrivacySettingsUi();
     }
   });
 
-  // Instant Stale-While-Revalidate startup from localStorage cache
-  let hydrated = false;
-  try {
-    const cached = localStorage.getItem('sb_master_data_cache');
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (parsed && typeof parsed === 'object') {
-        DB = normalizeDbClient(parsed);
-        lastDataStamp = dataStampOf(parsed);
-        lastSyncSource = 'cache';
-        renderAll();
-        hydrated = true;
-      }
-    }
-  } catch (e) {}
-  if (!hydrated) renderSkeletons();
-
-  positionTabIndicator(activeTab, { instant: true, scroll: false });
-  applyTabTheme(activeTab, 0, false);
-  syncWeeklyViewControls();
-  TAB_ORDER.forEach(t => syncFilterDrawerUi(t));
   window._preloadedOutfits = [];
   const preloadOutfits = () => {
     Object.values(TAB_META).forEach(m => {
@@ -9853,7 +10845,14 @@ function initHistoryNavigation() {
   };
   if (window.requestIdleCallback) window.requestIdleCallback(preloadOutfits, { timeout: 2500 });
   else setTimeout(preloadOutfits, 1200);
-  syncData(true);
+
+  if (hasPairHash) {
+    // handlePairingHash() already displays auth gate and unlocks on success
+  } else if (isAppUnlocked()) {
+    enterUnlockedApp();
+  } else {
+    showAuthGate(isCaptureConfigured() ? 'pin' : 'setup');
+  }
 })();
 </script>
 </body>

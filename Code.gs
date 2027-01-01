@@ -26,13 +26,14 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.2.0';
-const SCHEMA_VERSION = '6.2-AutoSync-PWA';
+const SYNC_VERSION = '6.3.0';
+const SCHEMA_VERSION = '6.3-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
 const WEEKLY_FOLDER_ID = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';          // โฟลเดอร์ weekly_work
 const BASE_JSON_FILE_ID = '1fpujdTavBLtKX3zHFTVKi7xWLxlAs9B4';         // 00_MASTER_DATA_BASE.json
+const LIVE_DATA_FILE_NAME = '00_MASTER_DATA_LIVE.json';                // ไฟล์ live JSON ส่วนตัวในโฟลเดอร์ 00_Index
 const SCHEDULE_SHEET_ID = '1RaR4JBKmPKo4ga9eV1FVLxng34YQOr8ICvWXJnNqCw4'; // ตารางงาน FM Sukhothai 2569
 const EMAIL_DIGEST_DOC_NAME = '00_EMAIL_DIGEST_LATEST';
 const DOCTOR_NAME_MATCH = 'ธนวิชญ์';
@@ -52,10 +53,18 @@ const LOCK_WAIT_MS = 10 * 1000;
 const RETRYABLE_HTTP = [408, 429, 500, 502, 503, 504];
 const TZ = 'Asia/Bangkok';
 
+const AUTH_MAX_FAILS = 10;
+const AUTH_LOCKOUT_MS = 15 * 60 * 1000;
+const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
+const MARKS_MAX_TOMBSTONES = 300;
+
 const PROP_SIGNATURE = 'LAST_SYNCED_SIGNATURE';
 const PROP_STATUS = 'LAST_SYNC_STATUS';
 const PROP_TOKEN = 'GITHUB_TOKEN';
 const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
+const PROP_LIVE_DATA_FILE_ID = 'LIVE_DATA_FILE_ID';
+const PROP_SYNC_TARGET = 'SYNC_TARGET_MODE';
+const PROP_AUTH_FAILS = 'AUTH_FAIL_TRACKER';
 const PROP_PRICE_CACHE = 'ASSET_PRICE_CACHE_V1';
 const PROP_PRICE_STATUS = 'ASSET_PRICE_STATUS_V1';
 const PROP_PRICE_OVERRIDES = 'PRICE_SYMBOL_OVERRIDES';
@@ -140,14 +149,93 @@ function setupCaptureToken() {
   return tok;
 }
 
+/** ตั้งค่าโหมดส่วนตัว (1-click): สร้าง CAPTURE_TOKEN, ย้ายการซิงก์ไป Private Drive และลบไฟล์ public บน GitHub */
+function setupPrivateMode() {
+  const props = PropertiesService.getScriptProperties();
+  const tok = setupCaptureToken();
+  props.setProperty(PROP_SYNC_TARGET, 'private_drive');
+  const syncRes = forceSyncNow();
+  let ghDelete = { skipped: true };
+  try {
+    ghDelete = deletePublicGitHubMasterJson_(Date.now() + 60 * 1000);
+  } catch (err) {
+    ghDelete = { deleted: false, error: String(err && err.message || err) };
+    Logger.log('หมายเหตุ: ลบไฟล์ 00_MASTER_DATA.json บน GitHub ไม่สำเร็จ (' + ghDelete.error + ') — ตรวจสอบหรือลบด้วยตนเองได้');
+  }
+  Logger.log('=== ตั้งค่าโหมดส่วนตัว (Private Mode v' + SYNC_VERSION + ') สำเร็จ ===');
+  Logger.log('CAPTURE_TOKEN: ' + tok);
+  Logger.log('ซิงก์เข้า Private Drive: ' + JSON.stringify(syncRes));
+  Logger.log('สถานะการลบไฟล์ Public GitHub: ' + JSON.stringify(ghDelete));
+  Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version → Execute as: Me / Who has access: Anyone แล้วนำ Web App URL + CAPTURE_TOKEN ไปกรอกในหน้าล็อกแอป');
+  return { ok: true, token: tok, sync: syncRes, github_cleanup: ghDelete };
+}
+
+function constantTimeEqual_(a, b) {
+  const sa = String(a == null ? '' : a);
+  const sb = String(b == null ? '' : b);
+  const len = Math.max(sa.length, sb.length);
+  let diff = sa.length ^ sb.length;
+  for (let i = 0; i < len; i++) {
+    const ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    const cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0;
+}
+
+function verifyAccessToken_(provided, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const expectedToken = props.getProperty(PROP_CAPTURE_TOKEN);
+  if (!expectedToken || !expectedToken.trim()) {
+    return { ok: false, error: 'ยังไม่ได้ตั้งค่า CAPTURE_TOKEN ใน Script Properties (รัน setupPrivateMode() ใน Apps Script)' };
+  }
+  let tracker = { count: 0, lockedUntil: 0 };
+  try {
+    const raw = props.getProperty(PROP_AUTH_FAILS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        tracker = { count: Number(parsed.count || 0), lockedUntil: Number(parsed.lockedUntil || 0) };
+      }
+    }
+  } catch (e) {}
+  const now = Date.now();
+  if (tracker.lockedUntil && now < tracker.lockedUntil) {
+    return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่' };
+  }
+  const ok = constantTimeEqual_(String(provided || '').trim(), expectedToken.trim());
+  if (!ok) {
+    const prevCount = (tracker.lockedUntil && now >= tracker.lockedUntil) ? 0 : tracker.count;
+    const nextCount = prevCount + 1;
+    const nextTracker = {
+      count: nextCount,
+      lockedUntil: nextCount >= AUTH_MAX_FAILS ? now + AUTH_LOCKOUT_MS : 0
+    };
+    props.setProperty(PROP_AUTH_FAILS, JSON.stringify(nextTracker));
+    if (nextTracker.lockedUntil) {
+      return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' };
+    }
+    return { ok: false, error: 'Token ไม่ถูกต้อง' };
+  }
+  if (tracker.count || tracker.lockedUntil) {
+    try { props.deleteProperty(PROP_AUTH_FAILS); } catch (e) { props.setProperty(PROP_AUTH_FAILS, '{}'); }
+  }
+  return { ok: true };
+}
+
 /**
- * Web App endpoint (ถ้า Deploy เป็น Web App)
- *  - GET ?action=status (ค่าเริ่มต้น) → สถานะการซิงก์ล่าสุด (เร็ว ไม่อ่านเอกสาร)
- *  - GET ?force=1                    → สั่งซิงก์ทันที แล้วคืนสถานะ
- *  - GET ?prices=1                   → สั่งรีเฟรชราคาสินทรัพย์ทันที
+ * Web App endpoint (Locked-down: ต้องส่ง ?token=<CAPTURE_TOKEN> ทุกครั้ง)
+ *  - GET ?token=...                  → สถานะการซิงก์ล่าสุด
+ *  - GET ?token=...&force=1          → สั่งซิงก์ทันที แล้วคืนสถานะ
+ *  - GET ?token=...&prices=1         → สั่งรีเฟรชราคาสินทรัพย์ทันที
  */
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  const props = PropertiesService.getScriptProperties();
+  const auth = verifyAccessToken_(p.token, props);
+  if (!auth.ok) {
+    return jsonOut_({ ok: false, error: auth.rateLimited ? auth.error : 'Unauthorized — Private Second Brain' });
+  }
   let body;
   if (p.prices === '1') {
     try {
@@ -247,8 +335,19 @@ function runSync_(opts) {
     const base = readBaseJson_();
     mark('read_base_json_ms', t);
 
+    const syncTarget = String(props.getProperty(PROP_SYNC_TARGET) || 'private_drive').trim();
+
     t = Date.now();
-    const remote = readRemoteMasterJson_(started + HARD_DEADLINE_MS);
+    let remote = (syncTarget === 'github_legacy')
+      ? readRemoteMasterJson_(started + HARD_DEADLINE_MS)
+      : readDriveLiveMasterJson_(props);
+    if (!remote && syncTarget !== 'github_legacy' && props.getProperty(PROP_TOKEN)) {
+      try {
+        remote = readRemoteMasterJson_(started + HARD_DEADLINE_MS);
+      } catch (e) {
+        Logger.log('อ่าน fallback remote GitHub JSON ไม่สำเร็จ (ข้ามได้): ' + e);
+      }
+    }
     mark('read_remote_json_ms', t);
 
     t = Date.now();
@@ -297,20 +396,27 @@ function runSync_(opts) {
       warnings: uniqueWarnings
     };
 
-    assertTimeBudget_(started, SOFT_TIME_LIMIT_MS, 'ก่อน Push ขึ้น GitHub');
+    if (syncTarget !== 'github_legacy') {
+      payload.metadata.architecture = 'Private Google Drive + Authenticated Apps Script';
+    }
+
+    assertTimeBudget_(started, SOFT_TIME_LIMIT_MS, 'ก่อนบันทึกข้อมูลล่าสุด');
 
     t = Date.now();
-    const push = pushPayloadToGitHub_(payload, started + HARD_DEADLINE_MS);
-    mark('github_push_ms', t);
+    const push = (syncTarget === 'github_legacy')
+      ? pushPayloadToGitHub_(payload, started + HARD_DEADLINE_MS)
+      : writeDriveLiveMasterJson_(payload, props);
+    mark(syncTarget === 'github_legacy' ? 'github_push_ms' : 'drive_write_ms', t);
 
     const status = {
       status: 'ok',
+      target: syncTarget,
       at: nowBangkok_(),
       trigger: opts.trigger,
       duration_ms: Date.now() - started,
       timings: timings,
       email_source: emailSource,
-      commit: push.commit,
+      commit: push.commit || push.file_id || '',
       bytes: push.bytes,
       counts: payload.metadata.sync.counts,
       price_sync: priceSync,
@@ -1226,7 +1332,12 @@ function buildPayload_(base, live, weekly, remote) {
       owner: 'นพ.ธนวิชญ์',
       last_updated: nowBangkok_(),
       schema_version: SCHEMA_VERSION,
-      architecture: 'GitHub-Native Static JSON + Base & Remote Upsert Merge (Docs API)'
+      architecture: 'Private Google Drive + Authenticated Apps Script',
+      links: {
+        master_doc: 'https://docs.google.com/document/d/' + MASTER_DB_DOC_ID + '/edit',
+        weekly_folder: 'https://drive.google.com/drive/folders/' + WEEKLY_FOLDER_ID,
+        index_folder: 'https://drive.google.com/drive/folders/' + INDEX_FOLDER_ID
+      }
     },
     config: base.config || {},
     brief_log: mergeByKey_(base.brief_log, live.brief_log, 'date'),
@@ -1816,6 +1927,91 @@ function pushPayloadToGitHub_(payload, deadlineMs) {
 }
 
 /* ============================================================================
+ * PRIVATE DRIVE LIVE JSON STORAGE (Owner-Only, Served via Authenticated Web App)
+ * ========================================================================== */
+
+function resolveLiveDataFile_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cachedId = props.getProperty(PROP_LIVE_DATA_FILE_ID);
+  if (cachedId) {
+    try {
+      const f = DriveApp.getFileById(cachedId);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const q = "'" + INDEX_FOLDER_ID + "' in parents and title = '" + LIVE_DATA_FILE_NAME + "' and trashed = false";
+  const it = DriveApp.searchFiles(q);
+  if (it.hasNext()) {
+    const f = it.next();
+    props.setProperty(PROP_LIVE_DATA_FILE_ID, f.getId());
+    return f;
+  }
+  return null;
+}
+
+function readDriveLiveMasterJson_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const file = resolveLiveDataFile_(props);
+  if (!file) return null;
+  try {
+    const text = file.getBlob().getDataAsString('UTF-8');
+    if (!text) return null;
+    const parsed = JSON.parse(text);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (e) {
+    Logger.log('อ่าน ' + LIVE_DATA_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
+    return null;
+  }
+}
+
+function writeDriveLiveMasterJson_(payload, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const json = JSON.stringify(payload);
+  const bytes = Utilities.newBlob(json).getBytes().length;
+  let file = resolveLiveDataFile_(props);
+  if (file) {
+    file.setContent(json);
+  } else {
+    const folder = DriveApp.getFolderById(INDEX_FOLDER_ID);
+    file = folder.createFile(LIVE_DATA_FILE_NAME, json, 'application/json');
+    props.setProperty(PROP_LIVE_DATA_FILE_ID, file.getId());
+  }
+  return { target: 'private_drive', file_id: file.getId(), bytes: bytes };
+}
+
+function deletePublicGitHubMasterJson_(deadlineMs) {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty(PROP_TOKEN)) {
+    return { deleted: false, skipped: true, reason: 'ไม่มี GITHUB_TOKEN' };
+  }
+  const headers = githubHeaders_();
+  const sha = getRemoteSha_(headers, deadlineMs);
+  if (!sha) {
+    return { deleted: false, skipped: true, reason: 'ไม่พบไฟล์ ' + GITHUB_FILE_PATH + ' บน GitHub แล้ว' };
+  }
+  const apiUrl = 'https://api.github.com/repos/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/contents/' + GITHUB_FILE_PATH;
+  const res = fetchWithRetry_(apiUrl, {
+    method: 'delete',
+    headers: headers,
+    contentType: 'application/json',
+    payload: JSON.stringify({
+      message: 'chore(privacy): remove public 00_MASTER_DATA.json (moved to private Drive) [skip ci]',
+      sha: sha,
+      branch: GITHUB_BRANCH
+    }),
+    muteHttpExceptions: true
+  }, deadlineMs);
+  const code = res.getResponseCode();
+  if (code === 200 || code === 204) {
+    return { deleted: true, status: code };
+  }
+  if (code === 404) {
+    return { deleted: false, skipped: true, status: 404 };
+  }
+  throw new Error('DELETE GitHub ล้มเหลว (HTTP ' + code + '): ' + truncate_(res.getContentText(), 200));
+}
+
+/* ============================================================================
  * LIVE ASSET PRICE ENGINE (Multi-Market Yahoo Finance + Failure Alerts)
  * ========================================================================== */
 
@@ -2252,9 +2448,81 @@ function isNonEmptyVal_(v) {
   return s !== '' && s !== '-';
 }
 
+function sanitizeMarkMap_(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  Object.keys(obj).forEach(function (k) {
+    const n = Number(obj[k]);
+    if (k && isFinite(n) && n > 0) out[k] = n;
+  });
+  return out;
+}
+
+function capTombstones_(delObj) {
+  const keys = Object.keys(delObj);
+  if (keys.length <= MARKS_MAX_TOMBSTONES) return delObj;
+  keys.sort(function (a, b) { return Number(delObj[b] || 0) - Number(delObj[a] || 0); });
+  const capped = {};
+  for (let i = 0; i < MARKS_MAX_TOMBSTONES; i++) {
+    capped[keys[i]] = delObj[keys[i]];
+  }
+  return capped;
+}
+
+function mergeMarkMaps_(aVal, aDel, bVal, bDel, ttlMs) {
+  const av = sanitizeMarkMap_(aVal);
+  const ad = sanitizeMarkMap_(aDel);
+  const bv = sanitizeMarkMap_(bVal);
+  const bd = sanitizeMarkMap_(bDel);
+  const now = Date.now();
+  const keys = {};
+  Object.keys(av).forEach(function (k) { keys[k] = true; });
+  Object.keys(ad).forEach(function (k) { keys[k] = true; });
+  Object.keys(bv).forEach(function (k) { keys[k] = true; });
+  Object.keys(bd).forEach(function (k) { keys[k] = true; });
+  const val = {};
+  const del = {};
+  Object.keys(keys).forEach(function (k) {
+    const setTs = Math.max(av[k] || 0, bv[k] || 0);
+    const delTs = Math.max(ad[k] || 0, bd[k] || 0);
+    if (setTs > delTs) {
+      if (ttlMs > 0 && setTs > 1e11 && now - setTs > ttlMs) return;
+      val[k] = setTs;
+    } else if (delTs > 0) {
+      if (delTs > 1e11 && now - delTs > MARKS_TTL_MS) return;
+      del[k] = delTs;
+    }
+  });
+  return { val: val, del: capTombstones_(del) };
+}
+
+function loadStoredMarks_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const existing = parseJsonObjectSafe_(props.getProperty(PROP_USER_MARKS));
+  return {
+    done: sanitizeMarkMap_(existing.done),
+    done_del: sanitizeMarkMap_(existing.done_del),
+    pins: sanitizeMarkMap_(existing.pins),
+    pins_del: sanitizeMarkMap_(existing.pins_del),
+    updated_at: existing.updated_at || ''
+  };
+}
+
+function saveStoredMarks_(props, marks) {
+  const saved = {
+    done: sanitizeMarkMap_(marks.done),
+    done_del: capTombstones_(sanitizeMarkMap_(marks.done_del)),
+    pins: sanitizeMarkMap_(marks.pins),
+    pins_del: capTombstones_(sanitizeMarkMap_(marks.pins_del)),
+    updated_at: nowBangkok_()
+  };
+  props.setProperty(PROP_USER_MARKS, JSON.stringify(saved));
+  return saved;
+}
+
 /**
  * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
- * Actions: ping | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
+ * Actions: ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
  */
 function doPost(e) {
   let body;
@@ -2266,12 +2534,9 @@ function doPost(e) {
   }
 
   const props = PropertiesService.getScriptProperties();
-  const expectedToken = props.getProperty(PROP_CAPTURE_TOKEN);
-  if (!expectedToken || !expectedToken.trim()) {
-    return jsonOut_({ ok: false, error: 'ยังไม่ได้ตั้งค่า CAPTURE_TOKEN ใน Script Properties (รัน setupCaptureToken() ใน Apps Script)' });
-  }
-  if (!body || String(body.token || '').trim() !== expectedToken.trim()) {
-    return jsonOut_({ ok: false, error: 'Token ไม่ถูกต้อง' });
+  const auth = verifyAccessToken_(body && body.token, props);
+  if (!auth.ok) {
+    return jsonOut_({ ok: false, error: auth.error, rate_limited: Boolean(auth.rateLimited) });
   }
 
   const action = String(body.action || '').trim();
@@ -2288,6 +2553,45 @@ function doPost(e) {
     }
   }
 
+  if (action === 'get_data') {
+    let marks = loadStoredMarks_(props);
+    if (body.marks && typeof body.marks === 'object') {
+      const mLock = LockService.getScriptLock();
+      if (mLock.tryLock(LOCK_WAIT_MS)) {
+        try {
+          const cur = loadStoredMarks_(props);
+          const mergedDone = mergeMarkMaps_(cur.done, cur.done_del, body.marks.done, body.marks.done_del, MARKS_TTL_MS);
+          const mergedPins = mergeMarkMaps_(cur.pins, cur.pins_del, body.marks.pins, body.marks.pins_del, 0);
+          marks = saveStoredMarks_(props, {
+            done: mergedDone.val,
+            done_del: mergedDone.del,
+            pins: mergedPins.val,
+            pins_del: mergedPins.del
+          });
+        } finally {
+          mLock.releaseLock();
+        }
+      }
+    }
+    let data = readDriveLiveMasterJson_(props);
+    if (!data) {
+      try {
+        runSync_({ force: true, trigger: 'first_fetch' });
+        data = readDriveLiveMasterJson_(props);
+      } catch (err) {
+        return jsonOut_({ ok: false, action: 'get_data', error: String(err && err.message || err) });
+      }
+    }
+    if (!data) {
+      return jsonOut_({ ok: false, action: 'get_data', error: 'ไม่พบข้อมูล ' + LIVE_DATA_FILE_NAME + ' ใน Private Drive' });
+    }
+    const lastUpdated = (data.metadata && data.metadata.last_updated) ? String(data.metadata.last_updated) : '';
+    if (body.known_updated && lastUpdated && lastUpdated === String(body.known_updated)) {
+      return jsonOut_({ ok: true, action: 'get_data', unchanged: true, last_updated: lastUpdated, marks: marks });
+    }
+    return jsonOut_({ ok: true, action: 'get_data', unchanged: false, last_updated: lastUpdated, data: data, marks: marks });
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) {
     return jsonOut_({ ok: false, error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
@@ -2297,29 +2601,28 @@ function doPost(e) {
   let result = null;
   try {
     if (action === 'sync_marks') {
-      const existing = parseJsonObjectSafe_(props.getProperty(PROP_USER_MARKS));
-      const curDone = (existing.done && typeof existing.done === 'object') ? existing.done : {};
-      const curPins = (existing.pins && typeof existing.pins === 'object') ? existing.pins : {};
+      const cur = loadStoredMarks_(props);
       const mode = String(body.mode || 'merge');
-      let nextDone = Object.assign({}, curDone);
-      let nextPins = Object.assign({}, curPins);
-      if (mode === 'push') {
-        nextDone = (body.done && typeof body.done === 'object') ? body.done : {};
-        nextPins = (body.pins && typeof body.pins === 'object') ? body.pins : {};
-      } else if (mode === 'merge') {
-        if (body.done && typeof body.done === 'object') {
-          Object.keys(body.done).forEach(function (k) {
-            if (body.done[k]) nextDone[k] = body.done[k];
-          });
-        }
-        if (body.pins && typeof body.pins === 'object') {
-          Object.keys(body.pins).forEach(function (k) {
-            if (body.pins[k]) nextPins[k] = body.pins[k];
-          });
-        }
+      let saved;
+      if (mode === 'pull') {
+        saved = cur;
+      } else if (mode === 'push') {
+        saved = saveStoredMarks_(props, {
+          done: body.done,
+          done_del: body.done_del,
+          pins: body.pins,
+          pins_del: body.pins_del
+        });
+      } else {
+        const mergedDone = mergeMarkMaps_(cur.done, cur.done_del, body.done, body.done_del, MARKS_TTL_MS);
+        const mergedPins = mergeMarkMaps_(cur.pins, cur.pins_del, body.pins, body.pins_del, 0);
+        saved = saveStoredMarks_(props, {
+          done: mergedDone.val,
+          done_del: mergedDone.del,
+          pins: mergedPins.val,
+          pins_del: mergedPins.del
+        });
       }
-      const saved = { done: nextDone, pins: nextPins, updated_at: nowBangkok_() };
-      if (mode !== 'pull') props.setProperty(PROP_USER_MARKS, JSON.stringify(saved));
       return jsonOut_({ ok: true, action: 'sync_marks', mode: mode, marks: saved });
     }
 

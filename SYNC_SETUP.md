@@ -98,7 +98,38 @@
 
 ---
 
-## 5. ทดสอบ Offline บนเครื่อง
+## 5. อัปเกรดเป็น v6.3.0 / v9.19.0 (Private Mode + Auto-Sync Email Marks + AM/PM Room Analytics)
+
+### สิ่งที่เปลี่ยนใน v6.3.0
+- **ความเป็นส่วนตัวระดับเจ้าของคนเดียว (Owner-Only Privacy)**:
+  - ย้ายข้อมูลจริงจากไฟล์สาธารณะบน GitHub (`00_MASTER_DATA.json`) ไปเก็บเฉพาะใน **Private Google Drive** (`00_MASTER_DATA_LIVE.json` ในโฟลเดอร์ `00_Index`)
+  - เสิร์ฟข้อมูลผ่าน Apps Script Web App (`doPost` action `get_data`) ที่ตรวจ **`CAPTURE_TOKEN`** แบบ constant-time พร้อม rate limit ล็อก 15 นาทีเมื่อใส่ผิด 10 ครั้ง
+  - ปิดการเข้าถึง `doGet` แบบไม่ส่ง `token` และเพิ่มหน้าจอล็อก (`#auth-gate`), PIN เครื่อง (PBKDF2 SHA-256), ล็อกอัตโนมัติ, ปุ่มล้างข้อมูลเครื่อง และ `robots.txt` (`Disallow: /`)
+- **ซิงก์ติ๊กถูกอีเมล & หมุดปักข้ามเครื่องอัตโนมัติ (LWW + Tombstones)**:
+  - แก้บั๊กตัวแปรเดิม (`doneMarks`/`pinMarks`) ให้ส่งค่าจริงพร้อม tombstone (`done_del`/`pins_del`)
+  - ซิงก์อัตโนมัติทันทีที่กดติ๊ก/ยกเลิกติ๊ก, ตอนเปิดแอป และตอนสลับกลับเข้ามาใช้งาน พร้อมระบบ Last-Write-Wins (ติ๊กหรือยกเลิกติ๊กที่ใหม่กว่าชนะเสมอ)
+- **วิเคราะห์ภาระงานห้องตรวจรวมเช้า–บ่าย**:
+  - นับทั้ง `am_work` และ `pm_work` จัดอันดับตามยอดผู้ป่วยรวม และแตะกรองได้ทั้งคาบเช้า–บ่าย
+
+### ขั้นตอนเปิดใช้งานโหมดส่วนตัว (ทำครั้งเดียว ~2 นาที)
+1. **อัปเดต `Code.gs` ใน Apps Script**:
+   - เปิดโปรเจกต์ Apps Script `Second_brain` → วาง [Code.gs](Code.gs) เวอร์ชัน **v6.3.0** ทับของเดิมแล้วกด **Save**
+2. **รัน `setupPrivateMode` (1 คลิก)**:
+   - เลือกฟังก์ชัน **`setupPrivateMode`** → กด **▶ Run**
+   - ระบบจะสร้าง `CAPTURE_TOKEN` (หากยังไม่มี), เปลี่ยนเป้าหมายซิงก์เป็น `private_drive`, สร้าง/อัปเดตไฟล์ `00_MASTER_DATA_LIVE.json` ในโฟลเดอร์ `00_Index` และลบ `00_MASTER_DATA.json` ออกจาก GitHub ให้อัตโนมัติ (หากมี `GITHUB_TOKEN` อยู่)
+   - คัดลอกค่า **`CAPTURE_TOKEN`** จาก **Execution log**
+3. **Deploy Web App เวอร์ชันใหม่**:
+   - กด **Deploy → Manage deployments → Edit (ดินสอ) → Version: New version**
+   - ตรวจสอบ **Execute as: Me** และ **Who has access: Anyone** *(ปลอดภัยด้วย `CAPTURE_TOKEN`)* → กด **Deploy**
+   - คัดลอก **Web App URL** (`https://script.google.com/macros/s/.../exec`)
+4. **เข้าสู่ระบบในเครื่องแรกและจับคู่เครื่องอื่น**:
+   - เปิดแอป Second Brain → กรอก **Web App URL** และ **`CAPTURE_TOKEN`** → กด **`🔓 ยืนยันตัวตน & เปิดใช้งาน`**
+   - สำหรับเครื่องที่ 2 (มือถือ/แท็บเล็ต/คอมอื่น): เปิดปุ่ม **`＋` → `⚙️ ตั้งค่า` → `🔗 คัดลอกลิงก์จับคู่`** บนเครื่องแรก แล้วนำลิงก์ไปเปิดบนอีกเครื่องเพื่อเชื่อมต่อทันที *(ระบบจะล้าง `#pair=...` ออกจากแถบ URL อัตโนมัติ และห้ามส่งลิงก์นี้ให้ผู้อื่น)*
+   - *(แนะนำ)* ตั้ง **PIN เครื่องนี้** และ **ล็อกอัตโนมัติ** ในเมนูเดียวกันเพื่อป้องกันคนมาหยิบเครื่องไปเปิดดู
+
+---
+
+## 6. ทดสอบ Offline บนเครื่อง
 
 ```bash
 node tests/sync.test.js
