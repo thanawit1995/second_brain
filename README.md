@@ -13,7 +13,7 @@
 1. วาง `Code.gs` v6.3.0 ลงใน Google Apps Script แล้วกด Save
 2. รันฟังก์ชัน **`setupPrivateMode`** 1 ครั้ง แล้วคัดลอก `CAPTURE_TOKEN`
 3. Deploy Web App เวอร์ชันใหม่ (`Execute as: Me`, `Who has access: Anyone`)
-4. กรอก **Web App URL** + **`CAPTURE_TOKEN`** บนหน้าล็อกแอป แล้วใช้ปุ่ม **`🔗 คัดลอกลิงก์จับคู่`** สำหรับอุปกรณ์อื่น
+4. กรอก **Web App URL** + **`CAPTURE_TOKEN`** บนหน้าล็อกแอป แล้วใช้ปุ่ม **`🔗 คัดลอกลิงก์จับคู่`** (แตะรูปอวตาร → **`🛡️ ความเป็นส่วนตัว`**) สำหรับอุปกรณ์อื่น
 
 ## ทดสอบ Offline
 ```bash

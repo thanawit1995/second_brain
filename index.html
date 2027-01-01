@@ -2151,7 +2151,7 @@
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
-    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#capture-dialog, dialog#capture-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop { transition-duration: 0.1s !important; }
+    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#capture-dialog, dialog#capture-dialog::backdrop, dialog#settings-dialog, dialog#settings-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop { transition-duration: 0.1s !important; }
   }
 
   /* ==================== v9.16.0: TODAY TAB, COMMAND PALETTE & MARKS ==================== */
@@ -3313,6 +3313,7 @@
 
   /* Native dialogs: Quick Capture & Detail Modal */
   dialog#capture-dialog,
+  dialog#settings-dialog,
   dialog#detail-dialog {
     margin: auto;
     width: min(94vw, 540px);
@@ -3330,14 +3331,18 @@
     transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.22s allow-discrete, display 0.22s allow-discrete;
   }
   dialog#capture-dialog[open],
+  dialog#settings-dialog[open],
   dialog#detail-dialog[open] { display: flex; }
   dialog#capture-dialog[open]:where(:not([data-closing])),
+  dialog#settings-dialog[open]:where(:not([data-closing])),
   dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 1; transform: translateY(0) scale(1); }
   @starting-style {
     dialog#capture-dialog[open]:where(:not([data-closing])),
+    dialog#settings-dialog[open]:where(:not([data-closing])),
     dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 0; transform: translateY(10px) scale(0.96); }
   }
   dialog#capture-dialog::backdrop,
+  dialog#settings-dialog::backdrop,
   dialog#detail-dialog::backdrop {
     background-color: rgba(15, 23, 42, 0);
     backdrop-filter: blur(0px);
@@ -3346,27 +3351,40 @@
     transition: background-color 0.22s ease, backdrop-filter 0.22s ease, overlay 0.22s allow-discrete, display 0.22s allow-discrete;
   }
   dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+  dialog#settings-dialog[open]:where(:not([data-closing]))::backdrop,
   dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
     background-color: rgba(15, 23, 42, 0.56);
     backdrop-filter: blur(3px);
   }
   @starting-style {
     dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+    dialog#settings-dialog[open]:where(:not([data-closing]))::backdrop,
     dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
       background-color: rgba(15, 23, 42, 0);
       backdrop-filter: blur(0px);
     }
   }
   dialog#capture-dialog .dlg-body,
+  dialog#settings-dialog .dlg-body,
   dialog#detail-dialog .dlg-body {
     overflow-y: auto;
     flex: 1;
     overscroll-behavior: contain;
   }
+  .settings-conn-details summary {
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--text);
+    user-select: none;
+  }
+  .settings-conn-details[open] summary {
+    margin-bottom: 4px;
+  }
 
   .cap-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 10px;
   }
@@ -3843,14 +3861,10 @@
                 </button>
                 <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
                 <div class="mp-group">
-                  <div class="mp-group-label">การซิงก์ &amp; สำรองข้อมูล</div>
+                  <div class="mp-group-label">การซิงก์</div>
                   <div class="mp-grid">
                     <button type="button" class="btn-sm primary mp-btn" id="sync-btn" onclick="syncData(false);closeMascotPopup();"><span class="spin-icon" aria-hidden="true">🔄</span> ซิงก์ตอนนี้</button>
                     <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
-                    <label class="btn-sm mp-btn" style="position:relative;cursor:pointer;">
-                      📤 นำเข้า JSON <input type="file" id="import-json-input" accept=".json,application/json" class="visually-hidden" onchange="importJson(event);closeMascotPopup();">
-                    </label>
-                    <button type="button" class="btn-sm mp-btn" onclick="exportJson();closeMascotPopup();">💾 ส่งออก JSON</button>
                   </div>
                 </div>
                 <div class="mp-group mp-group-sep">
@@ -3873,9 +3887,8 @@
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">ความเป็นส่วนตัว &amp; การแสดงผล</div>
                   <div class="mp-grid">
-                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openCaptureDialog('settings');">🛡️ ความเป็นส่วนตัว</button>
+                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSettingsDialog();">🛡️ ความเป็นส่วนตัว</button>
                     <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();">🔒 ล็อกแอป</button>
-                    <button type="button" class="btn-sm mp-btn" id="view-btn" onclick="cycleViewMode()">⚡ Auto</button>
                     <button type="button" class="btn-sm theme-btn mp-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
                       <span class="theme-to-dark" aria-hidden="true">🌙 โหมดมืด</span>
                       <span class="theme-to-light" aria-hidden="true">☀️ โหมดสว่าง</span>
@@ -4252,7 +4265,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.19.1 • Private Workspace</span>
+        <span>Second Brain v9.19.2 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -4313,7 +4326,7 @@
 
 <dialog id="capture-dialog" closedby="any" aria-labelledby="capture-dialog-title">
   <div class="dlg-header">
-    <h2 id="capture-dialog-title">➕ จดด่วน &amp; เชื่อมต่อ (Quick Capture)</h2>
+    <h2 id="capture-dialog-title">➕ จดด่วน (Quick Capture)</h2>
     <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeCaptureDialog()">✕ ปิด</button>
   </div>
   <div id="cap-status" class="cap-status" role="status" aria-live="polite"></div>
@@ -4322,7 +4335,6 @@
       <button type="button" class="cap-tab-btn active" role="tab" aria-selected="true" data-cap-tab="note">📥 โน้ต</button>
       <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="clinic">🏥 คลินิก</button>
       <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="project" title="อัปเดตโครงการ">🚀 ระบบ</button>
-      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="settings">⚙️ ตั้งค่า</button>
     </div>
     <div id="cap-queue-box" class="cap-queue-box is-hidden"></div>
 
@@ -4409,47 +4421,53 @@
       </div>
     </div>
 
-    <div id="cap-pane-settings" class="cap-form is-hidden">
-      <p class="cap-hint">เชื่อมต่อกับ Google Apps Script Web App (<code>Code.gs</code> v6.3.0) ในโหมดส่วนตัว — ข้อมูลเก็บเฉพาะใน Private Google Drive และซิงก์หมุด/ติ๊กเสร็จข้ามเครื่องอัตโนมัติ</p>
+  </div>
+</dialog>
+
+<dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+  <div class="dlg-header">
+    <h2 id="settings-dialog-title">🛡️ ความเป็นส่วนตัว &amp; ตั้งค่า</h2>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeSettingsDialog()">✕ ปิด</button>
+  </div>
+  <div id="settings-status" class="cap-status" role="status" aria-live="polite"></div>
+  <div class="dlg-body">
+    <div class="priv-box">
+      <div class="priv-row">
+        <span id="priv-conn-summary">โหมดส่วนตัวพร้อมใช้งาน</span>
+        <button type="button" class="btn-sm" onclick="copyDevicePairingLink()">🔗 คัดลอกลิงก์จับคู่</button>
+      </div>
+      <div class="priv-row">
+        <span id="priv-pin-status">PIN เครื่องนี้: ยังไม่ได้ตั้ง</span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="btn-sm" onclick="promptSetLocalPin()">🔑 ตั้ง / เปลี่ยน PIN</button>
+          <button type="button" class="btn-sm is-hidden" id="priv-pin-remove-btn" onclick="removeLocalPin()">ลบ PIN</button>
+        </div>
+      </div>
+      <div class="priv-row">
+        <label for="priv-autolock-select">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน</label>
+        <select id="priv-autolock-select" onchange="setAutoLockMinutes(this.value)">
+          <option value="0">ปิด</option>
+          <option value="5">5 นาที</option>
+          <option value="15">15 นาที</option>
+          <option value="30">30 นาที</option>
+        </select>
+      </div>
+    </div>
+
+    <details class="priv-box settings-conn-details" id="settings-conn-details">
+      <summary>⚙️ การเชื่อมต่อ Apps Script</summary>
       <label class="cap-field"><span>Apps Script Web App URL</span><input type="url" id="cap-cfg-url" placeholder="https://script.google.com/macros/s/.../exec"></label>
       <label class="cap-field"><span>CAPTURE_TOKEN</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัสจากฟังก์ชัน setupPrivateMode()"></label>
       <div class="cap-actions">
-        <button type="button" class="btn-sm primary" onclick="saveCaptureCfg()">💾 บันทึก</button>
-        <button type="button" class="btn-sm" onclick="testCaptureConnection()">🧪 ทดสอบเชื่อมต่อ</button>
-        <button type="button" class="btn-sm" onclick="triggerRemotePriceRefresh()">📈 อัปเดตราคา</button>
+        <button type="button" class="btn-sm primary" onclick="testCaptureConnection()">💾 บันทึก &amp; ทดสอบเชื่อมต่อ</button>
       </div>
-      <div class="cap-sep"></div>
-      <div class="priv-box">
-        <div style="font-size:0.75rem;font-weight:800;color:var(--text);">🛡️ ความเป็นส่วนตัว &amp; การจับคู่อุปกรณ์</div>
-        <div class="priv-row">
-          <span id="priv-conn-summary">โหมดส่วนตัวพร้อมใช้งาน</span>
-          <button type="button" class="btn-sm" onclick="copyDevicePairingLink()">🔗 คัดลอกลิงก์จับคู่</button>
-        </div>
-        <div class="priv-row">
-          <span id="priv-pin-status">PIN เครื่องนี้: ยังไม่ได้ตั้ง</span>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn-sm" onclick="promptSetLocalPin()">🔑 ตั้ง / เปลี่ยน PIN</button>
-            <button type="button" class="btn-sm is-hidden" id="priv-pin-remove-btn" onclick="removeLocalPin()">ลบ PIN</button>
-          </div>
-        </div>
-        <div class="priv-row">
-          <label for="priv-autolock-select">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน</label>
-          <select id="priv-autolock-select" onchange="setAutoLockMinutes(this.value)">
-            <option value="0">ปิด</option>
-            <option value="5">5 นาที</option>
-            <option value="15">15 นาที</option>
-            <option value="30">30 นาที</option>
-          </select>
-        </div>
-      </div>
-      <div class="cap-sep"></div>
-      <div style="font-size:0.74rem;font-weight:700;color:var(--text-body);">☁️ ซิงก์หมุดปัก &amp; รายการติ๊กเสร็จข้ามเครื่อง (Auto-sync เปิดอยู่)</div>
-      <div id="marks-sync-status" style="font-size:0.71rem;color:var(--muted);">ซิงก์อัตโนมัติทุกครั้งที่กดติ๊ก/ปักหมุด และเมื่อเปิดแอป</div>
-      <div class="cap-actions">
-        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ รวมข้อมูล (Merge)</button>
-        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('pull')">⬇️ ดึงจาก Cloud</button>
-        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice()">🚪 ออกจากระบบ &amp; ล้างเครื่อง</button>
-      </div>
+    </details>
+
+    <div class="cap-sep"></div>
+    <div id="marks-sync-status" style="font-size:0.72rem;color:var(--muted);">ซิงก์ติ๊กถูก &amp; หมุดข้ามเครื่องอัตโนมัติ</div>
+    <div class="cap-actions">
+      <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ ซิงก์ติ๊กถูกตอนนี้</button>
+      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice()">🚪 ออกจากระบบ &amp; ล้างเครื่อง</button>
     </div>
   </div>
 </dialog>
@@ -5539,6 +5557,36 @@ function loadCaptureState() {
   } catch (e) { captureQueue = []; }
 }
 
+function setSettingsStatus(type, msg) {
+  const el = document.getElementById('settings-status');
+  if (!el) return;
+  if (!msg) { el.className = 'cap-status'; el.textContent = ''; return; }
+  el.className = 'cap-status is-show is-' + type;
+  el.textContent = msg;
+}
+
+function openSettingsDialog() {
+  const dlg = document.getElementById('settings-dialog');
+  if (!dlg) return;
+  const urlEl = document.getElementById('cap-cfg-url');
+  const tokEl = document.getElementById('cap-cfg-token');
+  if (urlEl) urlEl.value = captureCfg.url;
+  if (tokEl) tokEl.value = captureCfg.token;
+  refreshPrivacySettingsUi();
+  const connDet = document.getElementById('settings-conn-details');
+  if (connDet) connDet.open = !isCaptureConfigured();
+  setSettingsStatus('', '');
+  openAnimatedDialog(dlg, 'settings');
+}
+
+function closeSettingsDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('settings-dialog'), 'settings', opts);
+}
+
+function initSettingsDialog() {
+  initDialogDismiss(document.getElementById('settings-dialog'), () => closeSettingsDialog());
+}
+
 function saveCaptureCfg() {
   const urlEl = document.getElementById('cap-cfg-url');
   const tokEl = document.getElementById('cap-cfg-token');
@@ -5547,8 +5595,9 @@ function saveCaptureCfg() {
     token: tokEl ? tokEl.value.trim() : captureCfg.token
   };
   try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
-  setCaptureStatus('ok', isCaptureConfigured() ? '✅ บันทึกการตั้งค่า Web App แล้ว' : '⚠️ ล้างค่าแล้ว — กรอก URL และ Token ให้ครบเพื่อเชื่อมต่อ Apps Script');
+  setSettingsStatus('ok', isCaptureConfigured() ? '✅ บันทึกการตั้งค่า Web App แล้ว' : '⚠️ ล้างค่าแล้ว — กรอก URL และ Token ให้ครบเพื่อเชื่อมต่อ Apps Script');
   showToast(isCaptureConfigured() ? '✅ บันทึกการตั้งค่าแล้ว' : '⚠️ ล้างค่าการเชื่อมต่อแล้ว', 2000);
+  refreshPrivacySettingsUi();
   renderPriceBannerHtml('stock-price-banner');
   renderPriceBannerHtml('watchlist-price-banner');
 }
@@ -5580,23 +5629,16 @@ function setCaptureStatus(type, msg) {
 }
 
 function setCaptureMode(mode) {
-  captureMode = ['note', 'clinic', 'project', 'settings'].includes(mode) ? mode : 'note';
+  captureMode = ['note', 'clinic', 'project'].includes(mode) ? mode : 'note';
   document.querySelectorAll('[data-cap-tab]').forEach(btn => {
     const act = btn.getAttribute('data-cap-tab') === captureMode;
     btn.classList.toggle('active', act);
     btn.setAttribute('aria-selected', act ? 'true' : 'false');
   });
-  ['note', 'clinic', 'project', 'settings'].forEach(m => {
+  ['note', 'clinic', 'project'].forEach(m => {
     const pane = document.getElementById('cap-pane-' + m);
     if (pane) pane.classList.toggle('is-hidden', m !== captureMode);
   });
-  if (captureMode === 'settings') {
-    const urlEl = document.getElementById('cap-cfg-url');
-    const tokEl = document.getElementById('cap-cfg-token');
-    if (urlEl) urlEl.value = captureCfg.url;
-    if (tokEl) tokEl.value = captureCfg.token;
-    refreshPrivacySettingsUi();
-  }
   setCaptureStatus('', '');
 }
 
@@ -5828,20 +5870,20 @@ async function flushCaptureQueue(opts = {}) {
 async function testCaptureConnection() {
   saveCaptureCfg();
   if (!isCaptureConfigured()) return;
-  setCaptureStatus('ok', '⏳ กำลังทดสอบเชื่อมต่อ Apps Script...');
+  setSettingsStatus('ok', '⏳ กำลังทดสอบเชื่อมต่อ Apps Script...');
   try {
     const res = await postToCaptureEndpoint({ action: 'ping' });
-    setCaptureStatus('ok', `✅ เชื่อมต่อสำเร็จ! Sync Engine v${res.version || '-'} (${res.server_time || ''})`);
+    setSettingsStatus('ok', `✅ เชื่อมต่อสำเร็จ! Sync Engine v${res.version || '-'} (${res.server_time || ''})`);
     showToast('✅ เชื่อมต่อ Apps Script สำเร็จ', 2200);
   } catch (err) {
-    setCaptureStatus('err', `❌ เชื่อมต่อไม่สำเร็จ: ${err.message}`);
+    setSettingsStatus('err', `❌ เชื่อมต่อไม่สำเร็จ: ${err.message}`);
   }
 }
 
 async function triggerRemotePriceRefresh() {
   if (!isCaptureConfigured()) {
-    openCaptureDialog('settings');
-    setCaptureStatus('warn', 'ℹ️ ตั้งค่า Web App URL & Token ก่อนสั่งอัปเดตราคาทันทีจากในแอป (หรือรันอัตโนมัติทุกวัน 04:00 น.)');
+    openSettingsDialog();
+    setSettingsStatus('warn', 'ℹ️ ตั้งค่า Web App URL & Token ก่อนสั่งอัปเดตราคาทันทีจากในแอป (หรือรันอัตโนมัติทุกวัน 04:00 น.)');
     return;
   }
   showToast('⏳ กำลังสั่งอัปเดตราคาสินทรัพย์ทั้งหมด...', 2400);
@@ -5869,7 +5911,7 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
   }
   _marksSyncInFlight = true;
   const startSeq = marksMutSeq;
-  if (!silent) setCaptureStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
+  if (!silent) setSettingsStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
   try {
     const payload = mode === 'pull'
       ? { action: 'sync_marks', mode: 'pull' }
@@ -5888,7 +5930,7 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
       statusEl.textContent = `ซิงก์ล่าสุดเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`;
     }
     if (!silent) {
-      setCaptureStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`);
+      setSettingsStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`);
       showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
     }
     if (marksDirty && marksMutSeq !== startSeq) {
@@ -5896,7 +5938,7 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
     }
     return true;
   } catch (err) {
-    if (!silent) setCaptureStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
+    if (!silent) setSettingsStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
     else {
       const statusEl = document.getElementById('marks-sync-status');
       if (statusEl) statusEl.textContent = `⚠️ ซิงก์อัตโนมัติรอเชื่อมต่อ: ${err.message}`;
@@ -6151,7 +6193,7 @@ function removeLocalPin() {
 
 function lockAppNow() {
   if (!hasLocalPin()) {
-    openCaptureDialog('settings');
+    openSettingsDialog();
     showToast('ตั้งรหัส PIN ก่อนใช้งานปุ่มล็อกแอป', 2200);
     return;
   }
@@ -6192,6 +6234,7 @@ function logoutAndWipeDevice() {
   captureCfg = { url: '', token: '' };
   captureQueue = [];
   closeCaptureDialog({ fromHistory: true });
+  closeSettingsDialog({ fromHistory: true });
   applyPrivateMetadataUi();
   showAuthGate('setup');
   showToast('🚪 ล้างข้อมูลออกจากเครื่องนี้เรียบร้อยแล้ว', 2600);
@@ -6506,7 +6549,7 @@ const CMD_ACTIONS = [
   { id: 'act-theme', ico: '🌙', title: 'สลับโหมดมืด / โหมดสว่าง', sub: 'เปลี่ยนธีมสีของแอปทันที', badge: 'คำสั่ง', kw: 'theme dark light ธีม มืด สว่าง', run: () => toggleTheme() },
   { id: 'act-view', ico: '📱', title: 'สลับมุมมอง Auto / Desktop / Mobile', sub: 'เปลี่ยนรูปแบบการแสดงผลตารางและการ์ด', badge: 'คำสั่ง', kw: 'view desktop mobile auto มุมมอง', run: () => { cycleViewMode(); showToast('สลับมุมมองเป็น ' + viewMode.toUpperCase(), 1800); } },
   { id: 'act-diag', ico: '📋', title: 'ดูรายละเอียดการซิงก์ (Diagnostics)', sub: 'เช็คเวอร์ชันข้อมูล แหล่งที่มา และคำเตือน', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
-  { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & จับคู่เครื่อง', sub: 'จัดการ PIN, ล็อกอัตโนมัติ และลิงก์จับคู่อุปกรณ์อื่น', badge: 'คำสั่ง', kw: 'privacy pin lock pair ล็อก ความเป็นส่วนตัว จับคู่', run: () => setTimeout(() => openCaptureDialog('settings'), 80) },
+  { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & จับคู่เครื่อง', sub: 'จัดการ PIN, ล็อกอัตโนมัติ และลิงก์จับคู่อุปกรณ์อื่น', badge: 'คำสั่ง', kw: 'privacy pin lock pair ล็อก ความเป็นส่วนตัว จับคู่', run: () => setTimeout(() => openSettingsDialog(), 80) },
   { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลดไฟล์สำรองข้อมูลส่วนตัว', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
   { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', run: () => { const u = DB?.metadata?.links?.weekly_folder; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } },
   { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', run: () => { const u = DB?.metadata?.links?.master_doc; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์เอกสาร (ซิงก์ข้อมูลก่อน)', 2200); } },
@@ -10745,6 +10788,11 @@ function initHistoryNavigation() {
       closeDetailDialog({ fromHistory: true });
       return;
     }
+    const setDlg = document.getElementById('settings-dialog');
+    if (setDlg && setDlg.open) {
+      closeSettingsDialog({ fromHistory: true });
+      return;
+    }
     const capDlg = document.getElementById('capture-dialog');
     if (capDlg && capDlg.open) {
       closeCaptureDialog({ fromHistory: true });
@@ -10806,6 +10854,7 @@ function initHistoryNavigation() {
   initCmdPalette();
   initBacklinkDialog();
   initCaptureDialog();
+  initSettingsDialog();
   initDetailDialog();
   updateCaptureFabBadge();
   syncSystemViewBtn();
