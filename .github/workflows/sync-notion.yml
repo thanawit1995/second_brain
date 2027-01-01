@@ -1,0 +1,38 @@
+name: Sync Notion Knowledge Base (Private Drive)
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-notion-private-drive
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync allowlisted Notion sources to Private Google Drive
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_INBOX_ID: ${{ secrets.NOTION_DB_INBOX_ID }}
+          NOTION_PAGE_MEDICAL_ID: ${{ secrets.NOTION_PAGE_MEDICAL_ID }}
+          NOTION_DB_RESOURCE_ID: ${{ secrets.NOTION_DB_RESOURCE_ID }}
+          NOTION_DB_BOOK_ID: ${{ secrets.NOTION_DB_BOOK_ID }}
+          NOTION_DB_COURSE_ID: ${{ secrets.NOTION_DB_COURSE_ID }}
+          APPS_SCRIPT_WEBAPP_URL: ${{ secrets.APPS_SCRIPT_WEBAPP_URL }}
+          CAPTURE_TOKEN: ${{ secrets.CAPTURE_TOKEN }}
+        run: node scripts/sync-notion.mjs

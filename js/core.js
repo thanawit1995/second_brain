@@ -10,17 +10,19 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.22.2';
+const APP_VERSION = '9.23.0';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
 const SB_PIN_DEL_KEY = 'sb_pin_del_v1';
 const SB_MARKS_DIRTY_KEY = 'sb_marks_dirty_v1';
+const SB_NOTION_CACHE_KEY = 'sb_notion_index_cache_v1';
 const SB_LOCAL_PIN_KEY = 'sb_local_pin_v1';
 const SB_PIN_UNLOCKED_KEY = 'sb_pin_unlocked_v1';
 const SB_AUTOLOCK_MIN_KEY = 'sb_autolock_min_v1';
 const SB_SYS_VIEW_KEY = 'sb_sys_view_v1';
 const SB_MAIL_HIDE_READ_KEY = 'sb_mail_hide_read_v1';
+const MEDICAL_SPECIALTY_ORDER = ['FAMMED', 'MED', 'Surgery', 'PED', 'OB/GYN', 'REHAB', 'PSYCHIATRIC', 'ER', 'Ortho', 'Investigation', 'Forensics'];
 const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
 const MARKS_MAX_TOMBSTONES = 300;
 let doneMap = {};
@@ -54,6 +56,7 @@ let noteRediscoverySeed = 0;
 let projectBacklinksCache = null;
 
 let DB = {};
+let NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
 let activeTab = parseHashTab() || 'today';
 let viewMode = 'auto';
 let expandAllWeekly = false;
@@ -79,7 +82,7 @@ const state = {
   stock: { chip: '', tag: '', sortKey: 'date_reviewed', sortDir: 'desc' },
   mail: { chip: '', sortKey: 'time', sortDir: 'desc' },
   watchlist: { chip: '', sortKey: 'score', sortDir: 'desc' },
-  note: { chip: '', dest: '', page: 1, pageSize: 25, sortKey: 'captured', sortDir: 'desc' }
+  note: { chip: '', source: '', collection: '', medCat: '', dest: '', page: 1, pageSize: 25, sortKey: 'captured', sortDir: 'desc' }
 };
 
 function esc(s) {
@@ -203,6 +206,120 @@ function normalizeDbClient(raw) {
     });
   }
   return db;
+}
+
+function normalizeNotionIndex(raw) {
+  const empty = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return empty;
+  const byCol = {};
+  const items = raw.items.map(it => {
+    const o = Object.assign({}, it);
+    o.id = String(o.id || '').trim();
+    o.title = String(o.title || '').trim() || 'Untitled';
+    o.source = 'notion';
+    o._src = 'notion';
+    o.collection = String(o.collection || '').trim();
+    o.category = String(o.category || '').trim();
+    o.sub_category = String(o.sub_category || '').trim();
+    o.tags = Array.isArray(o.tags) ? o.tags.map(t => String(t || '').trim()).filter(Boolean) : [];
+    o.status = String(o.status || '').trim();
+    o.external_url = safeUrl(o.external_url);
+    o.notion_url = safeUrl(o.notion_url);
+    o.last_edited_time = String(o.last_edited_time || '').trim();
+    o.captured = o.last_edited_time ? o.last_edited_time.slice(0, 10) : '';
+    o.authors = String(o.authors || '').trim();
+    o.type = String(o.type || '').trim();
+    o.priority = String(o.priority || '').trim();
+    o._q = [
+      o.title, o.collection, o.category, o.sub_category,
+      ...o.tags, o.status, o.authors, o.type, o.priority, 'notion', o.captured
+    ].filter(Boolean).join(' ').toLowerCase();
+    const col = o.collection || 'Other';
+    byCol[col] = (byCol[col] || 0) + 1;
+    return o;
+  });
+  return {
+    generated_at: String(raw.generated_at || '').trim(),
+    counts: { total: items.length, by_collection: byCol },
+    items
+  };
+}
+
+function getUnifiedNotes() {
+  const notionItems = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items : [];
+  const driveItems = Array.isArray(DB.note_inbox) ? DB.note_inbox : [];
+  const out = [];
+
+  notionItems.forEach(it => {
+    const pinKey = getPinKey('note', it);
+    const subParts = [];
+    if (it.sub_category) subParts.push(it.sub_category);
+    if (it.authors) subParts.push('โดย ' + it.authors);
+    if (it.type && it.collection === 'Resource') subParts.push(it.type);
+    out.push({
+      _src: 'notion',
+      source: 'notion',
+      id: it.id,
+      pinKey,
+      title: it.title || 'Untitled',
+      source_file: it.title || 'Untitled',
+      subtitle: subParts.join(' • '),
+      topic: subParts.join(' • ') || (it.tags || []).join(', '),
+      captured: it.captured || '',
+      last_edited_time: it.last_edited_time || '',
+      collection: it.collection || 'Notion',
+      category: it.category || it.collection || '',
+      sub_category: it.sub_category || '',
+      origin: it.collection || 'Notion',
+      processed: '',
+      status: it.status || '',
+      tags: Array.isArray(it.tags) ? it.tags : [],
+      url: safeUrl(it.notion_url),
+      external_url: safeUrl(it.external_url),
+      authors: it.authors || '',
+      type: it.type || '',
+      priority: it.priority || '',
+      links_to: it.category || it.collection || '',
+      _q: it._q || '',
+      _raw: it
+    });
+  });
+
+  driveItems.forEach(n => {
+    const pinKey = getPinKey('note', n);
+    const title = n.source_file || 'Note';
+    const dest = String(n.links_to || '').trim();
+    const qStr = [n._q || [title, n.topic, n.origin, dest, n.captured].join(' ').toLowerCase(), 'drive'].join(' ');
+    out.push({
+      _src: 'drive',
+      source: 'drive',
+      id: '',
+      pinKey,
+      title,
+      source_file: title,
+      subtitle: n.topic || '',
+      topic: n.topic || '',
+      captured: n.captured || '',
+      last_edited_time: n.captured || '',
+      collection: 'Drive Inbox',
+      category: dest,
+      sub_category: '',
+      origin: n.origin || 'drive',
+      processed: n.processed || '',
+      status: n.processed || '',
+      tags: [],
+      url: safeUrl(n.doc_url),
+      external_url: '',
+      authors: '',
+      type: '',
+      priority: '',
+      links_to: dest,
+      _q: qStr,
+      _raw: n
+    });
+  });
+
+  return out;
 }
 
 function renderProjTags(str) {
@@ -492,7 +609,12 @@ function getPinKey(tab, item) {
   if (tab === 'system') return 'system:' + (item.proj_id || item.name || '');
   if (tab === 'stock') return 'stock:' + (item.ticker || item.name || '');
   if (tab === 'watchlist') return 'watchlist:' + (item.ticker || '');
-  if (tab === 'note') return 'note:' + (item.source_file || '') + '|' + (item.captured || '');
+  if (tab === 'note') {
+    if (item._src === 'notion' || item.source === 'notion') {
+      return 'note:notion:' + String(item.id || item.title || item.source_file || '');
+    }
+    return 'note:' + (item.source_file || item.title || '') + '|' + (item.captured || '');
+  }
   return tab + ':' + String(item.id || '');
 }
 
@@ -1073,6 +1195,7 @@ function openSyncDialog() {
       <dt>Weekly Doc</dt><dd>${esc(src.weekly_doc || '-')}</dd>
       <dt>Master Doc</dt><dd>${esc(src.master_doc_updated || '-')}</dd>
       <dt>Email Doc</dt><dd>${esc(src.email_doc_updated || '-')}</dd>
+      <dt>Notion Index</dt><dd>${NOTION_INDEX && NOTION_INDEX.generated_at ? `${esc(NOTION_INDEX.generated_at)} (${(NOTION_INDEX.items || []).length})` : 'ยังไม่ซิงก์'}</dd>
     </dl>
     <div>
       <div style="font-weight:700;margin-bottom:6px;color:var(--text-body);">จำนวนข้อมูลที่ซิงก์</div>
@@ -1082,7 +1205,8 @@ function openSyncDialog() {
         <div class="dlg-cnt-cell"><strong>${counts.stock_master ?? 0}</strong><span>Stocks</span></div>
         <div class="dlg-cnt-cell"><strong>${counts.watchlist ?? 0}</strong><span>Watchlist</span></div>
         <div class="dlg-cnt-cell"><strong>${counts.email_digest ?? 0}</strong><span>Emails</span></div>
-        <div class="dlg-cnt-cell"><strong>${counts.note_inbox ?? 0}</strong><span>Notes</span></div>
+        <div class="dlg-cnt-cell"><strong>${counts.note_inbox ?? 0}</strong><span>Drive Notes</span></div>
+        <div class="dlg-cnt-cell"><strong>${(NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items.length : 0}</strong><span>Notion</span></div>
       </div>
     </div>
     ${priceBlock}

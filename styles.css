@@ -3922,3 +3922,184 @@
   tr.is-clickable:hover > td {
     background: rgba(14, 165, 233, 0.06);
   }
+
+  /* Notion Knowledge Base Unified Notes (v9.23.0) */
+  :root {
+    --kpi-indigo: linear-gradient(135deg, #f8faff 30%, #e0e7ff 100%);
+    --tag-notion-bg: rgba(79, 70, 229, 0.12);
+    --tag-notion-fg: #3730a3;
+    --tag-drive-bg: rgba(14, 165, 233, 0.13);
+    --tag-drive-fg: #075985;
+    --note-pill-bg: rgba(148, 163, 184, 0.16);
+    --note-pill-fg: #475569;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+      --kpi-indigo: linear-gradient(135deg, #162032 30%, #1e1b4b 100%);
+      --tag-notion-bg: rgba(99, 102, 241, 0.28);
+      --tag-notion-fg: #c7d2fe;
+      --tag-drive-bg: rgba(14, 116, 144, 0.36);
+      --tag-drive-fg: #bae6fd;
+      --note-pill-bg: rgba(71, 85, 105, 0.45);
+      --note-pill-fg: #cbd5e1;
+    }
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    --kpi-indigo: linear-gradient(135deg, #162032 30%, #1e1b4b 100%);
+    --tag-notion-bg: rgba(99, 102, 241, 0.28);
+    --tag-notion-fg: #c7d2fe;
+    --tag-drive-bg: rgba(14, 116, 144, 0.36);
+    --tag-drive-fg: #bae6fd;
+    --note-pill-bg: rgba(71, 85, 105, 0.45);
+    --note-pill-fg: #cbd5e1;
+  }
+
+  .kpi-card.indigo { background: var(--kpi-indigo); }
+  body.mode-mobile .kpi-card.indigo { box-shadow: inset 3px 0 0 #6366f1; }
+
+  .note-quick-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .note-source-row,
+  .note-collection-row,
+  .note-med-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    max-width: 100%;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .note-collection-row {
+    padding-top: 4px;
+    border-top: 1px dashed var(--border-soft);
+  }
+  .note-med-row {
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+  }
+  .note-source-row .chip,
+  .note-collection-row .chip,
+  .note-med-row .chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .note-col-chip.active {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    border-color: transparent;
+  }
+  .note-med-chip {
+    font-size: 0.72rem;
+    padding: 4px 9px;
+  }
+
+  .tag-notion {
+    background: var(--tag-notion-bg);
+    color: var(--tag-notion-fg);
+    border: 1px solid rgba(99, 102, 241, 0.22);
+  }
+  .tag-drive {
+    background: var(--tag-drive-bg);
+    color: var(--tag-drive-fg);
+    border: 1px solid rgba(14, 165, 233, 0.22);
+  }
+  .note-badge-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .note-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .note-cat-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .note-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--note-pill-bg);
+    color: var(--note-pill-fg);
+    font-size: 0.67rem;
+    font-weight: 600;
+    line-height: 1.3;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .note-row-sub {
+    margin-top: 2px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .note-card-link {
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .note-card-link:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+  }
+  .note-card.is-notion,
+  .redisc-card.is-notion {
+    cursor: pointer;
+  }
+  .note-card.is-notion:hover,
+  .redisc-card.is-notion:hover {
+    border-color: rgba(99, 102, 241, 0.48);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.1);
+  }
+  .note-wrap,
+  .note-card .m-card-title,
+  .note-card .m-meta,
+  .redisc-title,
+  .redisc-topic {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .note-card-foot {
+    margin-top: 4px;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .note-card-actions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    .note-source-row,
+    .note-collection-row,
+    .note-med-row {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
+

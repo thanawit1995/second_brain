@@ -732,13 +732,16 @@ function syncFilterDrawerUi(tab) {
   const chip = st.chip || '';
   const tag = (tab === 'stock' && st.tag) ? st.tag : '';
   const dest = (tab === 'note' && st.dest) ? st.dest : '';
+  const noteSrc = (tab === 'note' && st.source) ? st.source : '';
+  const noteCol = (tab === 'note' && st.collection) ? st.collection : '';
+  const noteMed = (tab === 'note' && st.medCat) ? st.medCat : '';
   const sortVal = st.sortKey + ':' + st.sortDir;
   const sortChanged = !!(DEFAULT_SORTS[tab] && sortVal !== DEFAULT_SORTS[tab]);
-  const isActive = !!(q || chip || tag || dest || sortChanged);
+  const isActive = !!(q || chip || tag || dest || noteSrc || noteCol || noteMed || sortChanged);
   if (btn) btn.classList.toggle('has-active', isActive);
   if (!strip) return;
   const isOpen = !!(drawer && drawer.classList.contains('is-open'));
-  if (isOpen || (!q && !chip && !tag && !dest)) {
+  if (isOpen || (!q && !chip && !tag && !dest && !noteSrc && !noteCol && !noteMed)) {
     strip.innerHTML = '';
     strip.classList.remove('has-items');
     return;
@@ -746,6 +749,15 @@ function syncFilterDrawerUi(tab) {
   const pills = [];
   if (q) {
     pills.push(`<button type="button" class="af-chip" onclick="clearSearch('${tab}')">🔍 "${esc(q.slice(0, 18))}" ✕</button>`);
+  }
+  if (noteSrc) {
+    pills.push(`<button type="button" class="af-chip" onclick="setNoteSource('')">${noteSrc === 'notion' ? '📓 Notion' : '📂 Drive'} ✕</button>`);
+  }
+  if (noteCol) {
+    pills.push(`<button type="button" class="af-chip" onclick="setNoteCollection('')">📚 ${esc(noteCol)} ✕</button>`);
+  }
+  if (noteMed) {
+    pills.push(`<button type="button" class="af-chip" onclick="setNoteMedCat('')">🩺 ${esc(noteMed)} ✕</button>`);
   }
   if (chip) {
     const labelMap = {
@@ -819,6 +831,9 @@ function resetFilters(tab) {
     if (sel) sel.value = '';
   }
   if (tab === 'note') {
+    state.note.source = '';
+    state.note.collection = '';
+    state.note.medCat = '';
     state.note.dest = '';
     const sel = document.getElementById('note-dest');
     if (sel) sel.value = '';
@@ -1979,8 +1994,8 @@ function getProjectBacklinks(proj) {
       .filter(w => !stopWords.has(w))
   )];
   const kwRegexes = kws.map(k => new RegExp('(?<![a-z0-9])' + escapeRegex(k) + '(?![a-z0-9])', 'i'));
-  const notes = (DB.note_inbox || []).filter(n => {
-    const hay = String(n.source_file || '') + ' ' + String(n.topic || '');
+  const notes = getUnifiedNotes().filter(n => {
+    const hay = [n.title, n.topic, n.category, ...(n.tags || [])].join(' ');
     if (hay.toLowerCase().includes(pidLow)) return true;
     return kwRegexes.some(re => re.test(hay));
   }).slice(0, 12);
@@ -2019,19 +2034,20 @@ function openBacklinkDialog(projId) {
 
   const notesHtml = bl.notes.length
     ? `<div class="bl-list">${bl.notes.map(n => {
-        const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-        const pKey = getPinKey('note', n);
+        const isNotion = n._src === 'notion';
+        const docBtn = renderDocLink(n.url, isNotion ? '📓 Notion' : '📄 เปิด');
+        const pKey = n.pinKey || getPinKey('note', n);
         return `<div class="bl-row">
           <div class="bl-row-body">
-            <div class="bl-row-title">📥 ${esc(n.source_file || 'Note')}</div>
-            <div class="bl-row-sub">${esc(n.origin || '-')} • ${esc(n.captured || '')} — ${esc(n.topic || '-')}</div>
+            <div class="bl-row-title">${isNotion ? '📓' : '📥'} ${esc(n.title || 'Note')}</div>
+            <div class="bl-row-sub">${esc(isNotion ? `${n.collection} • ${n.category || '-'}` : `${n.origin || '-'} • ${n.captured || ''} — ${n.topic || '-'}`)}</div>
           </div>
           <div style="display:flex;gap:4px;flex-shrink:0;">
-            ${docBtn || `<button type="button" class="btn-sm" data-bl-jump-tab="note" data-bl-jump-q="${esc(n.source_file || '')}" data-bl-jump-key="${esc(pKey)}">ดู</button>`}
+            ${docBtn || `<button type="button" class="btn-sm" data-bl-jump-tab="note" data-bl-jump-q="${esc(n.title || '')}" data-bl-jump-key="${esc(pKey)}">ดู</button>`}
           </div>
         </div>`;
       }).join('')}</div>`
-    : `<p style="font-size:0.78rem;color:var(--muted);">ไม่พบโน้ตที่เกี่ยวข้องโดยตรงใน Note Inbox</p>`;
+    : `<p style="font-size:0.78rem;color:var(--muted);">ไม่พบโน้ตที่เกี่ยวข้องโดยตรงใน Note Inbox / Notion</p>`;
 
   body.innerHTML = `
     <div style="margin-bottom:8px;padding:8px 10px;border-radius:12px;background:var(--today-bg);border-left:3px solid var(--today-border);font-size:0.8rem;">
@@ -2945,32 +2961,163 @@ function hashStr32(str) {
   return h >>> 0;
 }
 
+function setNotionIndexData(raw, opts = {}) {
+  const persist = opts.persist !== false;
+  NOTION_INDEX = normalizeNotionIndex(raw);
+  projectBacklinksCache = null;
+  if (persist) {
+    try {
+      localStorage.setItem(SB_NOTION_CACHE_KEY, JSON.stringify({
+        generated_at: NOTION_INDEX.generated_at,
+        counts: NOTION_INDEX.counts,
+        items: NOTION_INDEX.items.map(it => ({
+          id: it.id,
+          title: it.title,
+          source: 'notion',
+          collection: it.collection,
+          category: it.category,
+          sub_category: it.sub_category,
+          tags: it.tags,
+          status: it.status,
+          external_url: it.external_url,
+          notion_url: it.notion_url,
+          last_edited_time: it.last_edited_time,
+          authors: it.authors,
+          type: it.type,
+          priority: it.priority
+        }))
+      }));
+    } catch (e) {}
+  }
+  return NOTION_INDEX;
+}
+
+function loadCachedNotionIndex() {
+  try {
+    const raw = localStorage.getItem(SB_NOTION_CACHE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) {
+      NOTION_INDEX = normalizeNotionIndex(parsed);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+function setNoteSource(val) {
+  const next = val || '';
+  state.note.source = (state.note.source === next && next !== '') ? '' : next;
+  if (state.note.source === 'drive') {
+    state.note.collection = '';
+    state.note.medCat = '';
+  } else if (state.note.source === 'notion') {
+    state.note.dest = '';
+    const sel = document.getElementById('note-dest');
+    if (sel) sel.value = '';
+    if (state.note.chip === '__UNPROC__' || (state.note.chip && !state.note.chip.startsWith('__'))) {
+      state.note.chip = '';
+    }
+  }
+  state.note.page = 1;
+  syncFilterDrawerUi('note');
+  renderNoteChips();
+  renderNoteList();
+  triggerListRefreshAnim('note');
+}
+
+function setNoteCollection(val) {
+  const next = val || '';
+  state.note.collection = (state.note.collection === next && next !== '') ? '' : next;
+  if (state.note.collection) {
+    state.note.source = 'notion';
+    state.note.dest = '';
+    const sel = document.getElementById('note-dest');
+    if (sel) sel.value = '';
+    if (state.note.chip === '__UNPROC__' || (state.note.chip && !state.note.chip.startsWith('__'))) {
+      state.note.chip = '';
+    }
+  }
+  if (state.note.collection !== 'Medical knowledge') {
+    state.note.medCat = '';
+  }
+  state.note.page = 1;
+  syncFilterDrawerUi('note');
+  renderNoteChips();
+  renderNoteList();
+  triggerListRefreshAnim('note');
+}
+
+function setNoteMedCat(val) {
+  const next = val || '';
+  state.note.medCat = (state.note.medCat === next && next !== '') ? '' : next;
+  if (state.note.medCat) {
+    state.note.source = 'notion';
+    state.note.collection = 'Medical knowledge';
+  }
+  state.note.page = 1;
+  syncFilterDrawerUi('note');
+  renderNoteChips();
+  renderNoteList();
+  triggerListRefreshAnim('note');
+}
+
+function noteCollectionMatches(item, colFilter) {
+  if (!colFilter) return true;
+  if (item._src !== 'notion') return false;
+  if (colFilter === 'Books & Courses') {
+    return item.collection === 'Book Tracker' || item.collection === 'Online Course';
+  }
+  return item.collection === colFilter;
+}
+
 function renderNoteRediscovery() {
   const body = document.getElementById('note-rediscovery-body');
   const sub = document.getElementById('note-redisc-sub');
   if (!body) return;
-  const notes = DB.note_inbox || [];
+  const notes = getUnifiedNotes();
   if (!notes.length) {
     body.innerHTML = '<div style="font-size:0.8rem;color:var(--muted);">ยังไม่มีโน้ตในคลัง</div>';
     return;
   }
   const todayIso = getTodayBangkokIso();
   const seedKey = `${todayIso}:${noteRediscoverySeed}`;
-  if (sub) sub.textContent = noteRediscoverySeed === 0 ? `คัดจากคลัง ${notes.length.toLocaleString()} ไฟล์ประจำวัน ${todayIso}` : `ชุดสุ่มรอบที่ ${noteRediscoverySeed} จากคลัง ${notes.length.toLocaleString()} ไฟล์`;
+  const notionCount = notes.filter(n => n._src === 'notion').length;
+  if (sub) {
+    const scopeTxt = notionCount > 0 ? `Notion ${notionCount.toLocaleString()} + Drive ${(notes.length - notionCount).toLocaleString()}` : `${notes.length.toLocaleString()} ไฟล์`;
+    sub.textContent = noteRediscoverySeed === 0
+      ? `คัดทบทวนประจำวัน ${todayIso} (${scopeTxt})`
+      : `ชุดสุ่มรอบที่ ${noteRediscoverySeed} (${scopeTxt})`;
+  }
 
-  const scored = notes.map((n, i) => ({
-    n,
-    score: hashStr32(`${seedKey}|${n.source_file || ''}|${i}`),
-    hasTopic: !!(n.topic && String(n.topic).trim() && n.topic !== '-')
-  })).sort((a, b) => (b.hasTopic - a.hasTopic) || (a.score - b.score));
+  const scored = notes.map((n, i) => {
+    let priority = 0;
+    if (n._src === 'notion') {
+      if (n.collection === 'Medical knowledge' || n.collection === 'Book Tracker' || n.collection === 'Resource') {
+        priority = 3;
+      } else {
+        priority = 2;
+      }
+    } else if (n.topic && String(n.topic).trim() && n.topic !== '-') {
+      priority = 1;
+    }
+    const bucket = n._src === 'notion'
+      ? (n.collection === 'Medical knowledge' ? 'med:' + (n.category || 'General') : 'col:' + (n.collection || 'Notion'))
+      : 'drive:' + (n.links_to || 'inbox');
+    return {
+      n,
+      priority,
+      bucket,
+      score: hashStr32(`${seedKey}|${n.pinKey || n.title || ''}|${i}`)
+    };
+  }).sort((a, b) => (b.priority - a.priority) || (a.score - b.score));
 
   const picked = [];
-  const usedDest = new Set();
+  const usedBucket = new Set();
   for (const item of scored) {
-    const dest = item.n.links_to || '';
-    if (dest && usedDest.has(dest)) continue;
+    if (usedBucket.has(item.bucket)) continue;
     picked.push(item.n);
-    if (dest) usedDest.add(dest);
+    usedBucket.add(item.bucket);
     if (picked.length >= 3) break;
   }
   if (picked.length < 3) {
@@ -2981,22 +3128,30 @@ function renderNoteRediscovery() {
   }
 
   body.innerHTML = picked.map(n => {
-    const pKey = getPinKey('note', n);
+    const isNotion = n._src === 'notion';
+    const pKey = n.pinKey || getPinKey('note', n);
     const pinned = isPinned(pKey);
-    const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-    return `<div class="redisc-card">
+    const openUrl = safeUrl(n.url);
+    const srcBadge = isNotion
+      ? `<span class="tag tag-notion">📓 Notion</span>`
+      : `<span class="tag tag-drive">📂 Drive</span>`;
+    const catLabel = isNotion ? (n.collection === 'Medical knowledge' ? (n.category || 'Medical') : (n.collection || n.category || '')) : (n.origin || 'drive');
+    const docBtn = openUrl
+      ? `<a class="btn-sm${isNotion ? ' primary' : ''}" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${isNotion ? '📓 เปิด' : '📄 เปิด'}</a>`
+      : `<button type="button" class="btn-sm" data-jump-tab="note" data-jump-q="${esc(n.title || '')}" data-jump-key="${esc(pKey)}">ดู</button>`;
+    return `<div class="redisc-card${isNotion && openUrl ? ' is-notion' : ''}"${isNotion && openUrl ? ` data-notion-open="${esc(openUrl)}"` : ''}>
       <div class="redisc-top">
         <div style="display:flex;gap:4px;align-items:center;min-width:0;flex-wrap:wrap;">
-          <span class="tag tag-blue">${esc(n.origin || 'note')}</span>
-          ${n.links_to ? `<span class="tag tag-gray">${esc(n.links_to)}</span>` : ''}
+          ${srcBadge}
+          ${catLabel ? `<span class="tag tag-gray">${esc(catLabel)}</span>` : ''}
         </div>
-        <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.source_file || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
+        <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
       </div>
-      <div class="redisc-title">${esc(n.source_file || 'Note')}</div>
-      <div class="redisc-topic">${esc(n.topic || '-')}</div>
+      <div class="redisc-title">${esc(n.title || 'Note')}</div>
+      <div class="redisc-topic">${esc(n.subtitle || n.topic || '-')}</div>
       <div class="redisc-foot">
         <span>📅 ${esc(n.captured || '-')}</span>
-        ${docBtn || `<button type="button" class="btn-sm" data-jump-tab="note" data-jump-q="${esc(n.source_file || '')}" data-jump-key="${esc(pKey)}">ดู</button>`}
+        ${docBtn}
       </div>
     </div>`;
   }).join('');
@@ -3019,7 +3174,7 @@ function renderNoteDestSelect() {
   });
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const cur = state.note.dest || '';
-  sel.innerHTML = `<option value="">📁 ปลายทาง: ทั้งหมด</option>` + sorted.map(([k, c]) =>
+  sel.innerHTML = `<option value="">📁 Drive ปลายทาง: ทั้งหมด</option>` + sorted.map(([k, c]) =>
     `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(k)} (${c})</option>`
   ).join('');
   sel.value = cur;
@@ -3027,10 +3182,16 @@ function renderNoteDestSelect() {
 
 function setNoteDest(val) {
   state.note.dest = val || '';
+  if (state.note.dest) {
+    state.note.source = 'drive';
+    state.note.collection = '';
+    state.note.medCat = '';
+  }
   const sel = document.getElementById('note-dest');
   if (sel && sel.value !== state.note.dest) sel.value = state.note.dest;
   state.note.page = 1;
   syncFilterDrawerUi('note');
+  renderNoteChips();
   renderNoteList();
   triggerListRefreshAnim('note');
 }
@@ -3041,53 +3202,164 @@ function onNoteDestChange() {
 }
 
 function renderNoteChrome() {
-  const notes = DB.note_inbox || [];
-  const procCnt = notes.filter(n => String(n.processed).toUpperCase() === 'Y').length;
-  const originCounts = {};
-  notes.forEach(n => { const o = n.origin || 'other'; originCounts[o] = (originCounts[o] || 0) + 1; });
-  const topOrigin = Object.entries(originCounts).sort((a, b) => b[1] - a[1])[0] || ['-', 0];
-  const destCount = new Set(notes.map(n => n.links_to).filter(Boolean)).size;
-  const procPct = notes.length ? Math.round(procCnt * 100 / notes.length) : 0;
+  const driveNotes = DB.note_inbox || [];
+  const notionItems = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items : [];
+  const totalCount = driveNotes.length + notionItems.length;
+  const procCnt = driveNotes.filter(n => String(n.processed).toUpperCase() === 'Y').length;
+  const procPct = driveNotes.length ? Math.round(procCnt * 100 / driveNotes.length) : 0;
 
-  document.getElementById('kpi-note').innerHTML = `
-    <div class="kpi-card blue"><div class="kpi-left"><div class="label">โน้ตทั้งหมด</div><div class="value">${notes.length.toLocaleString()} ไฟล์</div><div class="sub">จาก 04_Inbox-Notes</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
-    <div class="kpi-card teal"><div class="kpi-left"><div class="label">จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()}</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${procPct}%"></div></div></div></div>
-    <div class="kpi-card amber"><div class="kpi-left"><div class="label">แหล่งที่มาหลัก</div><div class="value">${esc(topOrigin[0])}</div><div class="sub">${topOrigin[1]} ไฟล์ (${notes.length ? Math.round(topOrigin[1] * 100 / notes.length) : 0}%)</div></div></div>
-    <div class="kpi-card blue"><div class="kpi-left"><div class="label">คลังความรู้ปลายทาง</div><div class="value">${destCount} แห่ง</div><div class="sub">เชื่อมเข้า NotebookLM / Ref</div></div></div>
-  `;
+  const medCnt = notionItems.filter(n => n.collection === 'Medical knowledge').length;
+  const resCnt = notionItems.filter(n => n.collection === 'Resource').length;
+  const bookCourseCnt = notionItems.filter(n => n.collection === 'Book Tracker' || n.collection === 'Online Course').length;
+
+  const catSet = new Set();
+  driveNotes.forEach(n => { if (n.links_to && n.links_to !== '-') catSet.add('d:' + n.links_to); });
+  notionItems.forEach(n => { if (n.category) catSet.add('n:' + n.category); });
+
+  const notionUpdatedShort = (NOTION_INDEX && NOTION_INDEX.generated_at) ? NOTION_INDEX.generated_at.slice(0, 10) : '';
+  const kpiEl = document.getElementById('kpi-note');
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="kpi-card blue"><div class="kpi-left"><div class="label">คลังโน้ต &amp; ความรู้</div><div class="value">${totalCount.toLocaleString()} รายการ</div><div class="sub">Notion ${notionItems.length.toLocaleString()} • Drive ${driveNotes.length.toLocaleString()}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
+      <div class="kpi-card indigo"><div class="kpi-left"><div class="label">Notion Knowledge</div><div class="value">${notionItems.length.toLocaleString()} หน้า</div><div class="sub">${notionItems.length ? `Med ${medCnt} • Res ${resCnt} • Book/Course ${bookCourseCnt}` : 'รอซิงก์จาก GitHub Actions'}</div></div></div>
+      <div class="kpi-card teal"><div class="kpi-left"><div class="label">Drive จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()} / ${driveNotes.length.toLocaleString()}</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${procPct}%"></div></div></div></div>
+      <div class="kpi-card amber"><div class="kpi-left"><div class="label">หมวดหมู่ทั้งหมด</div><div class="value">${catSet.size} หมวด</div><div class="sub">${notionUpdatedShort ? `Notion ล่าสุด ${esc(notionUpdatedShort)}` : 'เชื่อม Drive + Notion'}</div></div></div>
+    `;
+  }
   renderNoteDestSelect();
   renderNoteRediscovery();
   renderNoteChips();
   animateKpiContainer('kpi-note');
 }
 
+function getOrderedMedicalSpecialties(notionItems) {
+  const counts = {};
+  notionItems.forEach(it => {
+    if (it.collection !== 'Medical knowledge') return;
+    const cat = String(it.category || 'General').trim() || 'General';
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+  const orderIdx = new Map(MEDICAL_SPECIALTY_ORDER.map((name, i) => [name.toLowerCase(), i]));
+  return Object.entries(counts).sort((a, b) => {
+    const ia = orderIdx.has(a[0].toLowerCase()) ? orderIdx.get(a[0].toLowerCase()) : 999;
+    const ib = orderIdx.has(b[0].toLowerCase()) ? orderIdx.get(b[0].toLowerCase()) : 999;
+    if (ia !== ib) return ia - ib;
+    return TH_COLLATOR.compare(a[0], b[0]);
+  });
+}
+
 function renderNoteChips() {
-  const notes = DB.note_inbox || [];
-  const origins = [...new Set(notes.map(n => n.origin).filter(Boolean))];
-  const pinCnt = countPinnedIn('note', notes);
-  const unprocCnt = notes.filter(n => String(n.processed).toUpperCase() !== 'Y').length;
-  const items = [{ val: '', label: `ทั้งหมด (${notes.length})` }];
-  if (pinCnt > 0 || state.note.chip === '__PINNED__') items.push({ val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})` });
-  if (unprocCnt > 0 || state.note.chip === '__UNPROC__') items.push({ val: '__UNPROC__', label: `⏳ ยังไม่จัด (${unprocCnt})` });
-  renderChips('note', [...items, ...origins.map(o => ({ val: o, label: o }))]);
+  const driveNotes = DB.note_inbox || [];
+  const notionItems = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items : [];
+  const unified = getUnifiedNotes();
+  const pinCnt = countPinnedIn('note', unified);
+  const unprocCnt = driveNotes.filter(n => String(n.processed).toUpperCase() !== 'Y').length;
+
+  // Row 1: Source & quick status chips (always visible)
+  const srcEl = document.getElementById('note-source-chips');
+  if (srcEl) {
+    const srcItems = [
+      { kind: 'src', val: '', label: `ทั้งหมด (${unified.length})`, active: !state.note.source && !state.note.collection && !state.note.chip },
+      { kind: 'src', val: 'notion', label: `📓 Notion (${notionItems.length})`, active: state.note.source === 'notion' },
+      { kind: 'src', val: 'drive', label: `📂 Drive (${driveNotes.length})`, active: state.note.source === 'drive' }
+    ];
+    if (pinCnt > 0 || state.note.chip === '__PINNED__') {
+      srcItems.push({ kind: 'chip', val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})`, active: state.note.chip === '__PINNED__' });
+    }
+    if (unprocCnt > 0 || state.note.chip === '__UNPROC__') {
+      srcItems.push({ kind: 'chip', val: '__UNPROC__', label: `⏳ Drive ยังไม่จัด (${unprocCnt})`, active: state.note.chip === '__UNPROC__' });
+    }
+    srcEl.innerHTML = srcItems.map(it => it.kind === 'src'
+      ? `<button type="button" class="chip ${it.active ? 'active' : ''}" aria-pressed="${it.active ? 'true' : 'false'}" data-note-source="${esc(it.val)}">${esc(it.label)}</button>`
+      : `<button type="button" class="chip ${it.active ? 'active' : ''}" aria-pressed="${it.active ? 'true' : 'false'}" data-chip-tab="note" data-chip="${esc(it.val)}">${esc(it.label)}</button>`
+    ).join('');
+  }
+
+  // Row 2: Notion Collection chips (visible when source is not 'drive' and Notion has items or collection active)
+  const colEl = document.getElementById('note-collection-chips');
+  if (colEl) {
+    const showCol = state.note.source !== 'drive' && (notionItems.length > 0 || Boolean(state.note.collection));
+    colEl.classList.toggle('is-hidden', !showCol);
+    if (showCol) {
+      const colCnt = {
+        Inbox: notionItems.filter(n => n.collection === 'Inbox').length,
+        'Medical knowledge': notionItems.filter(n => n.collection === 'Medical knowledge').length,
+        Resource: notionItems.filter(n => n.collection === 'Resource').length,
+        'Books & Courses': notionItems.filter(n => n.collection === 'Book Tracker' || n.collection === 'Online Course').length
+      };
+      const cols = [
+        { val: '', label: `ทุกคลัง` },
+        { val: 'Inbox', label: `Inbox (${colCnt.Inbox})` },
+        { val: 'Medical knowledge', label: `Medical knowledge (${colCnt['Medical knowledge']})` },
+        { val: 'Resource', label: `Resource (${colCnt.Resource})` },
+        { val: 'Books & Courses', label: `Books & Courses (${colCnt['Books & Courses']})` }
+      ];
+      colEl.innerHTML = cols.map(c => {
+        const act = state.note.collection === c.val;
+        return `<button type="button" class="chip note-col-chip ${act ? 'active' : ''}" aria-pressed="${act ? 'true' : 'false'}" data-note-col="${esc(c.val)}">${esc(c.label)}</button>`;
+      }).join('');
+    } else {
+      colEl.innerHTML = '';
+    }
+  }
+
+  // Row 3: Medical knowledge specialty sub-filters
+  const medEl = document.getElementById('note-med-chips');
+  if (medEl) {
+    const showMed = state.note.source !== 'drive' && state.note.collection === 'Medical knowledge';
+    medEl.classList.toggle('is-hidden', !showMed);
+    if (showMed) {
+      const specs = getOrderedMedicalSpecialties(notionItems);
+      const medChips = [{ val: '', label: `ทุกสาขา` }].concat(
+        specs.map(([name, cnt]) => ({ val: name, label: `${name} (${cnt})` }))
+      );
+      medEl.innerHTML = medChips.map(c => {
+        const act = state.note.medCat === c.val;
+        return `<button type="button" class="chip note-med-chip ${act ? 'active' : ''}" aria-pressed="${act ? 'true' : 'false'}" data-note-med="${esc(c.val)}">${esc(c.label)}</button>`;
+      }).join('');
+    } else {
+      medEl.innerHTML = '';
+    }
+  }
+
+  // Inside filter drawer: Drive origin chips
+  const origins = [...new Set(driveNotes.map(n => n.origin).filter(Boolean))];
+  const drawerItems = [];
+  if (state.note.source !== 'notion' && origins.length) {
+    drawerItems.push({ val: '', label: `ทุกที่มา Drive (${driveNotes.length})` });
+    origins.forEach(o => drawerItems.push({ val: o, label: o }));
+  }
+  renderChips('note', drawerItems);
 }
 
 function renderNoteList() {
-  const notes = DB.note_inbox || [];
-  const q = (document.getElementById('note-search').value || '').trim().toLowerCase();
-  const chip = state.note.chip;
+  const allNotes = getUnifiedNotes();
+  const q = (document.getElementById('note-search')?.value || '').trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const srcFilter = state.note.source || '';
+  const colFilter = state.note.collection || '';
+  const medFilter = state.note.medCat || '';
+  const chip = state.note.chip || '';
   const dest = state.note.dest || '';
-  let filtered = notes.filter(n => {
-    if (chip === '__PINNED__' && !isPinned(getPinKey('note', n))) return false;
-    if (chip === '__UNPROC__' && String(n.processed).toUpperCase() === 'Y') return false;
-    if (chip && !chip.startsWith('__') && n.origin !== chip) return false;
-    if (dest && String(n.links_to || '').trim() !== dest) return false;
-    if (q && !(n._q || '').includes(q)) return false;
+
+  let filtered = allNotes.filter(n => {
+    if (srcFilter && n._src !== srcFilter) return false;
+    if (colFilter && !noteCollectionMatches(n, colFilter)) return false;
+    if (medFilter && (n._src !== 'notion' || n.collection !== 'Medical knowledge' || String(n.category || '').toLowerCase() !== medFilter.toLowerCase())) return false;
+    if (chip === '__PINNED__' && !isPinned(n.pinKey || getPinKey('note', n))) return false;
+    if (chip === '__UNPROC__' && (n._src !== 'drive' || String(n.processed).toUpperCase() === 'Y')) return false;
+    if (chip && !chip.startsWith('__') && (n._src !== 'drive' || n.origin !== chip)) return false;
+    if (dest && (n._src !== 'drive' || String(n.links_to || '').trim() !== dest)) return false;
+    if (tokens.length && !tokens.every(tk => (n._q || '').includes(tk))) return false;
     return true;
   });
-  filtered = sortRows(filtered, state.note.sortKey, state.note.sortDir);
+
+  const sortKey = state.note.sortKey === 'source_file' ? 'title'
+    : (state.note.sortKey === 'links_to' ? 'category'
+    : (state.note.sortKey === 'origin' ? 'source' : state.note.sortKey));
+  filtered = sortRows(filtered, sortKey, state.note.sortDir);
   filtered = floatPinned(filtered, 'note');
-  updateFilterCount('note', filtered.length, notes.length);
+  updateFilterCount('note', filtered.length, allNotes.length);
 
   const ps = state.note.pageSize;
   const totalPages = Math.max(1, Math.ceil(filtered.length / ps));
@@ -3097,36 +3369,86 @@ function renderNoteList() {
 
   if (!isMobileMode()) {
     renderSortableThead('note', [
-      { key: '', label: '⭐' }, { key: 'captured', label: 'วันที่' }, { key: 'source_file', label: 'ชื่อไฟล์' }, { key: 'origin', label: 'ที่มา' },
-      { key: 'topic', label: 'หัวข้อสรุป' }, { key: 'processed', label: 'สถานะ' }, { key: 'links_to', label: 'ปลายทาง' }, { key: '', label: 'เปิดดู' }
+      { key: '', label: '⭐' },
+      { key: 'captured', label: 'วันที่' },
+      { key: 'title', label: 'ชื่อเรื่อง & รายละเอียด' },
+      { key: 'source', label: 'แหล่งที่มา / คลัง' },
+      { key: 'category', label: 'หมวดหมู่ / แท็ก' },
+      { key: 'status', label: 'สถานะ' },
+      { key: '', label: 'เปิดดู' }
     ]);
     document.getElementById('note-tbody').innerHTML = slice.map(n => {
-      const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-      const pKey = getPinKey('note', n);
+      const isNotion = n._src === 'notion';
+      const pKey = n.pinKey || getPinKey('note', n);
       const pinned = isPinned(pKey);
+      const openUrl = safeUrl(n.url);
+      const extUrl = safeUrl(n.external_url);
+      const titleHtml = openUrl
+        ? `<a class="note-card-link" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>`
+        : `<b>${esc(n.title)}</b>`;
+      const subText = isNotion ? n.subtitle : n.topic;
+      const srcHtml = isNotion
+        ? `<div class="note-badge-stack"><span class="tag tag-notion">📓 Notion</span><span class="tag tag-gray">${esc(n.collection || 'Notion')}</span></div>`
+        : `<div class="note-badge-stack"><span class="tag tag-drive">📂 Drive</span><span class="tag tag-blue">${esc(n.origin || 'drive')}</span></div>`;
+      const tagPills = (n.tags || []).filter(t => t && t !== n.category).slice(0, 3).map(t => `<span class="note-tag-pill">${esc(t)}</span>`).join('');
+      const catHtml = isNotion
+        ? `<div class="note-cat-cell">${n.category ? `<span class="tag tag-blue">${esc(n.category)}</span>` : ''}${tagPills}</div>`
+        : esc(n.links_to || '-');
+      const statusHtml = isNotion
+        ? (n.status ? `<span class="tag tag-gray">${esc(n.status)}</span>` : (n.priority ? `<span class="tag tag-amber">${esc(n.priority)}</span>` : '-'))
+        : `<span class="tag ${String(n.processed).toUpperCase() === 'Y' ? 'tag-green' : 'tag-amber'}">${esc(n.processed || '-')}</span>`;
+      const actions = [];
+      if (openUrl) actions.push(`<a class="btn-sm${isNotion ? ' primary' : ''}" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${isNotion ? '📓 Notion' : '📄 เปิด'}</a>`);
+      if (extUrl) actions.push(`<a class="btn-sm" href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" title="เปิดลิงก์ภายนอก">🔗</a>`);
       return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
-        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.source_file || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></td>
-        <td style="white-space:nowrap;">${esc(n.captured)}</td>
-        <td style="max-width:240px;overflow-wrap:break-word;"><b>${esc(n.source_file)}</b></td>
-        <td><span class="tag tag-blue">${esc(n.origin)}</span></td>
-        <td style="max-width:320px;">${esc(n.topic)}</td>
-        <td><span class="tag ${String(n.processed).toUpperCase() === 'Y' ? 'tag-green' : 'tag-amber'}">${esc(n.processed || '-')}</span></td>
-        <td>${esc(n.links_to)}</td>
-        <td>${docBtn || '-'}</td>
+        <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></td>
+        <td style="white-space:nowrap;">${esc(n.captured || '-')}</td>
+        <td style="max-width:300px;overflow-wrap:anywhere;"><div>${titleHtml}</div>${subText ? `<div class="note-row-sub">${esc(subText)}</div>` : ''}</td>
+        <td>${srcHtml}</td>
+        <td style="max-width:220px;">${catHtml || '-'}</td>
+        <td>${statusHtml}</td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${actions.join('') || '-'}</div></td>
       </tr>`;
-    }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่พบโน้ต</td></tr>';
+    }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">ไม่พบโน้ตที่ตรงเงื่อนไข</td></tr>';
   } else {
     document.getElementById('note-mobile').innerHTML = slice.map(n => {
-      const isProc = String(n.processed).toUpperCase() === 'Y';
-      const docBtn = renderDocLink(n.doc_url, '📄 เปิด');
-      const pKey = getPinKey('note', n);
+      const isNotion = n._src === 'notion';
+      const isProc = !isNotion && String(n.processed).toUpperCase() === 'Y';
+      const pKey = n.pinKey || getPinKey('note', n);
       const pinned = isPinned(pKey);
-      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
-        <div class="m-card-top"><div class="m-card-title">${esc(n.source_file)}</div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(n.origin)}</span><span class="tag ${isProc ? 'tag-green' : 'tag-amber'}">${isProc ? '✓ Y' : esc(n.processed || 'N')}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.source_file || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></div></div>
-        <div class="m-meta">${esc(n.topic)}</div>
-        <div class="m-row" style="margin-top:4px;"><span>📅 ${esc(n.captured)} • 📁 ${esc(n.links_to || '-')}</span>${docBtn}</div>
+      const openUrl = safeUrl(n.url);
+      const extUrl = safeUrl(n.external_url);
+      const statusBadge = isNotion
+        ? (n.status ? `<span class="tag tag-gray">${esc(n.status)}</span>` : '')
+        : `<span class="tag ${isProc ? 'tag-green' : 'tag-amber'}">${isProc ? '✓ Y' : esc(n.processed || 'N')}</span>`;
+      const catBadge = n.category
+        ? `<span class="tag tag-blue">${esc(n.category)}</span>`
+        : (n.links_to ? `<span class="tag tag-gray">${esc(n.links_to)}</span>` : '');
+      const extraTags = isNotion ? (n.tags || []).filter(t => t && t !== n.category).slice(0, 3).map(t => `<span class="note-tag-pill">${esc(t)}</span>`).join('') : '';
+      const subText = isNotion ? n.subtitle : n.topic;
+      const docBtns = [
+        openUrl ? `<a class="btn-sm${isNotion ? ' primary' : ''}" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${isNotion ? '📓 เปิดใน Notion' : '📄 เปิด'}</a>` : '',
+        extUrl ? `<a class="btn-sm" href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">🔗 ลิงก์</a>` : ''
+      ].filter(Boolean).join('');
+      return `<div class="m-card note-card${isNotion ? ' is-notion' : ''}${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}"${isNotion && openUrl ? ` data-notion-open="${esc(openUrl)}"` : ''}>
+        <div class="m-card-top">
+          <div class="m-card-title note-wrap">${esc(n.title)}</div>
+          <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
+        </div>
+        <div class="note-badge-row">
+          <span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>
+          <span class="tag tag-gray">${esc(isNotion ? (n.collection || 'Notion') : (n.origin || 'drive'))}</span>
+          ${catBadge}
+          ${statusBadge}
+          ${extraTags}
+        </div>
+        ${subText ? `<div class="m-meta note-wrap">${esc(subText)}</div>` : ''}
+        <div class="m-row note-card-foot">
+          <span>📅 ${esc(n.captured || '-')}</span>
+          ${docBtns ? `<div class="note-card-actions">${docBtns}</div>` : ''}
+        </div>
       </div>`;
-    }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโน้ต</div>';
+    }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโน้ตที่ตรงเงื่อนไข</div>';
   }
 
   document.getElementById('note-pag').innerHTML = `
@@ -3533,7 +3855,7 @@ function updateTabCounts() {
     stock: (DB.stock_master || []).length,
     mail: findMailList().length,
     watchlist: (DB.watchlist || []).length,
-    note: (DB.note_inbox || []).length
+    note: getUnifiedNotes().length
   };
   Object.entries(counts).forEach(([k, v]) => {
     ['cnt-' + k, 'scnt-' + k, 'pcnt-' + k].forEach(id => {
@@ -3717,6 +4039,27 @@ function initDelegation() {
       switchTab(tabBtn.getAttribute('data-tab'));
       return;
     }
+    const noteSrcBtn = e.target.closest('[data-note-source]');
+    if (noteSrcBtn) {
+      setNoteSource(noteSrcBtn.getAttribute('data-note-source') || '');
+      return;
+    }
+    const noteColBtn = e.target.closest('[data-note-col]');
+    if (noteColBtn) {
+      setNoteCollection(noteColBtn.getAttribute('data-note-col') || '');
+      return;
+    }
+    const noteMedBtn = e.target.closest('[data-note-med]');
+    if (noteMedBtn) {
+      setNoteMedCat(noteMedBtn.getAttribute('data-note-med') || '');
+      return;
+    }
+    const notionOpenCard = e.target.closest('[data-notion-open]');
+    if (notionOpenCard && !e.target.closest('button, a')) {
+      const targetUrl = safeUrl(notionOpenCard.getAttribute('data-notion-open') || '');
+      if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const chipBtn = e.target.closest('[data-chip-tab]');
     if (chipBtn) {
       setChip(chipBtn.getAttribute('data-chip-tab'), chipBtn.getAttribute('data-chip'));
@@ -3873,7 +4216,8 @@ async function syncData(silent) {
   try {
     const req = {
       action: 'get_data',
-      known_updated: lastSyncSource === 'live' ? prevUpdated : ''
+      known_updated: lastSyncSource === 'live' ? prevUpdated : '',
+      known_notion_updated: lastSyncSource === 'live' ? (NOTION_INDEX?.generated_at || '') : ''
     };
     if (marksDirty) req.marks = buildMarksPayload();
     const resp = await postToCaptureEndpoint(req);
@@ -3885,6 +4229,12 @@ async function syncData(silent) {
       }
       _lastMarksPullAt = Date.now();
     }
+    let notionChanged = false;
+    if (resp.notion_index && typeof resp.notion_index === 'object') {
+      const prevN = NOTION_INDEX?.generated_at || '';
+      setNotionIndexData(resp.notion_index);
+      notionChanged = (NOTION_INDEX?.generated_at || '') !== prevN || (resp.notion_index.items || []).length > 0;
+    }
     lastSyncSource = 'live';
     if (!resp.unchanged && resp.data) {
       const raw = resp.data;
@@ -3894,6 +4244,15 @@ async function syncData(silent) {
       try { localStorage.setItem('sb_master_data_cache', JSON.stringify(raw)); } catch (e) {}
       applyPrivateMetadataUi();
       renderAll();
+    } else if (notionChanged) {
+      projectBacklinksCache = null;
+      applyPrivateMetadataUi();
+      updateTabCounts();
+      dirtyTabs.add('note');
+      dirtyTabs.add('today');
+      dirtyTabs.add('system');
+      ensureTabRendered(activeTab);
+      renderSyncStatus();
     } else {
       applyPrivateMetadataUi();
       renderSyncStatus();
@@ -3909,12 +4268,14 @@ async function syncData(silent) {
       cheerMascot(false);
       const nextUpdated = DB?.metadata?.last_updated || '-';
       const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));
-      if (prevUpdated && nextUpdated === prevUpdated && hoursOld !== null && hoursOld >= 24) {
+      if (prevUpdated && nextUpdated === prevUpdated && hoursOld !== null && hoursOld >= 24 && !notionChanged) {
         showToast(`⚠️ ซิงก์ส่วนตัวแล้ว แต่ข้อมูลยังค้างที่ ${nextUpdated} (ตรวจ Apps Script Sync)`, 4500);
-      } else if (resp.unchanged || (prevUpdated && nextUpdated === prevUpdated)) {
+      } else if (!notionChanged && (resp.unchanged || (prevUpdated && nextUpdated === prevUpdated))) {
         showToast(`ℹ️ ข้อมูลล่าสุดแล้ว (${nextUpdated})`, 3200);
-      } else if (hoursOld !== null && hoursOld >= 24) {
+      } else if (hoursOld !== null && hoursOld >= 24 && !notionChanged) {
         showToast(`⚠️ โหลดข้อมูลแล้ว แต่ไฟล์ยังเป็นวันที่ ${nextUpdated} (ค้างเกิน 24 ชม.)`, 4500);
+      } else if (resp.unchanged && notionChanged) {
+        showToast(`✅ อัปเดตดัชนี Notion ล่าสุดแล้ว (${(NOTION_INDEX.items || []).length} รายการ)`, 3200);
       } else {
         showToast(`✅ อัปเดตข้อมูลส่วนตัวล่าสุดแล้ว (${nextUpdated})`, 3200);
       }
@@ -3928,6 +4289,9 @@ async function syncData(silent) {
       return;
     }
     lastSyncSource = 'cache';
+    if (!(NOTION_INDEX && NOTION_INDEX.items && NOTION_INDEX.items.length)) {
+      loadCachedNotionIndex();
+    }
     if (!lastDataStamp) {
       try {
         const cached = localStorage.getItem('sb_master_data_cache');

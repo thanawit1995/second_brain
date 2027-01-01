@@ -366,6 +366,169 @@ test('applyGmailReadPull: marks read_ids, unmarks unread_ids with tombstones, an
   assert.strictEqual('mail:t4' in state.doneDelMap, false, 't4 untouched');
 });
 
+test('normalizeNotionIndex / getUnifiedNotes / getPinKey: merges Notion + Drive with distinct pin keys and _q tokens', () => {
+  const { sandbox } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-20', source_file: 'old-notability.pdf', origin: 'notability', topic: 'Old summary', processed: 'N', links_to: 'Fammed knowledge', doc_url: 'https://drive.google.com/file/d/1/view' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        {
+          id: 'med-1',
+          title: 'Hypertension Guideline',
+          source: 'notion',
+          collection: 'Medical knowledge',
+          category: 'MED',
+          sub_category: 'Cardiology',
+          tags: ['MED', 'Cardiology'],
+          status: '',
+          external_url: '',
+          notion_url: 'https://www.notion.so/med1',
+          last_edited_time: '2026-12-28T10:00:00.000Z'
+        },
+        {
+          id: 'res-bad',
+          title: 'Bad URL',
+          collection: 'Resource',
+          category: 'Finance',
+          notion_url: 'javascript:alert(1)',
+          external_url: 'javascript:alert(2)',
+          last_edited_time: '2026-12-27T00:00:00.000Z'
+        }
+      ]
+    });
+  `, sandbox);
+  const unified = vm.runInContext('getUnifiedNotes()', sandbox);
+  assert.strictEqual(unified.length, 3);
+  const med = unified.find(n => n.id === 'med-1');
+  const bad = unified.find(n => n.id === 'res-bad');
+  const drv = unified.find(n => n._src === 'drive');
+
+  assert.strictEqual(med.captured, '2026-12-28');
+  assert.strictEqual(med.pinKey, 'note:notion:med-1');
+  assert.ok(med._q.includes('hypertension') && med._q.includes('cardiology') && med._q.includes('notion'));
+  assert.strictEqual(bad.url, '', 'javascript: notion_url must be sanitized');
+  assert.strictEqual(bad.external_url, '', 'javascript: external_url must be sanitized');
+  assert.strictEqual(drv.pinKey, 'note:old-notability.pdf|2026-12-20');
+  assert.ok(drv._q.includes('drive'));
+});
+
+test('Notes unified filters: source, collection (incl. Books & Courses), medCat, and resetFilters', () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-01', source_file: 'drive-file.pdf', origin: 'notability', topic: 'T', processed: 'Y', links_to: 'ENT', doc_url: 'https://drive.google.com/d' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        { id: 'i1', title: 'Inbox Item', collection: 'Inbox', category: 'Idea', notion_url: 'https://www.notion.so/i1', last_edited_time: '2026-12-29T00:00:00Z' },
+        { id: 'm1', title: 'FAMMED Core Note', collection: 'Medical knowledge', category: 'FAMMED', sub_category: 'Core FAMMED', notion_url: 'https://www.notion.so/m1', last_edited_time: '2026-12-28T00:00:00Z' },
+        { id: 'm2', title: 'Surgery Trauma Note', collection: 'Medical knowledge', category: 'Surgery', notion_url: 'https://www.notion.so/m2', last_edited_time: '2026-12-27T00:00:00Z' },
+        { id: 'b1', title: 'Atomic Habits', collection: 'Book Tracker', category: 'Self', authors: 'James Clear', notion_url: 'https://www.notion.so/b1', last_edited_time: '2026-12-26T00:00:00Z' },
+        { id: 'c1', title: 'ML Course', collection: 'Online Course', category: 'AI', notion_url: 'https://www.notion.so/c1', last_edited_time: '2026-12-25T00:00:00Z' }
+      ]
+    });
+    document.body.classList.remove('mode-mobile');
+    document.getElementById('note-search').value = '';
+    setNoteSource('notion');
+  `, sandbox);
+  let html = getEl('note-tbody').innerHTML;
+  assert.ok(html.includes('FAMMED Core Note') && !html.includes('drive-file.pdf'));
+
+  vm.runInContext(`setNoteCollection('Books & Courses');`, sandbox);
+  html = getEl('note-tbody').innerHTML;
+  assert.ok(html.includes('Atomic Habits') && html.includes('ML Course') && !html.includes('Inbox Item'));
+
+  vm.runInContext(`setNoteCollection('Medical knowledge'); setNoteMedCat('FAMMED');`, sandbox);
+  html = getEl('note-tbody').innerHTML;
+  assert.ok(html.includes('FAMMED Core Note') && !html.includes('Surgery Trauma Note'));
+  assert.ok(!getEl('note-med-chips').classList.contains('is-hidden'));
+
+  // Mobile <768px card rendering includes clickable data-notion-open and overflow-safe classes
+  vm.runInContext(`document.body.classList.add('mode-mobile'); renderNoteList();`, sandbox);
+  const mobHtml = getEl('note-mobile').innerHTML;
+  assert.ok(mobHtml.includes('data-notion-open="https://www.notion.so/m1"'));
+  assert.ok(mobHtml.includes('note-wrap'));
+  assert.ok(mobHtml.includes('FAMMED Core Note') && !mobHtml.includes('Surgery Trauma Note'));
+
+  vm.runInContext(`document.body.classList.remove('mode-mobile'); resetFilters('note');`, sandbox);
+  const st = vm.runInContext('state.note', sandbox);
+  assert.strictEqual(st.source, '');
+  assert.strictEqual(st.collection, '');
+  assert.strictEqual(st.medCat, '');
+  html = getEl('note-tbody').innerHTML;
+  assert.ok(html.includes('drive-file.pdf') && html.includes('FAMMED Core Note'));
+});
+
+test('renderNoteRediscovery: prioritizes Medical knowledge, Book Tracker, and Resource deterministically and shuffles', () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-01', source_file: 'Drive Low Prio', origin: 'notability', topic: 'Old note', processed: 'Y', links_to: 'others' },
+        { captured: '2026-12-02', source_file: 'Drive Low Prio 2', origin: 'notability', topic: 'Old note 2', processed: 'Y', links_to: 'ENT' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        { id: 'm1', title: 'Med Knowledge Card', collection: 'Medical knowledge', category: 'FAMMED', notion_url: 'https://www.notion.so/m1', last_edited_time: '2026-12-28T00:00:00Z' },
+        { id: 'b1', title: 'Book Tracker Card', collection: 'Book Tracker', category: 'Focus', authors: 'Cal Newport', notion_url: 'https://www.notion.so/b1', last_edited_time: '2026-12-27T00:00:00Z' },
+        { id: 'r1', title: 'Active Resource Card', collection: 'Resource', category: 'Article', notion_url: 'https://www.notion.so/r1', last_edited_time: '2026-12-26T00:00:00Z' }
+      ]
+    });
+    renderNoteRediscovery();
+  `, sandbox);
+  const first = getEl('note-rediscovery-body').innerHTML;
+  assert.ok(first.includes('Med Knowledge Card'));
+  assert.ok(first.includes('Book Tracker Card'));
+  assert.ok(first.includes('Active Resource Card'));
+  assert.ok(!first.includes('Drive Low Prio'), 'high-priority Notion items must beat Drive notes');
+  assert.ok(first.includes('data-notion-open="https://www.notion.so/m1"'));
+
+  vm.runInContext('shuffleDailyNotes();', sandbox);
+  assert.strictEqual(vm.runInContext('noteRediscoverySeed', sandbox), 1);
+  assert.ok(getEl('note-redisc-sub').textContent.includes('รอบที่ 1'));
+});
+
+test('searchCommandPalette and resolvePinnedItems: include Notion items with source/category badges', () => {
+  const { sandbox } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-20', source_file: 'drive-cardio.pdf', origin: 'lecture', topic: 'Heart failure', processed: 'Y', links_to: 'MED' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        { id: 'med-hf', title: 'Heart Failure Protocol', collection: 'Medical knowledge', category: 'MED', sub_category: 'Cardiology', tags: ['MED', 'Cardiology'], notion_url: 'https://www.notion.so/medhf', last_edited_time: '2026-12-28T00:00:00Z' }
+      ]
+    });
+    pinMap = { 'note:notion:med-hf': 1700000001000 };
+  `, sandbox);
+  const pinned = sandbox.resolvePinnedItems();
+  assert.strictEqual(pinned.length, 1);
+  assert.strictEqual(pinned[0].ico, '📓');
+  assert.strictEqual(pinned[0].title, 'Heart Failure Protocol');
+  assert.strictEqual(pinned[0].url, 'https://www.notion.so/medhf');
+
+  const res = sandbox.searchCommandPalette('heart', 'note');
+  assert.strictEqual(res.groups.length, 1);
+  assert.strictEqual(res.groups[0].items.length, 2);
+  const notionHit = res.groups[0].items.find(it => it.title === 'Heart Failure Protocol');
+  const driveHit = res.groups[0].items.find(it => it.title === 'drive-cardio.pdf');
+  assert.strictEqual(notionHit.badge, 'Notion • MED');
+  assert.strictEqual(driveHit.badge, 'Drive • lecture');
+});
+
 let failed = 0;
 for (const t of tests) {
   try {

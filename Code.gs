@@ -26,14 +26,15 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.6.0';
-const SCHEMA_VERSION = '6.6-Private-PWA';
+const SYNC_VERSION = '6.7.0';
+const SCHEMA_VERSION = '6.7-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
 const WEEKLY_FOLDER_ID = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';          // โฟลเดอร์ weekly_work
 const BASE_JSON_FILE_ID = '1fpujdTavBLtKX3zHFTVKi7xWLxlAs9B4';         // 00_MASTER_DATA_BASE.json
 const LIVE_DATA_FILE_NAME = '00_MASTER_DATA_LIVE.json';                // ไฟล์ live JSON ส่วนตัวในโฟลเดอร์ 00_Index
+const NOTION_INDEX_FILE_NAME = 'NOTION_INDEX_LIVE.json';               // ดัชนี Notion ส่วนตัวในโฟลเดอร์ 00_Index
 const SCHEDULE_SHEET_ID = '1RaR4JBKmPKo4ga9eV1FVLxng34YQOr8ICvWXJnNqCw4'; // ตารางงาน FM Sukhothai 2569
 const EMAIL_DIGEST_DOC_NAME = '00_EMAIL_DIGEST_LATEST';
 const DOCTOR_NAME_MATCH = 'ธนวิชญ์';
@@ -66,6 +67,7 @@ const PROP_STATUS = 'LAST_SYNC_STATUS';
 const PROP_TOKEN = 'GITHUB_TOKEN';
 const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
 const PROP_LIVE_DATA_FILE_ID = 'LIVE_DATA_FILE_ID';
+const PROP_NOTION_INDEX_FILE_ID = 'NOTION_INDEX_FILE_ID';
 const PROP_SYNC_TARGET = 'SYNC_TARGET_MODE';
 const PROP_AUTH_FAILS = 'AUTH_FAIL_TRACKER';
 const PROP_AUTH_CRED = 'AUTH_CRED_JSON';
@@ -2184,6 +2186,112 @@ function writeDriveLiveMasterJson_(payload, props) {
   return { target: 'private_drive', file_id: file.getId(), bytes: bytes };
 }
 
+function resolveNotionIndexFile_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cachedId = props.getProperty(PROP_NOTION_INDEX_FILE_ID);
+  if (cachedId) {
+    try {
+      const f = DriveApp.getFileById(cachedId);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const q = "'" + INDEX_FOLDER_ID + "' in parents and title = '" + NOTION_INDEX_FILE_NAME + "' and trashed = false";
+  const it = DriveApp.searchFiles(q);
+  if (it.hasNext()) {
+    const f = it.next();
+    props.setProperty(PROP_NOTION_INDEX_FILE_ID, f.getId());
+    return f;
+  }
+  return null;
+}
+
+function readDriveNotionIndex_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const file = resolveNotionIndexFile_(props);
+  if (!file) return null;
+  try {
+    const text = file.getBlob().getDataAsString('UTF-8');
+    if (!text) return null;
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) return null;
+    return parsed;
+  } catch (e) {
+    Logger.log('อ่าน ' + NOTION_INDEX_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
+    return null;
+  }
+}
+
+function sanitizeNotionIndexItem_(item) {
+  const it = (item && typeof item === 'object') ? item : {};
+  const extUrl = String(it.external_url || '').trim();
+  const notionUrl = String(it.notion_url || '').trim();
+  return {
+    id: String(it.id || '').trim(),
+    title: String(it.title || '').trim() || 'Untitled',
+    source: 'notion',
+    collection: String(it.collection || '').trim(),
+    category: String(it.category || '').trim(),
+    sub_category: String(it.sub_category || '').trim(),
+    tags: Array.isArray(it.tags) ? it.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [],
+    status: String(it.status || '').trim(),
+    external_url: /^https?:\/\//i.test(extUrl) ? extUrl : '',
+    notion_url: /^https?:\/\//i.test(notionUrl) ? notionUrl : '',
+    last_edited_time: String(it.last_edited_time || '').trim(),
+    authors: String(it.authors || '').trim(),
+    type: String(it.type || '').trim(),
+    priority: String(it.priority || '').trim()
+  };
+}
+
+function writeDriveNotionIndex_(payload, props) {
+  props = props || PropertiesService.getScriptProperties();
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
+    throw new Error('ข้อมูล notion_index ไม่ถูกต้อง (ต้องมี array items)');
+  }
+  const seen = {};
+  const items = [];
+  const byCollection = {};
+  payload.items.forEach(function (raw) {
+    const clean = sanitizeNotionIndexItem_(raw);
+    if (clean.id) {
+      if (seen[clean.id]) return;
+      seen[clean.id] = true;
+    }
+    items.push(clean);
+    const col = clean.collection || 'Other';
+    byCollection[col] = (byCollection[col] || 0) + 1;
+  });
+  const generatedAt = String(payload.generated_at || '').trim() || nowBangkok_();
+  const docObj = {
+    generated_at: generatedAt,
+    counts: {
+      total: items.length,
+      by_collection: byCollection
+    },
+    items: items
+  };
+  const json = JSON.stringify(docObj);
+  const bytes = Utilities.newBlob(json).getBytes().length;
+  if (bytes > 50 * 1024 * 1024) {
+    throw new Error(NOTION_INDEX_FILE_NAME + ' ใหญ่เกินไป (' + bytes + ' bytes)');
+  }
+  let file = resolveNotionIndexFile_(props);
+  if (file) {
+    file.setContent(json);
+  } else {
+    const folder = DriveApp.getFolderById(INDEX_FOLDER_ID);
+    file = folder.createFile(NOTION_INDEX_FILE_NAME, json, 'application/json');
+    props.setProperty(PROP_NOTION_INDEX_FILE_ID, file.getId());
+  }
+  return {
+    target: 'private_drive',
+    file_id: file.getId(),
+    bytes: bytes,
+    item_count: items.length,
+    generated_at: generatedAt
+  };
+}
+
 function deletePublicGitHubMasterJson_(deadlineMs) {
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty(PROP_TOKEN)) {
@@ -3092,7 +3200,7 @@ function updateWeekly3x3InDoc_(bottlenecks, wins, actions) {
 
 /**
  * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
- * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | capture_weekly_3x3 | refresh_prices | sync_marks | gmail_sync_read
+ * Actions: login | logout | set_credentials | ping | get_data | save_notion_index | capture_note | capture_clinic | capture_project | capture_weekly_3x3 | refresh_prices | sync_marks | gmail_sync_read
  */
 function doPost(e) {
   let body;
@@ -3135,6 +3243,9 @@ function doPost(e) {
     clearAuthFailures_(props);
     const sess = issueSession_(props, body.device_label || 'web');
     const marks = loadStoredMarks_(props);
+    let notionIndex = null;
+    try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
+    const notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
     let data = readDriveLiveMasterJson_(props);
     if (!data) {
       try {
@@ -3148,6 +3259,8 @@ function doPost(e) {
           expires_at: sess.expires_at,
           username: cred.username,
           marks: marks,
+          notion_updated: notionUpdated,
+          notion_index: notionIndex,
           data_error: String(err && err.message || err)
         });
       }
@@ -3160,7 +3273,9 @@ function doPost(e) {
       expires_at: sess.expires_at,
       username: cred.username,
       last_updated: lastUpdated,
+      notion_updated: notionUpdated,
       data: data,
+      notion_index: notionIndex,
       marks: marks
     });
   }
@@ -3172,6 +3287,13 @@ function doPost(e) {
 
   if (action === 'ping') {
     const cred = loadAuthCred_(props);
+    let notionSync = null;
+    try {
+      const ni = readDriveNotionIndex_(props);
+      if (ni && Array.isArray(ni.items)) {
+        notionSync = { generated_at: ni.generated_at || '', count: ni.items.length };
+      }
+    } catch (e) {}
     return jsonOut_({
       ok: true,
       action: 'ping',
@@ -3181,6 +3303,7 @@ function doPost(e) {
       username: cred ? cred.username : '',
       auth_type: auth.authType,
       price_sync: getPriceSyncStatus_(props),
+      notion_sync: notionSync,
       health: getSystemHealth_()
     });
   }
@@ -3268,10 +3391,34 @@ function doPost(e) {
       return jsonOut_({ ok: false, action: 'get_data', error: 'ไม่พบข้อมูล ' + LIVE_DATA_FILE_NAME + ' ใน Private Drive' });
     }
     const lastUpdated = (data.metadata && data.metadata.last_updated) ? String(data.metadata.last_updated) : '';
-    if (body.known_updated && lastUpdated && lastUpdated === String(body.known_updated)) {
-      return jsonOut_({ ok: true, action: 'get_data', unchanged: true, last_updated: lastUpdated, marks: marks });
+    let notionIndex = null;
+    try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
+    const notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
+    const masterUnchanged = Boolean(body.known_updated && lastUpdated && lastUpdated === String(body.known_updated));
+    const notionUnchanged = (!notionUpdated && !body.known_notion_updated) ||
+      (Boolean(notionUpdated) && String(body.known_notion_updated || '') === notionUpdated);
+    if (masterUnchanged) {
+      const resp = {
+        ok: true,
+        action: 'get_data',
+        unchanged: true,
+        last_updated: lastUpdated,
+        notion_updated: notionUpdated,
+        marks: marks
+      };
+      if (!notionUnchanged) resp.notion_index = notionIndex;
+      return jsonOut_(resp);
     }
-    return jsonOut_({ ok: true, action: 'get_data', unchanged: false, last_updated: lastUpdated, data: data, marks: marks });
+    return jsonOut_({
+      ok: true,
+      action: 'get_data',
+      unchanged: false,
+      last_updated: lastUpdated,
+      notion_updated: notionUpdated,
+      data: data,
+      notion_index: notionIndex,
+      marks: marks
+    });
   }
 
   const lock = LockService.getScriptLock();
@@ -3306,6 +3453,25 @@ function doPost(e) {
         });
       }
       return jsonOut_({ ok: true, action: 'sync_marks', mode: mode, marks: saved });
+    }
+
+    if (action === 'save_notion_index') {
+      const incoming = (body.notion_index && typeof body.notion_index === 'object') ? body.notion_index : body;
+      if (!incoming || !Array.isArray(incoming.items)) {
+        return jsonOut_({ ok: false, action: 'save_notion_index', error: 'ข้อมูล notion_index ไม่ถูกต้อง (ต้องมี array items)' });
+      }
+      if (incoming.items.length === 0 && !body.allow_empty) {
+        const existing = readDriveNotionIndex_(props);
+        if (existing && Array.isArray(existing.items) && existing.items.length > 0) {
+          return jsonOut_({
+            ok: false,
+            action: 'save_notion_index',
+            error: 'ปฏิเสธการเขียนทับด้วยรายการว่าง (ส่ง allow_empty: true หากตั้งใจล้าง)'
+          });
+        }
+      }
+      const saved = writeDriveNotionIndex_(incoming, props);
+      return jsonOut_({ ok: true, action: 'save_notion_index', saved: saved });
     }
 
     const todayIso = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');

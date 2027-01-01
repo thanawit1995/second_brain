@@ -1,3 +1,8 @@
 # Private runtime data (stored in owner-only Google Drive, never committed)
 00_MASTER_DATA.json
 00_MASTER_DATA_LIVE.json
+NOTION_INDEX_LIVE.json
+notion_index.json
+.env
+.env.local
+

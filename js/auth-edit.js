@@ -1206,6 +1206,7 @@ function wipeLocalSessionData(opts = {}) {
     caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
   }
   DB = {};
+  NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
   doneMap = {}; doneDelMap = {};
   pinMap = {}; pinDelMap = {};
   marksDirty = false;
@@ -1273,6 +1274,9 @@ async function loginWithPassword(url, username, password) {
     sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
   } catch (e) {}
   if (res.marks) applyMergedCloudMarks(res.marks);
+  if (res.notion_index && typeof setNotionIndexData === 'function') {
+    setNotionIndexData(res.notion_index);
+  }
   if (res.data) {
     DB = normalizeDbClient(res.data);
     lastDataStamp = dataStampOf(res.data);
@@ -1349,6 +1353,9 @@ async function verifyAndPairCredentials(url, token, opts = {}) {
     saveApiUrl(cleanUrl);
     try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
     if (res.marks) applyMergedCloudMarks(res.marks);
+    if (res.notion_index && typeof setNotionIndexData === 'function') {
+      setNotionIndexData(res.notion_index);
+    }
     if (res.data) {
       DB = normalizeDbClient(res.data);
       lastDataStamp = dataStampOf(res.data);
@@ -1504,6 +1511,9 @@ function enterUnlockedApp(opts = {}) {
         }
       }
     } catch (e) {}
+  }
+  if (typeof loadCachedNotionIndex === 'function' && !(NOTION_INDEX && Array.isArray(NOTION_INDEX.items) && NOTION_INDEX.items.length)) {
+    loadCachedNotionIndex();
   }
   applyPrivateMetadataUi();
   refreshPrivacySettingsUi();
@@ -1743,7 +1753,7 @@ function resolvePinnedItems() {
   const projMap = new Map((DB.project_board || []).map(p => [getPinKey('system', p), p]));
   const stockMap = new Map((DB.stock_master || []).map(s => [getPinKey('stock', s), s]));
   const wlMap = new Map((DB.watchlist || []).map(w => [getPinKey('watchlist', w), w]));
-  const noteMap = new Map((DB.note_inbox || []).map(n => [getPinKey('note', n), n]));
+  const noteMap = new Map(getUnifiedNotes().map(n => [n.pinKey, n]));
   entries.forEach(([key]) => {
     const tab = key.split(':')[0];
     if (tab === 'system' && projMap.has(key)) {
@@ -1757,7 +1767,16 @@ function resolvePinnedItems() {
       out.push({ key, tab, ico: '🔭', title: `${w.ticker} (${w.market || '-'})`, sub: `Score: ${w.score || '-'} • ${w.status || '-'}`, query: w.ticker, rowKey: key, url: safeUrl(w.screen_doc_ref) });
     } else if (tab === 'note' && noteMap.has(key)) {
       const n = noteMap.get(key);
-      out.push({ key, tab, ico: '📥', title: n.source_file || 'Note', sub: `${n.origin || '-'} • ${n.topic || '-'}`, query: n.source_file || '', rowKey: key, url: safeUrl(n.doc_url) });
+      const isNotion = n._src === 'notion';
+      out.push({
+        key, tab,
+        ico: isNotion ? '📓' : '📥',
+        title: n.title || 'Note',
+        sub: isNotion ? `${n.collection || 'Notion'} • ${n.category || '-'}` : `${n.origin || '-'} • ${n.topic || '-'}`,
+        query: n.title || '',
+        rowKey: key,
+        url: safeUrl(n.url)
+      });
     }
   });
   return out;
@@ -1878,14 +1897,31 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'note') {
-    const matched = (DB.note_inbox || []).filter(n => matchesAllTokens(n._q, tokens)).slice(0, cap);
+    const matched = getUnifiedNotes().filter(n => matchesAllTokens(n._q, tokens)).slice(0, cap);
     if (matched.length) {
       groups.push({
-        title: '📥 Notes Inbox',
-        items: matched.map(n => ({
-          ico: '📥', title: n.source_file || 'Note', sub: `${n.origin || '-'} • ${n.captured || ''} — ${n.topic || ''}`, badge: n.origin || 'NOTE',
-          action: () => jumpToItem({ tab: 'note', query: n.source_file || n.topic, rowKey: getPinKey('note', n), toastMsg: `📥 เปิดโน้ตใน Notes` })
-        }))
+        title: '📥 Notes & Notion Knowledge',
+        items: matched.map(n => {
+          const isNotion = n._src === 'notion';
+          const badge = isNotion
+            ? `Notion • ${n.category || n.collection || 'Note'}`
+            : `Drive • ${n.origin || 'Note'}`;
+          const sub = isNotion
+            ? [n.collection, n.category, n.sub_category, n.authors].filter(Boolean).join(' • ')
+            : `${n.origin || '-'} • ${n.captured || ''} — ${n.topic || ''}`;
+          return {
+            ico: isNotion ? '📓' : '📥',
+            title: n.title || 'Note',
+            sub,
+            badge,
+            action: () => jumpToItem({
+              tab: 'note',
+              query: n.title || n.topic,
+              rowKey: n.pinKey || getPinKey('note', n),
+              toastMsg: isNotion ? '📓 เปิดโน้ต Notion ใน Notes' : '📥 เปิดโน้ตใน Notes'
+            })
+          };
+        })
       });
     }
   }
@@ -2056,6 +2092,14 @@ function jumpToItem({ tab, query = '', rowKey = '', toastMsg = '' }) {
   if (!TAB_ORDER.includes(tab)) return;
   if (state[tab]) {
     state[tab].chip = '';
+    if (tab === 'note') {
+      state.note.source = '';
+      state.note.collection = '';
+      state.note.medCat = '';
+      state.note.dest = '';
+      const destSel = document.getElementById('note-dest');
+      if (destSel) destSel.value = '';
+    }
     if (state[tab].page) state[tab].page = 1;
     const inp = document.getElementById(tab + '-search');
     if (inp) inp.value = query;

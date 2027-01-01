@@ -577,12 +577,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.6-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.7-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.6.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.7.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1122,7 +1122,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.6.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.7.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1258,7 +1258,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.6.0');
+  assert.strictEqual(ping.version, '6.7.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1446,7 +1446,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.6-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.7-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1852,7 +1852,7 @@ test('v6.6.0: ping returns health status for Gmail auth and installed triggers',
     postData: { contents: JSON.stringify({ token: 'tok-hlth', action: 'ping' }) }
   }).body);
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.6.0');
+  assert.strictEqual(ping.version, '6.7.0');
   assert.ok(ping.health, 'ping must include health object');
   assert.strictEqual(ping.health.gmail_auth_ready, true);
   assert.strictEqual(ping.health.triggers.ok, true);
@@ -1935,6 +1935,139 @@ test('v6.6.0: capture_weekly_3x3 replaces existing 3x3, supports short Thai item
   assert.strictEqual(synced.weekly_summary_3x3.bottlenecks[1].title, 'ระบบล่ม');
   assert.strictEqual(synced.weekly_summary_3x3.wins[0].title, 'เปิดคลินิกใหม่');
   assert.strictEqual(synced.weekly_summary_3x3.actions[0].title, 'นัดประชุมทีม');
+});
+
+test('v6.7.0: save_notion_index stores NOTION_INDEX_LIVE.json privately, guards empty overwrite, and serves via login/get_data', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile: { id: WEEKLY_ID, name: '2026-12-11_SYS_Weekly-Work-W50', updated: '2026-12-11T08:00:00Z' },
+    props: { CAPTURE_TOKEN: 'tok-notion', SYNC_TARGET_MODE: 'private_drive' }
+  });
+  env.sandbox.runSync_({ force: true, trigger: 'seed' });
+  env.sandbox.setupOwnerLogin('docowner', 'SecretPass123!');
+
+  // Save initial Notion index
+  const save1 = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'tok-notion',
+        action: 'save_notion_index',
+        notion_index: {
+          generated_at: '2027-01-01T10:00:00.000Z',
+          items: [
+            {
+              id: 'med-1',
+              title: 'Hypertension Guideline',
+              source: 'notion',
+              collection: 'Medical knowledge',
+              category: 'MED',
+              sub_category: 'Cardiology',
+              tags: ['MED', 'Cardiology'],
+              status: '',
+              external_url: 'javascript:alert(1)',
+              notion_url: 'https://www.notion.so/med1',
+              last_edited_time: '2026-12-28T00:00:00.000Z'
+            },
+            {
+              id: 'med-1', // duplicate must be deduped
+              title: 'Duplicate',
+              collection: 'Medical knowledge',
+              category: 'MED'
+            }
+          ]
+        }
+      })
+    }
+  }).body);
+  assert.strictEqual(save1.ok, true);
+  assert.strictEqual(save1.saved.item_count, 1);
+  assert.strictEqual(save1.saved.generated_at, '2027-01-01T10:00:00.000Z');
+
+  // Empty overwrite rejected without allow_empty
+  const rejectEmpty = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'tok-notion',
+        action: 'save_notion_index',
+        notion_index: { generated_at: '2027-01-01T11:00:00.000Z', items: [] }
+      })
+    }
+  }).body);
+  assert.strictEqual(rejectEmpty.ok, false);
+
+  // Login includes notion_index and sanitizes javascript: URL
+  const loginRes = JSON.parse(env.sandbox.doPost({
+    postData: { contents: JSON.stringify({ action: 'login', username: 'docowner', password: 'SecretPass123!' }) }
+  }).body);
+  assert.strictEqual(loginRes.ok, true);
+  assert.strictEqual(loginRes.notion_updated, '2027-01-01T10:00:00.000Z');
+  assert.strictEqual(loginRes.notion_index.items.length, 1);
+  assert.strictEqual(loginRes.notion_index.items[0].external_url, '');
+
+  // get_data omits notion_index when both known_updated and known_notion_updated match
+  const gSame = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: loginRes.session_token,
+        action: 'get_data',
+        known_updated: loginRes.last_updated,
+        known_notion_updated: '2027-01-01T10:00:00.000Z'
+      })
+    }
+  }).body);
+  assert.strictEqual(gSame.ok, true);
+  assert.strictEqual(gSame.unchanged, true);
+  assert.strictEqual(gSame.notion_index, undefined);
+
+  // Update Notion index timestamp; get_data returns new notion_index even when master is unchanged
+  env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'tok-notion',
+        action: 'save_notion_index',
+        notion_index: {
+          generated_at: '2027-01-01T16:00:00.000Z',
+          items: [{ id: 'book-1', title: 'Deep Work', collection: 'Book Tracker', category: 'Focus', notion_url: 'https://www.notion.so/book1' }]
+        }
+      })
+    }
+  });
+  const gNotionChanged = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: loginRes.session_token,
+        action: 'get_data',
+        known_updated: loginRes.last_updated,
+        known_notion_updated: '2027-01-01T10:00:00.000Z'
+      })
+    }
+  }).body);
+  assert.strictEqual(gNotionChanged.ok, true);
+  assert.strictEqual(gNotionChanged.unchanged, true);
+  assert.strictEqual(gNotionChanged.notion_updated, '2027-01-01T16:00:00.000Z');
+  assert.strictEqual(gNotionChanged.notion_index.items[0].title, 'Deep Work');
+
+  // ping reports notion_sync summary
+  const ping = JSON.parse(env.sandbox.doPost({
+    postData: { contents: JSON.stringify({ token: loginRes.session_token, action: 'ping' }) }
+  }).body);
+  assert.strictEqual(ping.notion_sync.count, 1);
+  assert.strictEqual(ping.notion_sync.generated_at, '2027-01-01T16:00:00.000Z');
+
+  // allow_empty: true permits intentional wipe
+  const allowEmpty = JSON.parse(env.sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'tok-notion',
+        action: 'save_notion_index',
+        allow_empty: true,
+        notion_index: { generated_at: '2027-01-01T17:00:00.000Z', items: [] }
+      })
+    }
+  }).body);
+  assert.strictEqual(allowEmpty.ok, true);
+  assert.strictEqual(allowEmpty.saved.item_count, 0);
 });
 
 if (process.env.FIXTURE_DIR) {
