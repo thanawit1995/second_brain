@@ -3090,41 +3090,60 @@ function renderNoteRediscovery() {
       : `ชุดสุ่มรอบที่ ${noteRediscoverySeed} (${scopeTxt})`;
   }
 
-  const scored = notes.map((n, i) => {
-    let priority = 0;
-    if (n._src === 'notion') {
-      if (n.collection === 'Medical knowledge' || n.collection === 'Book Tracker' || n.collection === 'Resource') {
-        priority = 3;
-      } else {
-        priority = 2;
-      }
-    } else if (n.topic && String(n.topic).trim() && n.topic !== '-') {
-      priority = 1;
-    }
-    const bucket = n._src === 'notion'
+  const notionPool = [];
+  const drivePool = [];
+  notes.forEach((n, i) => {
+    const isNotion = n._src === 'notion';
+    const hasTopic = !!(n.topic && String(n.topic).trim() && n.topic !== '-');
+    const weight = isNotion
+      ? ((n.collection === 'Medical knowledge' || n.collection === 'Book Tracker' || n.collection === 'Resource') ? 3.0 : 1.2)
+      : (hasTopic ? 2.0 : 0.7);
+    const bucket = isNotion
       ? (n.collection === 'Medical knowledge' ? 'med:' + (n.category || 'General') : 'col:' + (n.collection || 'Notion'))
       : 'drive:' + (n.links_to || 'inbox');
-    return {
-      n,
-      priority,
-      bucket,
-      score: hashStr32(`${seedKey}|${n.pinKey || n.title || ''}|${i}`)
-    };
-  }).sort((a, b) => (b.priority - a.priority) || (a.score - b.score));
+    const u = (hashStr32(`${seedKey}|${n.pinKey || n.title || ''}|${i}`) + 1) / 4294967297;
+    const entry = { n, bucket, score: Math.pow(u, 1 / weight) };
+    if (isNotion) notionPool.push(entry);
+    else drivePool.push(entry);
+  });
 
-  const picked = [];
-  const usedBucket = new Set();
-  for (const item of scored) {
-    if (usedBucket.has(item.bucket)) continue;
-    picked.push(item.n);
-    usedBucket.add(item.bucket);
-    if (picked.length >= 3) break;
+  notionPool.sort((a, b) => b.score - a.score);
+  drivePool.sort((a, b) => b.score - a.score);
+
+  const pickDistinct = (ranked, count, alreadyPicked) => {
+    const out = [];
+    if (count <= 0 || !ranked.length) return out;
+    const usedBucket = new Set();
+    for (const item of ranked) {
+      if (out.length >= count) break;
+      if (alreadyPicked.has(item.n) || usedBucket.has(item.bucket)) continue;
+      out.push(item.n);
+      alreadyPicked.add(item.n);
+      usedBucket.add(item.bucket);
+    }
+    if (out.length < count) {
+      for (const item of ranked) {
+        if (out.length >= count) break;
+        if (alreadyPicked.has(item.n)) continue;
+        out.push(item.n);
+        alreadyPicked.add(item.n);
+      }
+    }
+    return out;
+  };
+
+  const notionQuota = drivePool.length > 0 ? 2 : 3;
+  const driveQuota = notionPool.length > 0 ? Math.max(1, 3 - Math.min(notionPool.length, notionQuota)) : 3;
+  const pickedSet = new Set();
+  const picked = [
+    ...pickDistinct(notionPool, notionQuota, pickedSet),
+    ...pickDistinct(drivePool, driveQuota, pickedSet)
+  ];
+  if (picked.length < 3) {
+    picked.push(...pickDistinct(notionPool, 3 - picked.length, pickedSet));
   }
   if (picked.length < 3) {
-    for (const item of scored) {
-      if (!picked.includes(item.n)) picked.push(item.n);
-      if (picked.length >= 3) break;
-    }
+    picked.push(...pickDistinct(drivePool, 3 - picked.length, pickedSet));
   }
 
   body.innerHTML = picked.map(n => {

@@ -467,13 +467,13 @@ test('Notes unified filters: source, collection (incl. Books & Courses), medCat,
   assert.ok(html.includes('drive-file.pdf') && html.includes('FAMMED Core Note'));
 });
 
-test('renderNoteRediscovery: prioritizes Medical knowledge, Book Tracker, and Resource deterministically and shuffles', () => {
+test('renderNoteRediscovery: picks 2 Notion + 1 Drive deterministically, shuffles, and falls back when single-source', () => {
   const { sandbox, getEl } = loadFrontendEnv();
   vm.runInContext(`
     DB = normalizeDbClient({
       note_inbox: [
-        { captured: '2026-12-01', source_file: 'Drive Low Prio', origin: 'notability', topic: 'Old note', processed: 'Y', links_to: 'others' },
-        { captured: '2026-12-02', source_file: 'Drive Low Prio 2', origin: 'notability', topic: 'Old note 2', processed: 'Y', links_to: 'ENT' }
+        { captured: '2026-12-01', source_file: 'Drive Note 1', origin: 'notability', topic: 'Old note', processed: 'Y', links_to: 'others' },
+        { captured: '2026-12-02', source_file: 'Drive Note 2', origin: 'notability', topic: 'Old note 2', processed: 'Y', links_to: 'ENT' }
       ]
     });
     NOTION_INDEX = normalizeNotionIndex({
@@ -487,15 +487,41 @@ test('renderNoteRediscovery: prioritizes Medical knowledge, Book Tracker, and Re
     renderNoteRediscovery();
   `, sandbox);
   const first = getEl('note-rediscovery-body').innerHTML;
-  assert.ok(first.includes('Med Knowledge Card'));
-  assert.ok(first.includes('Book Tracker Card'));
-  assert.ok(first.includes('Active Resource Card'));
-  assert.ok(!first.includes('Drive Low Prio'), 'high-priority Notion items must beat Drive notes');
-  assert.ok(first.includes('data-notion-open="https://www.notion.so/m1"'));
+  const notionMatches = first.match(/tag-notion/g) || [];
+  const driveMatches = first.match(/tag-drive/g) || [];
+  assert.strictEqual(notionMatches.length, 2, 'must show 2 Notion cards');
+  assert.strictEqual(driveMatches.length, 1, 'must show 1 Drive card');
+  assert.ok(first.includes('data-notion-open="https://www.notion.so/'));
 
+  // Deterministic on repeat call
+  vm.runInContext('renderNoteRediscovery();', sandbox);
+  assert.strictEqual(getEl('note-rediscovery-body').innerHTML, first);
+
+  // Shuffle increments seed
   vm.runInContext('shuffleDailyNotes();', sandbox);
   assert.strictEqual(vm.runInContext('noteRediscoverySeed', sandbox), 1);
   assert.ok(getEl('note-redisc-sub').textContent.includes('รอบที่ 1'));
+
+  // Single-source fallback: Notion only → 3 Notion cards
+  vm.runInContext(`DB = normalizeDbClient({ note_inbox: [] }); renderNoteRediscovery();`, sandbox);
+  const notionOnly = getEl('note-rediscovery-body').innerHTML;
+  assert.strictEqual((notionOnly.match(/tag-notion/g) || []).length, 3);
+  assert.strictEqual((notionOnly.match(/tag-drive/g) || []).length, 0);
+
+  // Single-source fallback: Drive only → up to 3 Drive cards (2 available)
+  vm.runInContext(`
+    NOTION_INDEX = normalizeNotionIndex({ items: [] });
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-01', source_file: 'D1', origin: 'notability', topic: 'T1', processed: 'Y', links_to: 'A' },
+        { captured: '2026-12-02', source_file: 'D2', origin: 'notability', topic: 'T2', processed: 'Y', links_to: 'B' }
+      ]
+    });
+    renderNoteRediscovery();
+  `, sandbox);
+  const driveOnly = getEl('note-rediscovery-body').innerHTML;
+  assert.strictEqual((driveOnly.match(/tag-notion/g) || []).length, 0);
+  assert.strictEqual((driveOnly.match(/tag-drive/g) || []).length, 2);
 });
 
 test('searchCommandPalette and resolvePinnedItems: include Notion items with source/category badges', () => {
