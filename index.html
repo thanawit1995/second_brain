@@ -1922,7 +1922,7 @@
   .scroll-top-btn {
     position: fixed;
     right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     z-index: 85;
     width: 42px;
     height: 42px;
@@ -2151,7 +2151,7 @@
     .acc-body, .acc-body.open { transition: none !important; }
     .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
-    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#capture-dialog, dialog#capture-dialog::backdrop, dialog#settings-dialog, dialog#settings-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop { transition-duration: 0.1s !important; }
+    dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#edit-dialog, dialog#edit-dialog::backdrop, dialog#settings-dialog, dialog#settings-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop { transition-duration: 0.1s !important; }
   }
 
   /* ==================== v9.16.0: TODAY TAB, COMMAND PALETTE & MARKS ==================== */
@@ -3268,51 +3268,8 @@
   :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-down { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
   :root:has(> head > meta[name="color-scheme"][content="dark"]) .live-pill.is-stale { background: rgba(251, 191, 36, 0.22); color: #fde68a; }
 
-  /* Quick Capture FAB */
-  .fab-capture {
-    position: fixed;
-    right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-    z-index: 86;
-    width: 46px;
-    height: 46px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: var(--primary-grad);
-    color: #fff;
-    font-size: 1.38rem;
-    font-weight: 700;
-    line-height: 1;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    box-shadow: 0 8px 22px rgba(15, 76, 129, 0.3);
-    transition: transform 0.16s ease, filter 0.16s ease;
-  }
-  .fab-capture:hover { filter: brightness(1.08); transform: translateY(-2px); }
-  .fab-capture:active { transform: scale(0.94); }
-  .fab-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: #ef4444;
-    color: #fff;
-    border: 2px solid var(--surface-solid);
-    font-size: 0.64rem;
-    font-weight: 800;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-  }
-  .fab-badge.is-visible { display: inline-flex; }
-
-  /* Native dialogs: Quick Capture & Detail Modal */
-  dialog#capture-dialog,
+  /* Native dialogs: Direct Edit, Settings & Detail Modal */
+  dialog#edit-dialog,
   dialog#settings-dialog,
   dialog#detail-dialog {
     margin: auto;
@@ -3330,18 +3287,18 @@
     transform: translateY(10px) scale(0.96);
     transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.22s allow-discrete, display 0.22s allow-discrete;
   }
-  dialog#capture-dialog[open],
+  dialog#edit-dialog[open],
   dialog#settings-dialog[open],
   dialog#detail-dialog[open] { display: flex; }
-  dialog#capture-dialog[open]:where(:not([data-closing])),
+  dialog#edit-dialog[open]:where(:not([data-closing])),
   dialog#settings-dialog[open]:where(:not([data-closing])),
   dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 1; transform: translateY(0) scale(1); }
   @starting-style {
-    dialog#capture-dialog[open]:where(:not([data-closing])),
+    dialog#edit-dialog[open]:where(:not([data-closing])),
     dialog#settings-dialog[open]:where(:not([data-closing])),
     dialog#detail-dialog[open]:where(:not([data-closing])) { opacity: 0; transform: translateY(10px) scale(0.96); }
   }
-  dialog#capture-dialog::backdrop,
+  dialog#edit-dialog::backdrop,
   dialog#settings-dialog::backdrop,
   dialog#detail-dialog::backdrop {
     background-color: rgba(15, 23, 42, 0);
@@ -3350,21 +3307,21 @@
     overscroll-behavior: contain;
     transition: background-color 0.22s ease, backdrop-filter 0.22s ease, overlay 0.22s allow-discrete, display 0.22s allow-discrete;
   }
-  dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+  dialog#edit-dialog[open]:where(:not([data-closing]))::backdrop,
   dialog#settings-dialog[open]:where(:not([data-closing]))::backdrop,
   dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
     background-color: rgba(15, 23, 42, 0.56);
     backdrop-filter: blur(3px);
   }
   @starting-style {
-    dialog#capture-dialog[open]:where(:not([data-closing]))::backdrop,
+    dialog#edit-dialog[open]:where(:not([data-closing]))::backdrop,
     dialog#settings-dialog[open]:where(:not([data-closing]))::backdrop,
     dialog#detail-dialog[open]:where(:not([data-closing]))::backdrop {
       background-color: rgba(15, 23, 42, 0);
       backdrop-filter: blur(0px);
     }
   }
-  dialog#capture-dialog .dlg-body,
+  dialog#edit-dialog .dlg-body,
   dialog#settings-dialog .dlg-body,
   dialog#detail-dialog .dlg-body {
     overflow-y: auto;
@@ -3382,31 +3339,93 @@
     margin-bottom: 4px;
   }
 
-  .cap-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
-    margin-bottom: 10px;
+  .edit-total-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--today-bg);
+    border: 1px solid var(--today-border);
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 8px;
   }
-  .cap-tab-btn {
-    border: 1px solid var(--border);
-    background: var(--surface-soft);
-    color: var(--text-body);
-    border-radius: 10px;
-    padding: 6px 4px;
+  .edit-total-bar small {
     font-size: 0.72rem;
-    font-weight: 700;
-    font-family: inherit;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .num-stepper {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .num-stepper input {
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .num-stepper button {
+    width: 34px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1;
     cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    transition: background 0.14s ease, transform 0.1s ease;
   }
-  .cap-tab-btn.active {
-    background: var(--primary-grad);
-    color: #fff;
-    border-color: transparent;
+  .num-stepper button:hover { background: var(--surface-solid); border-color: var(--primary); color: var(--primary); }
+  .num-stepper button:active { transform: scale(0.92); }
+  .vol-badge.is-editable {
+    cursor: pointer;
+    border: 1px dashed transparent;
+    transition: border-color 0.15s ease, transform 0.12s ease, filter 0.15s ease;
   }
+  .vol-badge.is-editable:hover {
+    border-color: var(--primary);
+    filter: brightness(0.97);
+    transform: translateY(-1px);
+  }
+  button.vol-badge.is-editable {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .today-shift-box.is-editable {
+    cursor: pointer;
+    transition: border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .today-shift-box.is-editable:hover {
+    border-color: var(--primary);
+    box-shadow: 0 3px 10px rgba(15, 76, 129, 0.12);
+    transform: translateY(-1px);
+  }
+  .today-shift-box.is-editable:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .btn-sm.read-all {
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--sync-fresh-fg);
+    border-color: rgba(16, 185, 129, 0.35);
+    font-weight: 700;
+  }
+  .btn-sm.read-all:hover:not(:disabled) {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.55);
+  }
+  .btn-sm.read-all:disabled {
+    opacity: 0.58;
+    cursor: default;
+  }
+
   .is-hidden { display: none !important; }
   .cap-form { display: flex; flex-direction: column; gap: 8px; }
   .cap-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -3424,6 +3443,10 @@
     font-family: inherit;
     font-size: 0.8rem;
   }
+  .cap-field input[readonly] {
+    opacity: 0.72;
+    cursor: not-allowed;
+  }
   .cap-field input:focus,
   .cap-field select:focus,
   .cap-field textarea:focus {
@@ -3432,6 +3455,7 @@
     background: var(--surface-solid);
   }
   .cap-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cap-row-work { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(112px, 0.9fr); gap: 8px; align-items: end; }
   .cap-checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; font-weight: 600; color: var(--text-body); }
   .cap-checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   .cap-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
@@ -3469,7 +3493,7 @@
   @media print {
     body { background: #fff !important; color: #0f172a !important; }
     .bg-stage, .ambient-sky, .sidebar, .mobile-nav-wrap, .hero-mascot,
-    .mobile-page-nav, .footer-tools, .scroll-top-btn, .fab-capture, .toast,
+    .mobile-page-nav, .footer-tools, .scroll-top-btn, .toast,
     .ptr-indicator, dialog, .filter-bar, .filter-drawer, .active-filter-strip,
     .pagination, .btn-sm, .pin-btn, .done-btn, .backlink-btn, .analytics-tabs,
     .mascot-popup, .hm-detail { display: none !important; }
@@ -3486,7 +3510,6 @@
   }
   /* ==================== v9.19.0: OWNER LOCK GATE & PRIVACY ==================== */
   body.is-locked #app-shell,
-  body.is-locked #capture-fab,
   body.is-locked #scroll-top-btn,
   body.is-locked .ptr-indicator {
     visibility: hidden;
@@ -4032,6 +4055,7 @@
               <h2 class="card-title">📊 ประวัติภาระงานคลินิกรายวัน (Brief Log)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="clinic-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm primary" onclick="openEditClinicDialog()" title="เพิ่มบันทึกคลินิกวันใหม่">＋ เพิ่มวัน</button>
                 <button type="button" class="btn-sm" onclick="exportClinicCsv()" title="ส่งออก CSV สำหรับ Excel">📊 CSV</button>
                 <button type="button" class="btn-sm" onclick="printClinicReport()" title="พิมพ์หรือบันทึก PDF">🖨️ พิมพ์</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="clinic-filter-btn" aria-expanded="false" aria-controls="clinic-filter-drawer" onclick="toggleFilterDrawer('clinic')">🔍 กรอง/เรียง</button>
@@ -4076,6 +4100,7 @@
               <h2 class="card-title">🚀 กระดานโครงการพัฒนาระบบปฐมภูมิ (Project Board)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="system-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm primary" onclick="openEditProjectDialog()" title="เพิ่มโครงการใหม่">＋ เพิ่มโครงการ</button>
                 <button type="button" class="btn-sm" id="system-view-btn" onclick="toggleSystemView()">🗂️ Kanban</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="system-filter-btn" aria-expanded="false" aria-controls="system-filter-drawer" onclick="toggleFilterDrawer('system')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary" href="https://docs.google.com/document/d/1GIDMD2eewys27z4-MGpc0leYDUEwSx1tofT6ZjDSLA0/edit" target="_blank" rel="noopener noreferrer">📄 SYS Rolling</a>
@@ -4169,8 +4194,10 @@
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="mail-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm read-all" id="mail-read-all-btn" onclick="markAllVisibleMailsRead()" title="ทำเครื่องหมายอ่านแล้วทั้งหมดที่แสดงอยู่และซิงก์กับ Gmail">✓ อ่านทั้งหมด</button>
+                <button type="button" class="btn-sm" id="mail-gmail-sync-btn" onclick="syncGmailReadStatus({ silent: false })" title="ดึงสถานะอ่านแล้วจาก Gmail">🔄 ซิงก์ Gmail</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="mail-filter-btn" aria-expanded="false" aria-controls="mail-filter-drawer" onclick="toggleFilterDrawer('mail')">🔍 กรอง/เรียง</button>
-                <a class="btn-sm gmail" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer">✉️ กล่องจดหมาย</a>
+                <a class="btn-sm gmail" id="mail-open-gmail-btn" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-gmail-inbox="1">✉️ เปิด Gmail</a>
               </div>
             </div>
             <div class="active-filter-strip" id="mail-active-strip"></div>
@@ -4302,17 +4329,13 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.20.1 • Private Workspace</span>
+        <span>Second Brain v9.21.0 • Private Workspace</span>
       </footer>
     </div>
   </main>
 </div>
 
 <button type="button" class="scroll-top-btn" id="scroll-top-btn" aria-label="เลื่อนกลับขึ้นด้านบนสุด" title="กลับขึ้นด้านบน" onclick="scrollToTop()">↑</button>
-<button type="button" class="fab-capture" id="capture-fab" aria-label="จดด่วน (Quick Capture)" title="จดด่วน" onclick="openCaptureDialog('note')">
-  <span aria-hidden="true">＋</span>
-  <span class="fab-badge" id="capture-queue-badge" aria-live="polite">0</span>
-</button>
 
 <div class="toast" id="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -4361,103 +4384,110 @@
   <div class="dlg-body" id="backlink-dialog-body"></div>
 </dialog>
 
-<dialog id="capture-dialog" closedby="any" aria-labelledby="capture-dialog-title">
+<dialog id="edit-dialog" closedby="any" aria-labelledby="edit-dialog-title">
   <div class="dlg-header">
-    <h2 id="capture-dialog-title">➕ จดด่วน (Quick Capture)</h2>
-    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeCaptureDialog()">✕ ปิด</button>
+    <h2 id="edit-dialog-title">✏️ แก้ไขข้อมูล</h2>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeEditDialog()">✕ ปิด</button>
   </div>
-  <div id="cap-status" class="cap-status" role="status" aria-live="polite"></div>
+  <div id="edit-status" class="cap-status" role="status" aria-live="polite"></div>
   <div class="dlg-body">
-    <div class="cap-tabs" role="tablist" aria-label="เลือกประเภทการบันทึก">
-      <button type="button" class="cap-tab-btn active" role="tab" aria-selected="true" data-cap-tab="note">📥 โน้ต</button>
-      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="clinic">🏥 คลินิก</button>
-      <button type="button" class="cap-tab-btn" role="tab" aria-selected="false" data-cap-tab="project" title="อัปเดตโครงการ">🚀 ระบบ</button>
-    </div>
-    <div id="cap-queue-box" class="cap-queue-box is-hidden"></div>
+    <div id="edit-queue-box" class="cap-queue-box is-hidden"></div>
 
-    <div id="cap-pane-note" class="cap-form">
-      <label class="cap-field"><span>ชื่อเรื่อง / ชื่อไฟล์</span><input type="text" id="cap-note-title" placeholder="เช่น CPG เบาหวาน 2027 หรือบทความน่าสนใจ"></label>
-      <div class="cap-row-2">
-        <label class="cap-field"><span>แหล่งที่มา (Origin)</span>
-          <select id="cap-note-origin">
-            <option value="quick">quick</option>
-            <option value="web">web</option>
-            <option value="notability">notability</option>
-            <option value="lecture">lecture</option>
-            <option value="literature">literature</option>
-          </select>
-        </label>
-        <label class="cap-field"><span>คลังปลายทาง (Links to)</span>
-          <input type="text" id="cap-note-dest" list="cap-note-dest-list" placeholder="เช่น Fammed knowledge">
-          <datalist id="cap-note-dest-list"></datalist>
-        </label>
-      </div>
-      <label class="cap-field"><span>หัวข้อ / สรุปสั้นๆ</span><textarea id="cap-note-topic" rows="2" placeholder="สรุปประเด็นสำคัญที่อยากเก็บไว้..."></textarea></label>
-      <label class="cap-field"><span>ลิงก์ URL (ถ้ามี)</span><input type="url" id="cap-note-url" placeholder="https://..."></label>
-      <div class="cap-actions">
-        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('note')">📤 บันทึก &amp; ซิงก์</button>
-        <button type="button" class="btn-sm" onclick="submitQuickCapture('note', { queueOnly: true })">⏳ เก็บคิว</button>
-        <button type="button" class="btn-sm" onclick="copyCaptureAsText('note')">📋 คัดลอก</button>
-      </div>
-    </div>
-
-    <div id="cap-pane-clinic" class="cap-form is-hidden">
-      <div class="cap-row-2">
-        <label class="cap-field"><span>วันที่</span><input type="date" id="cap-clinic-date"></label>
-        <label class="cap-field"><span>ลิงก์โปรเจกต์</span><input type="text" id="cap-clinic-proj" list="cap-proj-datalist" placeholder="เช่น HA-001"></label>
+    <form id="edit-pane-clinic" class="cap-form" novalidate>
+      <div class="edit-total-bar" id="edit-clinic-total">
+        <span>รวมทั้งหมด: 0 ราย</span>
+        <small>เช้า 0 • บ่าย 0 • OT 0</small>
       </div>
       <div class="cap-row-2">
-        <label class="cap-field"><span>งานเช้า</span><input type="text" id="cap-clinic-am-work" placeholder="เช่น รพ.สต.บ้านสวน"></label>
-        <label class="cap-field"><span>ยอดเช้า (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-am-vol" placeholder="0"></label>
+        <label class="cap-field"><span>วันที่</span><input type="date" id="edit-clinic-date"></label>
+        <label class="cap-field"><span>ลิงก์โปรเจกต์</span><input type="text" id="edit-clinic-proj" list="edit-proj-datalist" placeholder="เช่น HA-001"></label>
       </div>
-      <div class="cap-row-2">
-        <label class="cap-field"><span>งานบ่าย</span><input type="text" id="cap-clinic-pm-work" placeholder="เช่น OPD Fammed"></label>
-        <label class="cap-field"><span>ยอดบ่าย (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-pm-vol" placeholder="0"></label>
+      <div class="cap-row-work">
+        <label class="cap-field"><span>🌅 งานเช้า</span><input type="text" id="edit-clinic-am-work" placeholder="เช่น รพ.สต.บ้านสวน"></label>
+        <div class="cap-field">
+          <span id="lbl-edit-am-vol">ยอดเช้า (ราย)</span>
+          <div class="num-stepper">
+            <button type="button" data-step-target="edit-clinic-am-vol" data-step-delta="-1" aria-label="ลดยอดเช้า">−</button>
+            <input type="number" min="0" inputmode="numeric" id="edit-clinic-am-vol" aria-labelledby="lbl-edit-am-vol" placeholder="0" oninput="updateClinicEditTotal()">
+            <button type="button" data-step-target="edit-clinic-am-vol" data-step-delta="1" aria-label="เพิ่มยอดเช้า">+</button>
+          </div>
+        </div>
       </div>
-      <div class="cap-row-2">
-        <label class="cap-field"><span>นอกเวลา (OT)</span><input type="text" id="cap-clinic-ot" placeholder="เช่น คลินิกนอกเวลา"></label>
-        <label class="cap-field"><span>ยอด OT (ราย)</span><input type="number" min="0" inputmode="numeric" id="cap-clinic-ot-vol" placeholder="0"></label>
+      <div class="cap-row-work">
+        <label class="cap-field"><span>🌇 งานบ่าย</span><input type="text" id="edit-clinic-pm-work" placeholder="เช่น OPD Fammed"></label>
+        <div class="cap-field">
+          <span id="lbl-edit-pm-vol">ยอดบ่าย (ราย)</span>
+          <div class="num-stepper">
+            <button type="button" data-step-target="edit-clinic-pm-vol" data-step-delta="-1" aria-label="ลดยอดบ่าย">−</button>
+            <input type="number" min="0" inputmode="numeric" id="edit-clinic-pm-vol" aria-labelledby="lbl-edit-pm-vol" placeholder="0" oninput="updateClinicEditTotal()">
+            <button type="button" data-step-target="edit-clinic-pm-vol" data-step-delta="1" aria-label="เพิ่มยอดบ่าย">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="cap-row-work">
+        <label class="cap-field"><span>🌙 นอกเวลา (OT)</span><input type="text" id="edit-clinic-ot" placeholder="เช่น คลินิกนอกเวลา"></label>
+        <div class="cap-field">
+          <span id="lbl-edit-ot-vol">ยอด OT (ราย)</span>
+          <div class="num-stepper">
+            <button type="button" data-step-target="edit-clinic-ot-vol" data-step-delta="-1" aria-label="ลดยอดนอกเวลา">−</button>
+            <input type="number" min="0" inputmode="numeric" id="edit-clinic-ot-vol" aria-labelledby="lbl-edit-ot-vol" placeholder="0" oninput="updateClinicEditTotal()">
+            <button type="button" data-step-target="edit-clinic-ot-vol" data-step-delta="1" aria-label="เพิ่มยอดนอกเวลา">+</button>
+          </div>
+        </div>
       </div>
       <div class="cap-checks">
-        <label><input type="checkbox" id="cap-clinic-hw"> 🏠 Home Ward</label>
-        <label><input type="checkbox" id="cap-clinic-pal"> 🕊️ Palliative</label>
+        <label><input type="checkbox" id="edit-clinic-hw"> 🏠 Home Ward</label>
+        <label><input type="checkbox" id="edit-clinic-pal"> 🕊️ Palliative</label>
       </div>
-      <label class="cap-field"><span>ประเด็น / ปัญหา</span><input type="text" id="cap-clinic-issue" placeholder="ระบุปัญหาหน้างาน (ถ้ามี)"></label>
-      <label class="cap-field"><span>การดำเนินการ</span><input type="text" id="cap-clinic-action" placeholder="สิ่งที่ดำเนินการหรือส่งต่อ"></label>
-      <p class="cap-hint">💡 ระบบจะรวม (Upsert) เฉพาะช่องที่กรอกลงวันเดียวกัน ไม่ทับยอดเช้าเดิมที่มีอยู่แล้ว</p>
+      <label class="cap-field"><span>ประเด็น / ปัญหา</span><input type="text" id="edit-clinic-issue" placeholder="เว้นว่างหากไม่มี"></label>
+      <label class="cap-field"><span>การดำเนินการ</span><input type="text" id="edit-clinic-action" placeholder="สิ่งที่ดำเนินการหรือส่งต่อ"></label>
       <div class="cap-actions">
-        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('clinic')">📤 บันทึก &amp; ซิงก์</button>
-        <button type="button" class="btn-sm" onclick="submitQuickCapture('clinic', { queueOnly: true })">⏳ เก็บคิว</button>
-        <button type="button" class="btn-sm" onclick="copyCaptureAsText('clinic')">📋 คัดลอก</button>
+        <button type="submit" class="btn-sm primary" id="edit-clinic-save-btn">💾 บันทึก &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
       </div>
-    </div>
+    </form>
 
-    <div id="cap-pane-project" class="cap-form is-hidden">
+    <form id="edit-pane-system" class="cap-form is-hidden" novalidate>
       <div class="cap-row-2">
-        <label class="cap-field"><span>รหัสโครงการ *</span><input type="text" id="cap-proj-id" list="cap-proj-datalist" placeholder="เช่น HA-001"></label>
+        <label class="cap-field"><span>รหัสโครงการ *</span><input type="text" id="edit-proj-id" placeholder="เช่น HA-001"></label>
         <label class="cap-field"><span>Phase</span>
-          <select id="cap-proj-phase">
-            <option value="">(คงค่าเดิม)</option>
+          <select id="edit-proj-phase">
             <option value="planning">planning</option>
             <option value="in-progress">in-progress</option>
+            <option value="doing">doing</option>
+            <option value="pilot">pilot</option>
+            <option value="review">review</option>
             <option value="done">done</option>
+            <option value="dropped">dropped</option>
           </select>
         </label>
       </div>
-      <datalist id="cap-proj-datalist"></datalist>
+      <label class="cap-field"><span>ชื่อโครงการ *</span><input type="text" id="edit-proj-name" placeholder="ระบุชื่อโครงการ"></label>
       <div class="cap-row-2">
-        <label class="cap-field"><span>ชื่อโครงการ (กรณีสร้างใหม่)</span><input type="text" id="cap-proj-name" placeholder="เว้นว่างได้หากอัปเดตตัวเดิม"></label>
-        <label class="cap-field"><span>กำหนดส่ง (Due)</span><input type="date" id="cap-proj-due"></label>
+        <label class="cap-field"><span>Domain</span><input type="text" id="edit-proj-domain" list="edit-domain-datalist" placeholder="เช่น quality, telemedicine"></label>
+        <label class="cap-field"><span>Impact</span>
+          <select id="edit-proj-impact">
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+            <option value="-">-</option>
+          </select>
+        </label>
       </div>
-      <label class="cap-field"><span>Blocker</span><input type="text" id="cap-proj-blocker" placeholder="อุปสรรคที่ติดขัด (เว้นว่างเพื่อคงค่าเดิม)"></label>
-      <label class="cap-field"><span>Next Action</span><input type="text" id="cap-proj-next" placeholder="ขั้นตอนถัดไป"></label>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>กำหนดส่ง (Due)</span><input type="date" id="edit-proj-due"></label>
+        <label class="cap-field"><span>ผู้เกี่ยวข้อง</span><input type="text" id="edit-proj-stakeholder" placeholder="ชื่อทีม/ผู้เกี่ยวข้อง"></label>
+      </div>
+      <label class="cap-field"><span>Blocker</span><input type="text" id="edit-proj-blocker" placeholder="เว้นว่างหากไม่มี Blocker"></label>
+      <label class="cap-field"><span>Next Action</span><textarea id="edit-proj-next" rows="2" placeholder="ขั้นตอนถัดไป"></textarea></label>
       <div class="cap-actions">
-        <button type="button" class="btn-sm primary" onclick="submitQuickCapture('project')">📤 อัปเดต &amp; ซิงก์</button>
-        <button type="button" class="btn-sm" onclick="submitQuickCapture('project', { queueOnly: true })">⏳ เก็บคิว</button>
-        <button type="button" class="btn-sm" onclick="copyCaptureAsText('project')">📋 คัดลอก</button>
+        <button type="submit" class="btn-sm primary" id="edit-proj-save-btn">💾 บันทึก &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
       </div>
-    </div>
+    </form>
 
+    <datalist id="edit-proj-datalist"></datalist>
+    <datalist id="edit-domain-datalist"></datalist>
   </div>
 </dialog>
 
@@ -4529,6 +4559,7 @@
   </div>
   <div class="dlg-body" id="detail-dialog-body"></div>
   <div class="dlg-footer">
+    <button type="button" class="btn-sm primary is-hidden" id="detail-edit-btn" onclick="editCurrentDetailItem()">✏️ แก้ไข</button>
     <button type="button" class="btn-sm" onclick="copyCurrentDetailPrompt()">✨ คัดลอกบริบทถาม Gemini</button>
     <a class="btn-sm primary is-hidden" id="detail-doc-link" href="#" target="_blank" rel="noopener noreferrer">📄 เปิดเอกสารต้นฉบับ</a>
   </div>
@@ -5025,6 +5056,15 @@ function toggleDone(key, label) {
   else if (activeTab === 'clinic') ensureTabRendered('clinic');
   scheduleIdleTabPrewarm();
   showToast(next ? `✅ ทำเครื่องหมายจัดการแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : '↩️ ยกเลิกเครื่องหมายจัดการแล้ว', 2000);
+  if (key.startsWith('mail:') && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing) {
+    const mailItem = findMailList().find(m => getMailDoneKey(m) === key);
+    const tid = String(mailItem && mailItem.thread_id || '').trim();
+    if (tid && tid !== '-') {
+      postToCaptureEndpoint({ action: 'gmail_sync_read', mode: next ? 'mark_read' : 'mark_unread', thread_ids: [tid] })
+        .then(res => { if (res && res.needs_gmail_auth) _gmailSyncAuthMissing = true; })
+        .catch(() => {});
+    }
+  }
 }
 
 function togglePin(key, label) {
@@ -5591,8 +5631,13 @@ const SB_CAPTURE_QUEUE_KEY = 'sb_capture_queue_v1';
 let captureCfg = { url: '', token: '' };
 let authUsername = '';
 let captureQueue = [];
-let captureMode = 'note';
+let _editMode = 'clinic';
 let _currentDetailPrompt = '';
+let _currentDetailCtx = null;
+let _openedGmailAt = 0;
+let _lastGmailPullAt = 0;
+let _gmailSyncInFlight = false;
+let _gmailSyncAuthMissing = false;
 
 function getSavedApiUrl() {
   if (captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url)) return captureCfg.url.trim();
@@ -5730,84 +5775,231 @@ function saveCaptureCfg() {
 
 function saveCaptureQueue() {
   try { localStorage.setItem(SB_CAPTURE_QUEUE_KEY, JSON.stringify(captureQueue)); } catch (e) {}
-  updateCaptureFabBadge();
-  renderCaptureQueue();
+  renderEditQueue();
 }
 
 function isCaptureConfigured() {
   return Boolean(captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url) && captureCfg.token);
 }
 
-function updateCaptureFabBadge() {
-  const badge = document.getElementById('capture-queue-badge');
-  if (!badge) return;
-  const n = captureQueue.length;
-  badge.textContent = n > 9 ? '9+' : String(n);
-  badge.classList.toggle('is-visible', n > 0);
+function cleanEditableVal(v) {
+  const s = String(v == null ? '' : v).trim();
+  return (s === '-' || s === 'ไม่มี') ? '' : s;
 }
 
-function setCaptureStatus(type, msg) {
-  const el = document.getElementById('cap-status');
+function setEditStatus(type, msg) {
+  const el = document.getElementById('edit-status');
   if (!el) return;
   if (!msg) { el.className = 'cap-status'; el.textContent = ''; return; }
   el.className = 'cap-status is-show is-' + type;
   el.textContent = msg;
 }
 
-function setCaptureMode(mode) {
-  captureMode = ['note', 'clinic', 'project'].includes(mode) ? mode : 'note';
-  document.querySelectorAll('[data-cap-tab]').forEach(btn => {
-    const act = btn.getAttribute('data-cap-tab') === captureMode;
-    btn.classList.toggle('active', act);
-    btn.setAttribute('aria-selected', act ? 'true' : 'false');
-  });
-  ['note', 'clinic', 'project'].forEach(m => {
-    const pane = document.getElementById('cap-pane-' + m);
-    if (pane) pane.classList.toggle('is-hidden', m !== captureMode);
-  });
-  setCaptureStatus('', '');
-}
-
-function populateCaptureProjectOptions() {
-  const dl = document.getElementById('cap-proj-datalist');
-  if (dl) {
-    dl.innerHTML = (DB.project_board || []).map(p => `<option value="${esc(p.proj_id)}">${esc(p.name || '')}</option>`).join('');
+function populateEditDatalists() {
+  const projDl = document.getElementById('edit-proj-datalist');
+  if (projDl) {
+    projDl.innerHTML = (DB.project_board || []).map(p => `<option value="${esc(p.proj_id)}">${esc(p.name || '')}</option>`).join('');
   }
-  const destDl = document.getElementById('cap-note-dest-list');
-  if (destDl) {
-    const dests = [...new Set((DB.note_inbox || []).map(n => String(n.links_to || '').trim()).filter(d => d && d !== '-'))].sort();
-    destDl.innerHTML = dests.map(d => `<option value="${esc(d)}"></option>`).join('');
+  const domDl = document.getElementById('edit-domain-datalist');
+  if (domDl) {
+    const doms = [...new Set((DB.project_board || []).map(p => String(p.domain || '').trim()).filter(d => d && d !== '-'))].sort();
+    domDl.innerHTML = doms.map(d => `<option value="${esc(d)}"></option>`).join('');
   }
 }
 
-function openCaptureDialog(mode = 'note', prefill = null) {
-  const dlg = document.getElementById('capture-dialog');
+function updateClinicEditTotal() {
+  const el = document.getElementById('edit-clinic-total');
+  if (!el) return;
+  const am = Math.max(0, Number(document.getElementById('edit-clinic-am-vol')?.value || 0) || 0);
+  const pm = Math.max(0, Number(document.getElementById('edit-clinic-pm-vol')?.value || 0) || 0);
+  const ot = Math.max(0, Number(document.getElementById('edit-clinic-ot-vol')?.value || 0) || 0);
+  const total = am + pm + ot;
+  el.innerHTML = `<span>รวมทั้งหมด: ${total.toLocaleString()} ราย</span><small>เช้า ${am} • บ่าย ${pm} • OT ${ot}</small>`;
+}
+
+function stepEditNumber(inputId, delta) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const cur = Math.max(0, Math.round(Number(inp.value || 0) || 0));
+  const next = Math.max(0, cur + (Number(delta) || 0));
+  inp.value = String(next);
+  updateClinicEditTotal();
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function openEditClinicDialog(dateIso = '', focusField = '') {
+  const dlg = document.getElementById('edit-dialog');
   if (!dlg) return;
-  const todayIso = getTodayBangkokIso();
-  const cDate = document.getElementById('cap-clinic-date');
-  if (cDate && !cDate.value) cDate.value = todayIso;
-  populateCaptureProjectOptions();
-  setCaptureMode(mode);
-  if (prefill && mode === 'note') {
-    if (prefill.title) document.getElementById('cap-note-title').value = prefill.title;
-    if (prefill.topic) document.getElementById('cap-note-topic').value = prefill.topic;
-    if (prefill.url) document.getElementById('cap-note-url').value = prefill.url;
-    if (prefill.origin) document.getElementById('cap-note-origin').value = prefill.origin;
+  _editMode = 'clinic';
+  const clinicPane = document.getElementById('edit-pane-clinic');
+  const sysPane = document.getElementById('edit-pane-system');
+  if (clinicPane) clinicPane.classList.remove('is-hidden');
+  if (sysPane) sysPane.classList.add('is-hidden');
+
+  const targetDate = String(dateIso || '').trim() || getTodayBangkokIso();
+  const briefRow = (DB.brief_log || []).find(r => r.date === targetDate) || null;
+  const wkRow = findWeeklySchedule().find(r => r.date === targetDate) || null;
+  const hasExisting = Boolean(dateIso && (briefRow || wkRow));
+
+  const titleEl = document.getElementById('edit-dialog-title');
+  if (titleEl) {
+    titleEl.textContent = hasExisting ? `✏️ แก้ไขบันทึกคลินิก (${targetDate})` : '➕ เพิ่มบันทึกคลินิก';
   }
-  renderCaptureQueue();
-  openAnimatedDialog(dlg, 'capture');
+
+  let amWork = '', amVol = '', pmWork = '', pmVol = '', otWork = '', otVol = '', hw = false, pal = false, issue = '', action = '', linkProj = '';
+  if (wkRow) {
+    const bMap = briefRow ? { [briefRow.date]: briefRow } : {};
+    const resolved = resolveWeeklyRow(wkRow, bMap);
+    amWork = cleanEditableVal(resolved.amWork);
+    amVol = resolved.amVol > 0 ? String(resolved.amVol) : '';
+    pmWork = cleanEditableVal(resolved.pmWork);
+    pmVol = resolved.pmVol > 0 ? String(resolved.pmVol) : '';
+    otWork = cleanEditableVal(resolved.overtime);
+    otVol = resolved.otVol > 0 ? String(resolved.otVol) : '';
+    hw = Boolean(resolved.hw);
+    pal = Boolean(resolved.pal);
+    if (briefRow) {
+      issue = cleanEditableVal(briefRow.issue);
+      action = cleanEditableVal(briefRow.action);
+      linkProj = cleanEditableVal(briefRow.link_proj);
+    } else {
+      issue = cleanEditableVal(resolved.note);
+    }
+  } else if (briefRow) {
+    amWork = cleanEditableVal(briefRow.am_work);
+    amVol = cleanEditableVal(briefRow.am_volume ?? briefRow.am_vol);
+    pmWork = cleanEditableVal(briefRow.pm_work);
+    pmVol = cleanEditableVal(briefRow.pm_volume ?? briefRow.pm_vol);
+    otWork = cleanEditableVal(briefRow.overtime);
+    otVol = cleanEditableVal(briefRow.ot_volume ?? briefRow.ot_vol);
+    hw = String(briefRow.home_ward || '').toUpperCase() === 'Y';
+    pal = String(briefRow.palliative || '').toUpperCase() === 'Y';
+    issue = cleanEditableVal(briefRow.issue);
+    action = cleanEditableVal(briefRow.action);
+    linkProj = cleanEditableVal(briefRow.link_proj);
+  }
+
+  const dateEl = document.getElementById('edit-clinic-date');
+  if (dateEl) {
+    dateEl.value = targetDate;
+    dateEl.readOnly = hasExisting;
+  }
+  document.getElementById('edit-clinic-proj').value = linkProj;
+  document.getElementById('edit-clinic-am-work').value = amWork;
+  document.getElementById('edit-clinic-am-vol').value = amVol;
+  document.getElementById('edit-clinic-pm-work').value = pmWork;
+  document.getElementById('edit-clinic-pm-vol').value = pmVol;
+  document.getElementById('edit-clinic-ot').value = otWork;
+  document.getElementById('edit-clinic-ot-vol').value = otVol;
+  document.getElementById('edit-clinic-hw').checked = hw;
+  document.getElementById('edit-clinic-pal').checked = pal;
+  document.getElementById('edit-clinic-issue').value = issue;
+  document.getElementById('edit-clinic-action').value = action;
+
+  populateEditDatalists();
+  updateClinicEditTotal();
+  renderEditQueue();
+  setEditStatus('', '');
+  openAnimatedDialog(dlg, 'edit');
+
+  const focusMap = {
+    am_volume: 'edit-clinic-am-vol',
+    pm_volume: 'edit-clinic-pm-vol',
+    ot_volume: 'edit-clinic-ot-vol'
+  };
+  const focusId = focusMap[focusField] || (hasExisting ? 'edit-clinic-am-vol' : 'edit-clinic-date');
+  setTimeout(() => {
+    const fEl = document.getElementById(focusId);
+    if (fEl) {
+      fEl.focus();
+      if (typeof fEl.select === 'function' && fEl.type === 'number') fEl.select();
+    }
+  }, 80);
 }
 
-function closeCaptureDialog(opts = {}) {
-  return closeAnimatedDialog(document.getElementById('capture-dialog'), 'capture', opts);
+function openEditProjectDialog(projId = '') {
+  const dlg = document.getElementById('edit-dialog');
+  if (!dlg) return;
+  _editMode = 'system';
+  const clinicPane = document.getElementById('edit-pane-clinic');
+  const sysPane = document.getElementById('edit-pane-system');
+  if (clinicPane) clinicPane.classList.add('is-hidden');
+  if (sysPane) sysPane.classList.remove('is-hidden');
+
+  const pid = String(projId || '').trim().toUpperCase();
+  const existing = pid ? (DB.project_board || []).find(p => String(p.proj_id || '').trim().toUpperCase() === pid) : null;
+  const titleEl = document.getElementById('edit-dialog-title');
+  if (titleEl) {
+    titleEl.textContent = existing ? `✏️ แก้ไขโครงการ (${existing.proj_id})` : '➕ เพิ่มโครงการระบบใหม่';
+  }
+
+  const idEl = document.getElementById('edit-proj-id');
+  if (idEl) {
+    idEl.value = existing ? existing.proj_id : pid;
+    idEl.readOnly = Boolean(existing);
+  }
+  const phaseEl = document.getElementById('edit-proj-phase');
+  const phaseVal = existing ? (String(existing.phase || 'planning').trim().toLowerCase() || 'planning') : 'planning';
+  if (phaseEl) {
+    const hasOpt = Array.from(phaseEl.options).some(o => o.value === phaseVal);
+    if (!hasOpt && phaseVal) {
+      const opt = document.createElement('option');
+      opt.value = phaseVal;
+      opt.textContent = phaseVal;
+      phaseEl.appendChild(opt);
+    }
+    phaseEl.value = phaseVal;
+  }
+  const impactEl = document.getElementById('edit-proj-impact');
+  const impVal = existing ? (String(existing.impact || 'medium').trim().toLowerCase() || '-') : 'medium';
+  if (impactEl) {
+    const normalizedImp = /high/i.test(impVal) ? 'high' : (/med/i.test(impVal) ? 'medium' : (/low/i.test(impVal) ? 'low' : '-'));
+    impactEl.value = normalizedImp;
+  }
+
+  document.getElementById('edit-proj-name').value = existing ? cleanEditableVal(existing.name) : '';
+  document.getElementById('edit-proj-domain').value = existing ? cleanEditableVal(existing.domain) : '';
+  const dueRaw = existing ? cleanEditableVal(existing.due) : '';
+  document.getElementById('edit-proj-due').value = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : '';
+  document.getElementById('edit-proj-stakeholder').value = existing ? cleanEditableVal(existing.stakeholder) : '';
+  document.getElementById('edit-proj-blocker').value = existing ? cleanEditableVal(existing.blocker) : '';
+  document.getElementById('edit-proj-next').value = existing ? cleanEditableVal(existing.next_action) : '';
+
+  populateEditDatalists();
+  renderEditQueue();
+  setEditStatus('', '');
+  openAnimatedDialog(dlg, 'edit');
+
+  setTimeout(() => {
+    const target = existing ? document.getElementById('edit-proj-next') : idEl;
+    if (target) target.focus();
+  }, 80);
 }
 
-function initCaptureDialog() {
-  initDialogDismiss(document.getElementById('capture-dialog'), () => closeCaptureDialog());
+function closeEditDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('edit-dialog'), 'edit', opts);
 }
 
-function renderCaptureQueue() {
-  const box = document.getElementById('cap-queue-box');
+function initEditDialog() {
+  initDialogDismiss(document.getElementById('edit-dialog'), () => closeEditDialog());
+  const clinicForm = document.getElementById('edit-pane-clinic');
+  if (clinicForm) {
+    clinicForm.addEventListener('submit', e => {
+      e.preventDefault();
+      submitDirectEdit('clinic');
+    });
+  }
+  const sysForm = document.getElementById('edit-pane-system');
+  if (sysForm) {
+    sysForm.addEventListener('submit', e => {
+      e.preventDefault();
+      submitDirectEdit('system');
+    });
+  }
+}
+
+function renderEditQueue() {
+  const box = document.getElementById('edit-queue-box');
   if (!box) return;
   if (!captureQueue.length) {
     box.classList.add('is-hidden');
@@ -5815,11 +6007,11 @@ function renderCaptureQueue() {
     return;
   }
   box.classList.remove('is-hidden');
-  const labelOf = it => it.action === 'capture_note'
-    ? `📥 ${it.title || it.topic || it.url || 'โน้ต'}`
-    : (it.action === 'capture_clinic'
-      ? `🏥 คลินิก ${it.date || ''}`
-      : `🚀 ${it.proj_id || 'โปรเจกต์'}`);
+  const labelOf = it => it.action === 'capture_clinic'
+    ? `🏥 คลินิก ${it.date || ''}`
+    : (it.action === 'capture_project'
+      ? `🚀 ${it.proj_id || 'โปรเจกต์'}`
+      : `📥 ${it.title || it.topic || 'โน้ต'}`);
   box.innerHTML = `
     <div class="cap-queue-head">
       <span>⏳ คิวรอส่ง (${captureQueue.length} รายการ)</span>
@@ -5843,7 +6035,7 @@ function removeCaptureQueueItem(idx) {
 
 async function postToCaptureEndpoint(payload) {
   if (!isCaptureConfigured()) {
-    throw new Error('ยังไม่ได้ตั้งค่า Web App URL และ CAPTURE_TOKEN (ไปที่แท็บ ⚙️ ตั้งค่า)');
+    throw new Error('ยังไม่ได้ตั้งค่า Web App URL และเซสชัน (เข้าสู่ระบบใหม่อีกครั้ง)');
   }
   const body = Object.assign({ token: captureCfg.token }, payload);
   // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight บน Apps Script Web App
@@ -5860,115 +6052,184 @@ async function postToCaptureEndpoint(payload) {
   return json;
 }
 
-function buildCapturePayload(mode) {
-  if (mode === 'note') {
-    const title = (document.getElementById('cap-note-title').value || '').trim();
-    const origin = (document.getElementById('cap-note-origin').value || 'quick').trim();
-    const topic = (document.getElementById('cap-note-topic').value || '').trim();
-    const links_to = (document.getElementById('cap-note-dest').value || '-').trim() || '-';
-    const url = (document.getElementById('cap-note-url').value || '').trim();
-    if (!title && !topic && !url) throw new Error('กรุณากรอกชื่อเรื่อง หัวข้อ หรือลิงก์อย่างน้อย 1 ช่อง');
-    return { action: 'capture_note', title, origin, topic, links_to, url };
-  }
-  if (mode === 'clinic') {
-    const date = (document.getElementById('cap-clinic-date').value || getTodayBangkokIso()).trim();
-    const am_work = (document.getElementById('cap-clinic-am-work').value || '').trim();
-    const am_volume = (document.getElementById('cap-clinic-am-vol').value || '').trim();
-    const pm_work = (document.getElementById('cap-clinic-pm-work').value || '').trim();
-    const pm_volume = (document.getElementById('cap-clinic-pm-vol').value || '').trim();
-    const overtime = (document.getElementById('cap-clinic-ot').value || '').trim();
-    const ot_volume = (document.getElementById('cap-clinic-ot-vol').value || '').trim();
-    const home_ward = document.getElementById('cap-clinic-hw').checked ? 'Y' : '';
-    const palliative = document.getElementById('cap-clinic-pal').checked ? 'Y' : '';
-    const issue = (document.getElementById('cap-clinic-issue').value || '').trim();
-    const action_note = (document.getElementById('cap-clinic-action').value || '').trim();
-    const link_proj = (document.getElementById('cap-clinic-proj').value || '').trim();
-    if (!am_work && !am_volume && !pm_work && !pm_volume && !overtime && !ot_volume && !issue && !action_note) {
-      throw new Error('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง');
-    }
-    return { action: 'capture_clinic', date, am_work, am_volume, pm_work, pm_volume, overtime, ot_volume, home_ward, palliative, issue, action_note, link_proj };
-  }
-  if (mode === 'project') {
-    const proj_id = (document.getElementById('cap-proj-id').value || '').trim().toUpperCase();
-    if (!proj_id) throw new Error('กรุณาระบุรหัสโครงการ เช่น HA-001');
+function buildDirectEditPayload(type) {
+  if (type === 'clinic') {
+    const date = (document.getElementById('edit-clinic-date').value || getTodayBangkokIso()).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('กรุณาเลือกวันที่ให้ถูกต้อง');
     return {
-      action: 'capture_project',
-      proj_id,
-      name: (document.getElementById('cap-proj-name').value || '').trim(),
-      phase: (document.getElementById('cap-proj-phase').value || '').trim(),
-      blocker: (document.getElementById('cap-proj-blocker').value || '').trim(),
-      next_action: (document.getElementById('cap-proj-next').value || '').trim(),
-      due: (document.getElementById('cap-proj-due').value || '').trim()
+      action: 'capture_clinic',
+      replace: true,
+      date,
+      am_work: (document.getElementById('edit-clinic-am-work').value || '').trim(),
+      am_volume: (document.getElementById('edit-clinic-am-vol').value || '').trim(),
+      pm_work: (document.getElementById('edit-clinic-pm-work').value || '').trim(),
+      pm_volume: (document.getElementById('edit-clinic-pm-vol').value || '').trim(),
+      overtime: (document.getElementById('edit-clinic-ot').value || '').trim(),
+      ot_volume: (document.getElementById('edit-clinic-ot-vol').value || '').trim(),
+      home_ward: document.getElementById('edit-clinic-hw').checked ? 'Y' : 'N',
+      palliative: document.getElementById('edit-clinic-pal').checked ? 'Y' : 'N',
+      issue: (document.getElementById('edit-clinic-issue').value || '').trim(),
+      action_note: (document.getElementById('edit-clinic-action').value || '').trim(),
+      link_proj: (document.getElementById('edit-clinic-proj').value || '').trim()
     };
   }
-  throw new Error('โหมดไม่ถูกต้อง');
-}
-
-function clearCaptureForm(mode) {
-  const ids = mode === 'note'
-    ? ['cap-note-title', 'cap-note-topic', 'cap-note-dest', 'cap-note-url']
-    : (mode === 'clinic'
-      ? ['cap-clinic-am-work', 'cap-clinic-am-vol', 'cap-clinic-pm-work', 'cap-clinic-pm-vol', 'cap-clinic-ot', 'cap-clinic-ot-vol', 'cap-clinic-issue', 'cap-clinic-action', 'cap-clinic-proj']
-      : ['cap-proj-id', 'cap-proj-name', 'cap-proj-blocker', 'cap-proj-next', 'cap-proj-due']);
-  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  if (mode === 'clinic') {
-    ['cap-clinic-hw', 'cap-clinic-pal'].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+  if (type === 'system') {
+    const proj_id = (document.getElementById('edit-proj-id').value || '').trim().toUpperCase();
+    const name = (document.getElementById('edit-proj-name').value || '').trim();
+    if (!proj_id) throw new Error('กรุณาระบุรหัสโครงการ เช่น HA-001');
+    if (!name) throw new Error('กรุณาระบุชื่อโครงการ');
+    return {
+      action: 'capture_project',
+      replace: true,
+      proj_id,
+      name,
+      domain: (document.getElementById('edit-proj-domain').value || '').trim(),
+      phase: (document.getElementById('edit-proj-phase').value || 'planning').trim(),
+      impact: (document.getElementById('edit-proj-impact').value || '-').trim(),
+      due: (document.getElementById('edit-proj-due').value || '').trim(),
+      stakeholder: (document.getElementById('edit-proj-stakeholder').value || '').trim(),
+      blocker: (document.getElementById('edit-proj-blocker').value || '').trim(),
+      next_action: (document.getElementById('edit-proj-next').value || '').trim()
+    };
   }
+  throw new Error('ประเภทข้อมูลไม่ถูกต้อง');
 }
 
-async function submitQuickCapture(mode, opts = {}) {
-  let payload;
-  try { payload = buildCapturePayload(mode); }
-  catch (e) { setCaptureStatus('err', '⚠️ ' + e.message); return; }
+function applyOptimisticClinicEdit(payload) {
+  if (!DB.brief_log) DB.brief_log = [];
+  const nextRow = {
+    date: payload.date,
+    am_work: payload.am_work || '-',
+    am_volume: payload.am_volume !== '' ? payload.am_volume : '-',
+    pm_work: payload.pm_work || '-',
+    pm_volume: payload.pm_volume !== '' ? payload.pm_volume : '-',
+    overtime: payload.overtime || 'ไม่มี',
+    ot_volume: payload.ot_volume !== '' ? payload.ot_volume : '-',
+    home_ward: payload.home_ward || 'N',
+    palliative: payload.palliative || 'N',
+    issue: payload.issue || '-',
+    action: payload.action_note || '-',
+    link_proj: payload.link_proj || '-'
+  };
+  nextRow._q = Object.values(nextRow).filter(v => v != null).join(' ').toLowerCase();
 
-  if (opts.queueOnly || !isCaptureConfigured() || !navigator.onLine) {
+  const bIdx = DB.brief_log.findIndex(r => r.date === payload.date);
+  if (bIdx >= 0) {
+    const existing = DB.brief_log[bIdx];
+    DB.brief_log[bIdx] = Object.assign({}, existing, nextRow);
+  } else {
+    DB.brief_log.push(nextRow);
+  }
+
+  const amN = num(nextRow.am_volume);
+  const pmN = num(nextRow.pm_volume);
+  const otN = num(nextRow.ot_volume);
+  const totN = amN + pmN + otN;
+  const noteStr = [payload.issue, payload.action_note].filter(Boolean).join(' • ') || '-';
+  [DB.weekly_living_schedule, DB.weekly_schedule, DB.w42_living_schedule].forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    const wkIdx = arr.findIndex(r => r && r.date === payload.date);
+    if (wkIdx >= 0) {
+      arr[wkIdx] = Object.assign({}, arr[wkIdx], {
+        am_work: nextRow.am_work,
+        am_volume: nextRow.am_volume,
+        pm_work: nextRow.pm_work,
+        pm_volume: nextRow.pm_volume,
+        overtime: nextRow.overtime,
+        ot_volume: nextRow.ot_volume,
+        total: totN > 0 ? String(totN) : '-',
+        home_ward: nextRow.home_ward,
+        palliative: nextRow.palliative,
+        issue_action: noteStr
+      });
+    }
+  });
+
+  projectBacklinksCache = null;
+  updateTabCounts();
+  ['today', 'clinic', 'system'].forEach(t => dirtyTabs.add(t));
+  ensureTabRendered(activeTab);
+  scheduleIdleTabPrewarm();
+}
+
+function applyOptimisticProjectEdit(payload) {
+  if (!DB.project_board) DB.project_board = [];
+  const nextRow = {
+    proj_id: payload.proj_id,
+    name: payload.name || '-',
+    domain: payload.domain || '-',
+    phase: payload.phase || 'planning',
+    stakeholder: payload.stakeholder || '-',
+    blocker: payload.blocker || '-',
+    next_action: payload.next_action || '-',
+    due: payload.due || '-',
+    last_update: getTodayBangkokIso(),
+    impact: payload.impact || '-'
+  };
+  nextRow._q = Object.values(nextRow).filter(v => v != null).join(' ').toLowerCase();
+
+  const pIdx = DB.project_board.findIndex(p => String(p.proj_id || '').trim().toUpperCase() === payload.proj_id);
+  if (pIdx >= 0) {
+    DB.project_board[pIdx] = Object.assign({}, DB.project_board[pIdx], nextRow);
+  } else {
+    DB.project_board.push(nextRow);
+  }
+
+  projectBacklinksCache = null;
+  updateTabCounts();
+  ['today', 'system', 'clinic'].forEach(t => dirtyTabs.add(t));
+  ensureTabRendered(activeTab);
+  scheduleIdleTabPrewarm();
+}
+
+async function submitDirectEdit(type) {
+  let payload;
+  try { payload = buildDirectEditPayload(type); }
+  catch (e) { setEditStatus('err', '⚠️ ' + e.message); return; }
+
+  const saveBtn = document.getElementById(type === 'clinic' ? 'edit-clinic-save-btn' : 'edit-proj-save-btn');
+  if (type === 'clinic') applyOptimisticClinicEdit(payload);
+  else applyOptimisticProjectEdit(payload);
+
+  if (!isCaptureConfigured() || !navigator.onLine) {
     captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
     saveCaptureQueue();
-    clearCaptureForm(mode);
-    const reason = opts.queueOnly
-      ? 'เก็บเข้าคิวในเครื่องแล้ว'
-      : (!isCaptureConfigured() ? 'ยังไม่ได้ตั้งค่า Web App — เก็บเข้าคิวรอส่งไว้แล้ว' : 'ไม่มีอินเทอร์เน็ต — เก็บเข้าคิวแล้ว (จะส่งอัตโนมัติเมื่อออนไลน์)');
-    setCaptureStatus('warn', '⏳ ' + reason);
-    showToast('⏳ บันทึกลงคิวรอส่งแล้ว', 2400);
+    closeEditDialog();
+    showToast(!isCaptureConfigured() ? '⏳ บันทึกในเครื่องและเก็บเข้าคิวรอส่งแล้ว' : '⏳ ไม่มีอินเทอร์เน็ต — เก็บเข้าคิวรอซิงก์อัตโนมัติแล้ว', 2800);
     return;
   }
 
-  setCaptureStatus('ok', '⏳ กำลังบันทึกลง 00_MASTER_LOG_DB...');
+  if (saveBtn) saveBtn.disabled = true;
+  setEditStatus('ok', '⏳ กำลังบันทึกและซิงก์...');
   try {
     const res = await postToCaptureEndpoint(payload);
-    clearCaptureForm(mode);
+    closeEditDialog();
+    const wkNote = (type === 'clinic' && res.weekly_updated) ? ' & ตารางสัปดาห์' : '';
     const syncNote = res.synced === false
-      ? ` (เขียนลง Doc แล้ว แต่ซิงก์ GitHub ไม่สำเร็จ: ${res.sync_error || 'error'})`
-      : ' & ซิงก์ขึ้น GitHub แล้ว';
-    setCaptureStatus('ok', `✅ บันทึกสำเร็จ${syncNote}`);
-    showToast('✅ บันทึกเข้า 00_MASTER_LOG_DB สำเร็จ', 2600);
+      ? ` (เขียนลง Doc แล้ว แต่ซิงก์พลาด: ${res.sync_error || 'error'})`
+      : '';
+    showToast(`✅ บันทึก${type === 'clinic' ? 'ข้อมูลคลินิก' : 'โครงการ'}${wkNote}สำเร็จ${syncNote}`, 2800);
     if (res.synced !== false) setTimeout(() => syncData(true), 1200);
   } catch (err) {
     captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
     saveCaptureQueue();
-    setCaptureStatus('err', `⚠️ ส่งไม่สำเร็จ (${err.message}) — เก็บเข้าคิวรอส่งอัตโนมัติแล้ว`);
+    setEditStatus('err', `⚠️ ส่งไม่สำเร็จ (${err.message}) — เก็บเข้าคิวรอส่งอัตโนมัติแล้ว`);
     showToast('⚠️ ส่งไม่สำเร็จ เก็บไว้ในคิวแล้ว', 2800);
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
   }
-}
-
-function copyCaptureAsText(mode) {
-  let payload;
-  try { payload = buildCapturePayload(mode); }
-  catch (e) { setCaptureStatus('err', '⚠️ ' + e.message); return; }
-  const text = JSON.stringify(payload, null, 2);
-  copyTextToClipboard(text, '📋 คัดลอกข้อความสำหรับวางเองแล้ว');
 }
 
 async function flushCaptureQueue(opts = {}) {
   if (!captureQueue.length) {
-    if (!opts.silentEmpty) setCaptureStatus('ok', 'ไม่มีรายการค้างในคิว');
+    if (!opts.silentEmpty) setEditStatus('ok', 'ไม่มีรายการค้างในคิว');
     return;
   }
   if (!isCaptureConfigured()) {
-    setCaptureStatus('err', '⚠️ กรุณาตั้งค่า Web App URL และ CAPTURE_TOKEN ก่อนส่งคิว');
+    setEditStatus('err', '⚠️ กรุณาเข้าสู่ระบบก่อนส่งคิว');
     return;
   }
-  setCaptureStatus('ok', `⏳ กำลังส่งคิว ${captureQueue.length} รายการ...`);
+  setEditStatus('ok', `⏳ กำลังส่งคิว ${captureQueue.length} รายการ...`);
   let sent = 0;
   const remaining = [];
   for (let i = 0; i < captureQueue.length; i++) {
@@ -5980,7 +6241,7 @@ async function flushCaptureQueue(opts = {}) {
       sent++;
     } catch (err) {
       remaining.push(item);
-      setCaptureStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${remaining.length + (captureQueue.length - i - 1)} รายการ (${err.message})`);
+      setEditStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${remaining.length + (captureQueue.length - i - 1)} รายการ (${err.message})`);
       captureQueue = remaining.concat(captureQueue.slice(i + 1));
       saveCaptureQueue();
       return;
@@ -5988,7 +6249,7 @@ async function flushCaptureQueue(opts = {}) {
   }
   captureQueue = [];
   saveCaptureQueue();
-  setCaptureStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
+  setEditStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
   showToast(`✅ ส่งคิวครบ ${sent} รายการแล้ว`, 2600);
   setTimeout(() => syncData(true), 1200);
 }
@@ -6399,7 +6660,10 @@ function wipeLocalSessionData(opts = {}) {
   authUsername = '';
   captureCfg = { url: savedUrl, token: '' };
   captureQueue = [];
-  closeCaptureDialog({ fromHistory: true });
+  _openedGmailAt = 0;
+  _lastGmailPullAt = 0;
+  _gmailSyncAuthMissing = false;
+  closeEditDialog({ fromHistory: true });
   closeSettingsDialog({ fromHistory: true });
   applyPrivateMetadataUi();
 }
@@ -6697,22 +6961,7 @@ function enterUnlockedApp(opts = {}) {
 function handleLaunchParams() {
   try {
     const sp = new URLSearchParams(window.location.search || '');
-    const action = sp.get('action');
-    const stTitle = sp.get('share_title') || '';
-    const stText = sp.get('share_text') || '';
-    const stUrl = sp.get('share_url') || '';
-    if (!action && !stTitle && !stText && !stUrl) return;
-    let url = stUrl.trim();
-    if (!url && stText) {
-      const m = stText.match(/https?:\/\/[^\s]+/i);
-      if (m) url = m[0];
-    }
-    const topic = stText ? stText.replace(/https?:\/\/[^\s]+/gi, '').trim() : '';
-    if (stTitle || stText || stUrl) {
-      openCaptureDialog('note', { title: stTitle, topic: topic || stTitle, url, origin: 'web' });
-    } else if (action === 'capture') {
-      openCaptureDialog('note');
-    }
+    if (!sp.toString()) return;
     if (window.history && window.history.replaceState) {
       window.history.replaceState({ tab: activeTab, overlay: null }, '', window.location.pathname + (window.location.hash || '#' + activeTab));
     }
@@ -6756,12 +7005,28 @@ function copyCurrentDetailPrompt() {
   copyTextToClipboard(_currentDetailPrompt, '✨ คัดลอกบริบทสำหรับถาม Gemini แล้ว');
 }
 
+function editCurrentDetailItem() {
+  if (!_currentDetailCtx) return;
+  const ctx = _currentDetailCtx;
+  closeDetailDialog({ fromHistory: true });
+  setTimeout(() => {
+    if (ctx.type === 'clinic') openEditClinicDialog(ctx.key);
+    else if (ctx.type === 'system') openEditProjectDialog(ctx.key);
+  }, 60);
+}
+
 function openDetailDialog(type, key) {
   const dlg = document.getElementById('detail-dialog');
   const titleEl = document.getElementById('detail-dialog-title');
   const bodyEl = document.getElementById('detail-dialog-body');
   const docEl = document.getElementById('detail-doc-link');
+  const editEl = document.getElementById('detail-edit-btn');
   if (!dlg || !titleEl || !bodyEl) return;
+
+  _currentDetailCtx = { type, key };
+  if (editEl) {
+    editEl.classList.toggle('is-hidden', type !== 'clinic' && type !== 'system');
+  }
 
   let html = '';
   let docUrl = '';
@@ -6840,7 +7105,9 @@ function openDetailDialog(type, key) {
 
 /* ==================== GLOBAL COMMAND PALETTE (Ctrl+K) ==================== */
 const CMD_ACTIONS = [
-  { id: 'act-capture', ico: '➕', title: 'จดด่วน (Quick Capture)', sub: 'จดโน้ต บันทึกยอดคลินิก หรืออัปเดตโปรเจกต์', badge: 'คำสั่ง', kw: 'capture quick add note clinic project จด บันทึก เพิ่ม', run: () => openCaptureDialog('note') },
+  { id: 'act-edit-clinic', ico: '✏️', title: 'แก้ไขยอดคลินิกวันนี้', sub: 'เปิดหน้าแก้ไขจำนวนผู้ป่วยและบันทึกคลินิกวันนี้', badge: 'คำสั่ง', kw: 'edit clinic volume patient แก้ไข คลินิก ยอด ผู้ป่วย', run: () => openEditClinicDialog(getTodayBangkokIso(), 'am_volume') },
+  { id: 'act-add-project', ico: '➕', title: 'เพิ่มโครงการระบบใหม่', sub: 'สร้างรายการใหม่บน Project Board', badge: 'คำสั่ง', kw: 'add project system new เพิ่ม โครงการ ระบบ', run: () => openEditProjectDialog('') },
+  { id: 'act-mail-read-all', ico: '✓', title: 'อ่านอีเมลทั้งหมด (Read All)', sub: 'ทำเครื่องหมายอ่านแล้วทั้งหมดและซิงก์กับ Gmail', badge: 'คำสั่ง', kw: 'mail email read all gmail อ่านทั้งหมด เมล', run: () => markMailsReadBulk(findMailList()) },
   { id: 'tab-today', ico: '☀️', title: 'ไปที่ Today (ศูนย์รวมวันนี้)', sub: 'ภารกิจวันนี้ งานด่วน และรายการปักหมุด', badge: 'แท็บ', kw: 'today วันนี้ action center urgent ด่วน', run: () => switchTab('today', { replaceHistory: true }) },
   { id: 'tab-clinic', ico: '🏥', title: 'ไปที่ Clinic (คลินิก)', sub: 'ตารางงานสัปดาห์ 3x3 และ Brief Log', badge: 'แท็บ', kw: 'clinic คลินิก weekly brief log ผู้ป่วย', run: () => switchTab('clinic', { replaceHistory: true }) },
   { id: 'tab-system', ico: '🚀', title: 'ไปที่ System (โครงการระบบ)', sub: 'กระดานติดตามโครงการพัฒนาระบบปฐมภูมิ', badge: 'แท็บ', kw: 'system project ระบบ โครงการ board', run: () => switchTab('system', { replaceHistory: true }) },
@@ -7454,6 +7721,9 @@ function syncTabControls(tabId, animate = true) {
   closeMascotPopup({ skipHistoryBack: true });
   closePagePicker({ skipHistoryBack: true });
   applyTabTheme(tabId, dir, animate && dir !== 0);
+  if (tabId === 'mail' && _appUnlocked && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing && (Date.now() - _lastGmailPullAt >= 60000)) {
+    syncGmailReadStatus({ silent: true });
+  }
 }
 
 function clearPanelInlineStyles(panel) {
@@ -8552,11 +8822,11 @@ function renderWeeklyChart(sched, briefMap, todayIso) {
     detailHtml = `<div class="wk-chart-detail" id="weekly-chart-detail">
       <div class="wk-detail-head">
         <span>${esc(formatDayLabel(sel.r.day_label || sel.r.date))}${sel.isToday ? '<span class="today-badge">วันนี้</span>' : ''}</span>
-        <span class="vol-badge total">รวม ${sx.total} ราย</span>
+        <div style="display:flex;gap:5px;align-items:center;"><span class="vol-badge total">รวม ${sx.total} ราย</span><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(sel.r.date)}" title="แก้ไขข้อมูลวันนี้">✏️ แก้ไข</button></div>
       </div>
-      <div class="m-row" style="border-top:none;padding:2px 0;"><span>🌅 เช้า: <b>${esc(sx.amWork)}</b></span><span class="vol-badge">${sx.amVol} ราย</span></div>
-      <div class="m-row" style="padding:2px 0;"><span>🌇 บ่าย: <b>${esc(sx.pmWork)}</b></span><span class="vol-badge">${sx.pmVol} ราย</span></div>
-      ${(sx.otVol > 0 || (sx.overtime !== 'ไม่มี' && sx.overtime !== '-')) ? `<div class="m-row" style="padding:2px 0;"><span>🌙 นอกเวลา: <b>${esc(sx.overtime)}</b></span><span class="vol-badge">${sx.otVol} ราย</span></div>` : ''}
+      <div class="m-row" style="border-top:none;padding:2px 0;"><span>🌅 เช้า: <b>${esc(sx.amWork)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(sel.r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${sx.amVol} ราย</button></div>
+      <div class="m-row" style="padding:2px 0;"><span>🌇 บ่าย: <b>${esc(sx.pmWork)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(sel.r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${sx.pmVol} ราย</button></div>
+      ${(sx.otVol > 0 || (sx.overtime !== 'ไม่มี' && sx.overtime !== '-')) ? `<div class="m-row" style="padding:2px 0;"><span>🌙 นอกเวลา: <b>${esc(sx.overtime)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(sel.r.date)}" data-edit-focus="ot_volume" title="แก้ไขยอด OT">${sx.otVol} ราย</button></div>` : ''}
       ${sx.hw || sx.pal ? `<div class="m-meta" style="margin-top:2px;">${sx.hw ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${sx.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
       <div class="wk-detail-note"><div class="acc-note-label">💡 สรุปประเด็น & การดำเนินการ</div>${esc(sx.note)}</div>
     </div>`;
@@ -8613,12 +8883,12 @@ function renderWeekly() {
       return `<tr data-wk-row="${idx}" class="${isToday ? 'today-row' : ''}">
         <td style="white-space:nowrap;font-weight:700;">${esc(formatDayLabel(r.day_label || r.date))}${isToday ? '<span class="today-badge">วันนี้</span>' : ''}</td>
         <td>${esc(x.amWork)}</td>
-        <td><span class="vol-badge">${x.amVol}</span></td>
+        <td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${x.amVol}</button></td>
         <td>${esc(x.pmWork)}</td>
-        <td><span class="vol-badge">${x.pmVol}</span></td>
+        <td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${x.pmVol}</button></td>
         <td>${esc(x.overtime)}${x.otVol ? ` (${x.otVol})` : ''}</td>
         <td><span class="vol-badge total">${x.total}</span></td>
-        <td style="max-width:340px;">${esc(x.note)}</td>
+        <td style="max-width:340px;"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><span>${esc(x.note)}</span><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}" title="แก้ไขข้อมูลวันนี้" style="flex-shrink:0;">✏️</button></div></td>
       </tr>`;
     }).join('');
   } else {
@@ -8631,13 +8901,14 @@ function renderWeekly() {
         <div class="m-card-top">
           <div class="m-card-title">${esc(formatDayLabel(r.day_label || r.date))}${isToday ? '<span class="today-badge">วันนี้</span>' : ''}</div>
           <div class="m-card-top-right">
+            <button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}" aria-label="แก้ไขข้อมูลวันนี้" title="แก้ไข" style="padding:3px 7px;">✏️</button>
             <span class="vol-badge total">รวม ${x.total} ราย</span>
             <span class="card-chev" aria-hidden="true">▾</span>
           </div>
         </div>
-        <div class="m-row"><span>🌅 เช้า: <b>${esc(x.amWork)}</b></span><span class="vol-badge">${x.amVol} ราย</span></div>
-        <div class="m-row"><span>🌇 บ่าย: <b>${esc(x.pmWork)}</b></span><span class="vol-badge">${x.pmVol} ราย</span></div>
-        ${(x.otVol > 0 || (x.overtime !== 'ไม่มี' && x.overtime !== '-')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(x.overtime)}</b></span><span class="vol-badge">${x.otVol} ราย</span></div>` : ''}
+        <div class="m-row"><span>🌅 เช้า: <b>${esc(x.amWork)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${x.amVol} ราย</button></div>
+        <div class="m-row"><span>🌇 บ่าย: <b>${esc(x.pmWork)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${x.pmVol} ราย</button></div>
+        ${(x.otVol > 0 || (x.overtime !== 'ไม่มี' && x.overtime !== '-')) ? `<div class="m-row"><span>🌙 นอกเวลา: <b>${esc(x.overtime)}</b></span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="ot_volume" title="แก้ไขยอด OT">${x.otVol} ราย</button></div>` : ''}
         ${x.hw || x.pal ? `<div class="m-meta">${x.hw ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${x.pal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
         <div class="acc-body ${isOpen ? 'open' : ''}" id="${accId}"><div class="acc-inner"><div class="acc-content"><div class="acc-note-label">💡 สรุปประเด็น & การดำเนินการ</div>${esc(x.note)}</div></div></div>
       </div>`;
@@ -9113,12 +9384,12 @@ function renderClinicList() {
       const docBtn = renderDocLink(r.doc_url, '📄');
       return `<tr data-row-key="clinic:${esc(r.date)}">
         <td style="white-space:nowrap;font-weight:700;">${esc(r.date)}</td>
-        <td>${esc(r.am_work)}</td><td><span class="vol-badge">${am}</span></td>
-        <td>${esc(r.pm_work)}</td><td><span class="vol-badge">${pm}</span></td>
+        <td>${esc(r.am_work)}</td><td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${am}</button></td>
+        <td>${esc(r.pm_work)}</td><td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${pm}</button></td>
         <td>${esc(r.overtime || 'ไม่มี')}${ot ? ` (${ot})` : ''}</td>
         <td><span class="vol-badge total">${am + pm + ot}</span></td>
         <td style="max-width:300px;">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</td>
-        <td><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${r.link_proj ? renderProjTags(r.link_proj) : ''}${docBtn}</div></td>
+        <td><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}" title="แก้ไขรายการนี้">✏️</button><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${r.link_proj ? renderProjTags(r.link_proj) : ''}${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</td></tr>';
   } else {
@@ -9130,12 +9401,12 @@ function renderClinicList() {
       const projHtml = renderProjTags(r.link_proj);
       return `<div class="m-card" data-row-key="clinic:${esc(r.date)}">
         <div class="m-card-top"><div class="m-card-title">📅 ${esc(r.date)}</div><span class="vol-badge total">${am + pm + ot} ราย</span></div>
-        <div class="m-row"><span>🌅 ${esc(r.am_work || '-')}</span><span class="vol-badge">${am}</span></div>
-        <div class="m-row"><span>🌇 ${esc(r.pm_work || '-')}</span><span class="vol-badge">${pm}</span></div>
-        ${ot || (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-') ? `<div class="m-row"><span>🌙 ${esc(r.overtime || 'OT')}</span><span class="vol-badge">${ot}</span></div>` : ''}
+        <div class="m-row"><span>🌅 ${esc(r.am_work || '-')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${am}</button></div>
+        <div class="m-row"><span>🌇 ${esc(r.pm_work || '-')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${pm}</button></div>
+        ${ot || (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-') ? `<div class="m-row"><span>🌙 ${esc(r.overtime || 'OT')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="ot_volume" title="แก้ไขยอด OT">${ot}</button></div>` : ''}
         ${isHW || isPal ? `<div class="m-meta">${isHW ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${isPal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
         <div class="m-meta">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</div>
-        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}">👁️ ดูเต็ม</button>${projHtml}${docBtn}</div>
+        <div class="m-actions"><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}">👁️ ดูเต็ม</button>${projHtml}${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</div>';
   }
@@ -9361,7 +9632,7 @@ function renderSystemList() {
           <div class="kanban-card-meta">Due: ${esc(p.due || '-')}${renderCountdown(p)}</div>
           ${hasBlk ? `<div class="kanban-card-meta danger-text">⚠️ ${esc(p.blocker)}</div>` : ''}
           ${p.next_action && p.next_action !== '-' ? `<div class="kanban-card-meta">➡️ ${esc(p.next_action)}</div>` : ''}
-          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}<div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${docBtn}</div></div>
+          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}<div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${docBtn}</div></div>
         </div>`;
       }).join('') || `<div style="font-size:0.74rem;color:var(--muted);text-align:center;padding:12px 4px;">ไม่มีโครงการ</div>`;
       return `<div class="kanban-col">
@@ -9398,7 +9669,7 @@ function renderSystemList() {
         <td class="${hasBlk ? 'danger-text' : ''}">${esc(hasBlk ? p.blocker : '-')}</td>
         <td>${esc(p.next_action)}</td>
         <td style="white-space:nowrap;">${esc(p.due || '-')}${renderCountdown(p)}<br><span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact)}</span></td>
-        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div></td>
+        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
   } else {
@@ -9414,7 +9685,7 @@ function renderSystemList() {
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
         ${hasBlk ? `<div class="m-meta danger-text"><b>⚠️ Blocker:</b> ${esc(p.blocker)}</div>` : ''}
         <div class="m-meta"><b>➡️ Next:</b> ${esc(p.next_action)}</div>
-        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div>
+        <div class="m-actions"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</div>';
   }
@@ -9730,9 +10001,9 @@ function renderMailChips() {
   renderChips('mail', [...items, ...cats.map(c => ({ val: c, label: shortMailCat(c) }))]);
 }
 
-function renderMailList() {
+function getFilteredMailList() {
   const mails = findMailList();
-  const q = (document.getElementById('mail-search').value || '').trim().toLowerCase();
+  const q = (document.getElementById('mail-search')?.value || '').trim().toLowerCase();
   const chip = state.mail.chip;
   let filtered = mails.filter(m => {
     const d = isDone(getMailDoneKey(m));
@@ -9743,7 +10014,193 @@ function renderMailList() {
     return true;
   });
   filtered = sortRows(filtered, state.mail.sortKey, state.mail.sortDir, (m, k) => k === 'time' ? `${m.date || ''} ${m.time || ''}`.trim() : m[k]);
+  return { mails, filtered };
+}
+
+function updateMailReadAllBtn(filteredList) {
+  const btn = document.getElementById('mail-read-all-btn');
+  if (!btn) return;
+  const list = Array.isArray(filteredList) ? filteredList : getFilteredMailList().filtered;
+  const unreadCnt = list.filter(m => !isDone(getMailDoneKey(m))).length;
+  if (unreadCnt > 0) {
+    btn.disabled = false;
+    btn.textContent = `✓ อ่านทั้งหมด (${unreadCnt})`;
+  } else {
+    btn.disabled = true;
+    btn.textContent = '✓ อ่านครบแล้ว';
+  }
+}
+
+function validMailThreadIds(list) {
+  const seen = new Set();
+  const out = [];
+  (list || []).forEach(m => {
+    const tid = String(m && m.thread_id || '').trim();
+    if (!tid || tid === '-' || seen.has(tid)) return;
+    seen.add(tid);
+    out.push(tid);
+  });
+  return out;
+}
+
+async function markMailsReadBulk(targetMails) {
+  const unread = (targetMails || []).filter(m => !isDone(getMailDoneKey(m)));
+  if (!unread.length) {
+    showToast('✓ อ่านครบทุกรายการแล้ว', 1800);
+    return;
+  }
+  const now = Date.now();
+  unread.forEach(m => {
+    const k = getMailDoneKey(m);
+    doneMap[k] = now;
+    delete doneDelMap[k];
+  });
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  updateTabCounts();
+  dirtyTabs.add('today');
+  dirtyTabs.add('mail');
+  if (activeTab === 'today') ensureTabRendered('today');
+  else if (activeTab === 'mail') ensureTabRendered('mail');
+  scheduleIdleTabPrewarm();
+
+  const threadIds = validMailThreadIds(unread);
+  if (isCaptureConfigured() && navigator.onLine && threadIds.length) {
+    try {
+      const res = await postToCaptureEndpoint({ action: 'gmail_sync_read', mode: 'mark_read', thread_ids: threadIds });
+      if (res && res.needs_gmail_auth) {
+        _gmailSyncAuthMissing = true;
+        showToast(`✅ ทำเครื่องหมายอ่านแล้ว ${unread.length} ฉบับ (หากต้องการซิงก์ Gmail ให้รัน authorizeGmailSync() ใน Apps Script)`, 4000);
+      } else if (res && res.gmail_synced) {
+        _gmailSyncAuthMissing = false;
+        showToast(`✅ อ่านทั้งหมด ${unread.length} ฉบับ & ซิงก์ใน Gmail แล้ว`, 2800);
+      } else {
+        showToast(`✅ อ่านทั้งหมด ${unread.length} ฉบับแล้ว`, 2200);
+      }
+      return;
+    } catch (err) {
+      showToast(`✅ อ่านทั้งหมด ${unread.length} ฉบับแล้ว (ซิงก์ Gmail ไม่สำเร็จ: ${err.message})`, 3200);
+      return;
+    }
+  }
+  showToast(`✅ ทำเครื่องหมายอ่านแล้ว ${unread.length} ฉบับ`, 2200);
+}
+
+function markAllVisibleMailsRead() {
+  const { filtered } = getFilteredMailList();
+  markMailsReadBulk(filtered);
+}
+
+function markTodayActionMailsReadAll() {
+  const mails = findMailList();
+  const actionMails = mails.filter(m => /action|ดำเนินการ/i.test(m.category || ''));
+  markMailsReadBulk(actionMails);
+}
+
+async function syncGmailReadStatus(opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  if (!isCaptureConfigured() || !navigator.onLine) {
+    if (!silent) showToast('⚠️ กรุณาเชื่อมต่ออินเทอร์เน็ตและเข้าสู่ระบบก่อนซิงก์ Gmail', 2600);
+    return false;
+  }
+  if (_gmailSyncInFlight) return false;
+  const mails = findMailList();
+  const threadIds = validMailThreadIds(mails);
+  if (!threadIds.length) {
+    if (!silent) showToast('ไม่มี thread_id สำหรับซิงก์ Gmail', 2200);
+    return false;
+  }
+  _gmailSyncInFlight = true;
+  const syncBtn = document.getElementById('mail-gmail-sync-btn');
+  if (!silent && syncBtn) syncBtn.disabled = true;
+  try {
+    const res = await postToCaptureEndpoint({ action: 'gmail_sync_read', mode: 'pull', thread_ids: threadIds });
+    _lastGmailPullAt = Date.now();
+    if (res && res.needs_gmail_auth) {
+      _gmailSyncAuthMissing = true;
+      if (!silent) showToast('ℹ️ ยังไม่ได้เปิดสิทธิ์ Gmail Sync — รัน authorizeGmailSync() ใน Apps Script 1 ครั้ง', 4200);
+      return false;
+    }
+    if (!res || !res.gmail_synced) {
+      if (!silent) showToast('⚠️ ซิงก์สถานะ Gmail ไม่สำเร็จ', 2600);
+      return false;
+    }
+    _gmailSyncAuthMissing = false;
+    const readSet = new Set(Array.isArray(res.read_ids) ? res.read_ids : []);
+    const now = Date.now();
+    let changed = 0;
+    mails.forEach(m => {
+      const tid = String(m.thread_id || '').trim();
+      if (!tid || !readSet.has(tid)) return;
+      const k = getMailDoneKey(m);
+      if (!doneMap[k]) {
+        doneMap[k] = now;
+        delete doneDelMap[k];
+        changed++;
+      }
+    });
+    if (changed > 0) {
+      marksDirty = true;
+      marksMutSeq++;
+      saveLocalMarks();
+      scheduleAutoMarksSync();
+      updateTabCounts();
+      dirtyTabs.add('today');
+      dirtyTabs.add('mail');
+      if (activeTab === 'today') ensureTabRendered('today');
+      else if (activeTab === 'mail') ensureTabRendered('mail');
+      scheduleIdleTabPrewarm();
+    }
+    if (!silent) {
+      showToast(changed > 0 ? `🔄 ซิงก์จาก Gmail แล้ว: อ่านเพิ่ม ${changed} ฉบับ` : '✓ สถานะตรงกับ Gmail ล่าสุดแล้ว', 2600);
+    }
+    return true;
+  } catch (err) {
+    if (!silent) showToast(`❌ ซิงก์ Gmail ไม่สำเร็จ: ${err.message}`, 3000);
+    return false;
+  } finally {
+    _gmailSyncInFlight = false;
+    if (syncBtn) syncBtn.disabled = false;
+  }
+}
+
+function onOpenGmailInbox(ev) {
+  _openedGmailAt = Date.now();
+  const ua = navigator.userAgent || '';
+  const webUrl = 'https://mail.google.com/mail/u/0/#inbox';
+  const isAndroid = /Android/i.test(ua);
+  const isWebView = /;\s*wv\)/i.test(ua);
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+
+  if (isAndroid && !isWebView) {
+    if (ev) ev.preventDefault();
+    window.location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.gm;S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
+    return;
+  }
+  if (isIos) {
+    if (ev) ev.preventDefault();
+    let appOpened = false;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') appOpened = true;
+    };
+    document.addEventListener('visibilitychange', onVis, { once: true });
+    window.location.href = 'googlegmail://';
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (!appOpened && document.visibilityState === 'visible') {
+        window.open(webUrl, '_blank', 'noopener,noreferrer');
+      }
+    }, 700);
+  }
+  // Desktop & Android WebView APK proceed with standard <a href="..." target="_blank">
+}
+
+function renderMailList() {
+  const { mails, filtered } = getFilteredMailList();
   updateFilterCount('mail', filtered.length, mails.length);
+  updateMailReadAllBtn(filtered);
 
   const catTag = c => /action|ดำเนินการ/i.test(c) ? 'tag-red' : (/ความปลอดภัย|ธนาคาร|ธุรกรรม/i.test(c) ? 'tag-amber' : (/ปฏิทิน/i.test(c) ? 'tag-green' : 'tag-blue'));
 
@@ -9762,7 +10219,7 @@ function renderMailList() {
         <td><span class="tag ${catTag(m.category)}" title="${esc(m.category)}">${esc(shortMailCat(m.category))}</span></td>
         <td><b>${esc(m.sender)}</b></td>
         <td><b>${esc(m.subject)}</b><br><span style="font-size:0.77rem;color:var(--muted);">${esc(m.summary)}</span></td>
-        <td style="white-space:nowrap;"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer">✉️ เปิดอ่าน</a></td>
+        <td style="white-space:nowrap;"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-gmail-link="1">✉️ เปิดอ่าน</a></td>
       </tr>`;
     }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">ไม่พบอีเมล</td></tr>';
   } else {
@@ -9775,7 +10232,7 @@ function renderMailList() {
         <div class="m-meta" style="margin-top:0;margin-bottom:3px;">🕒 ${esc([m.date, m.time].filter(Boolean).join(' ') || '-')}</div>
         <div style="font-size:0.83rem;font-weight:700;margin-bottom:3px;color:var(--text);">${esc(m.subject)}</div>
         <div class="m-meta">${esc(m.summary)}</div>
-        <div class="m-actions"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer">✉️ เปิดอ่านอีเมล</a></div>
+        <div class="m-actions"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-gmail-link="1">✉️ เปิดอ่านอีเมล</a></div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบอีเมล</div>';
   }
@@ -10244,20 +10701,21 @@ function renderToday() {
   animateKpiContainer('kpi-today');
 
   // Schedule card HTML
+  const editTodayDate = d.todayRow?.date || d.todayIso;
   let schedHtml = '';
   if (d.todayRow) {
     schedHtml = `
       <div class="today-schedule-grid">
-        <div class="today-shift-box">
-          <div class="today-shift-head"><span>🌅 ช่วงเช้า</span><span class="vol-badge">${d.todayRow.amVol}</span></div>
+        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="am_volume" title="แตะเพื่อแก้ไขยอดเช้า">
+          <div class="today-shift-head"><span>🌅 ช่วงเช้า</span><span class="vol-badge is-editable">${d.todayRow.amVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.amWork)}</div>
         </div>
-        <div class="today-shift-box">
-          <div class="today-shift-head"><span>🌇 ช่วงบ่าย</span><span class="vol-badge">${d.todayRow.pmVol}</span></div>
+        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="pm_volume" title="แตะเพื่อแก้ไขยอดบ่าย">
+          <div class="today-shift-head"><span>🌇 ช่วงบ่าย</span><span class="vol-badge is-editable">${d.todayRow.pmVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.pmWork)}</div>
         </div>
-        <div class="today-shift-box">
-          <div class="today-shift-head"><span>🌙 นอกเวลา</span><span class="vol-badge">${d.todayRow.otVol}</span></div>
+        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="ot_volume" title="แตะเพื่อแก้ไขยอดนอกเวลา">
+          <div class="today-shift-head"><span>🌙 นอกเวลา</span><span class="vol-badge is-editable">${d.todayRow.otVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.overtime || 'ไม่มี')}</div>
         </div>
       </div>
@@ -10273,7 +10731,7 @@ function renderToday() {
   const mailList = todayShowDone ? d.actionMails : d.openActionMails;
   if (mailList.length) {
     sections.push(`<div class="today-section">
-      <div class="today-section-head"><span>📧 อีเมลต้องดำเนินการ (${d.openActionMails.length} ค้าง)</span><button type="button" class="btn-sm" data-tab="mail">ดูทั้งหมด</button></div>
+      <div class="today-section-head"><span>📧 อีเมลต้องดำเนินการ (${d.openActionMails.length} ค้าง)</span><div style="display:flex;gap:5px;flex-wrap:wrap;">${d.openActionMails.length > 0 ? `<button type="button" class="btn-sm read-all" onclick="markTodayActionMailsReadAll()">✓ อ่านทั้งหมด (${d.openActionMails.length})</button>` : ''}<button type="button" class="btn-sm" data-tab="mail">ดูทั้งหมด</button></div></div>
       <div class="action-list">${mailList.map(m => {
         const dKey = getMailDoneKey(m);
         const done = isDone(dKey);
@@ -10284,7 +10742,7 @@ function renderToday() {
             <div class="action-title">${esc(m.subject || '(ไม่มีหัวข้อ)')}</div>
             <div class="action-meta">${esc(m.sender || '-')} • ${esc([m.date, m.time].filter(Boolean).join(' '))}${m.summary ? ' — ' + esc(m.summary) : ''}</div>
           </div>
-          <div class="action-acts"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer">✉️ เปิด</a></div>
+          <div class="action-acts"><a class="btn-sm gmail" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-gmail-link="1">✉️ เปิด</a></div>
         </div>`;
       }).join('')}</div>
     </div>`);
@@ -10309,7 +10767,7 @@ function renderToday() {
           <div class="action-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}${overdue ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
           <div class="action-meta">${blocked ? `<span class="danger-text">⚠️ ${esc(p.blocker)}</span> • ` : ''}Due: ${esc(p.due || '-')} • ${esc(p.phase || '-')}</div>
         </div>
-        <div class="action-acts"><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
+        <div class="action-acts"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
       </div>`).join('')}</div>
     </div>`);
   }
@@ -10402,11 +10860,12 @@ function renderToday() {
         <div class="card-header">
           <div>
             <h2 class="card-title">📅 ${d.isTodayExact ? 'ภารกิจคลินิกวันนี้' : 'บันทึกงานวันล่าสุด'} ${d.todayRow ? `(${esc(formatDayLabel(d.todayRow.day_label || d.todayRow.date))})` : ''}</h2>
-            <div class="card-sub">${d.isTodayExact ? 'อัปเดตจากตาราง Living Weekly + Brief Log' : 'วันนี้ยังไม่มีรายการในตารางสัปดาห์ — แสดงวันล่าสุดแทน'}</div>
+            <div class="card-sub">${d.isTodayExact ? 'แตะยอดผู้ป่วยหรือปุ่มแก้ไขเพื่อปรับตัวเลขได้ทันที' : 'วันนี้ยังไม่มีรายการในตารางสัปดาห์ — แสดงวันล่าสุดแทน'}</div>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm primary" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}">✏️ แก้ไข</button>
             <button type="button" class="btn-sm" data-tab="clinic">🏥 ดูตารางสัปดาห์</button>
-            ${wkDocUrl ? `<a class="btn-sm primary" href="${esc(wkDocUrl)}" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>` : ''}
+            ${wkDocUrl ? `<a class="btn-sm" href="${esc(wkDocUrl)}" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>` : ''}
           </div>
         </div>
         ${schedHtml}
@@ -10561,10 +11020,30 @@ function initDelegation() {
       openDetailDialog(detailBtn.getAttribute('data-detail-type'), detailBtn.getAttribute('data-detail-key') || '');
       return;
     }
-    const capTabBtn = e.target.closest('[data-cap-tab]');
-    if (capTabBtn) {
-      setCaptureMode(capTabBtn.getAttribute('data-cap-tab'));
+    const editBtn = e.target.closest('[data-edit-type]');
+    if (editBtn) {
+      e.stopPropagation();
+      const eType = editBtn.getAttribute('data-edit-type');
+      const eKey = editBtn.getAttribute('data-edit-key') || '';
+      const eFocus = editBtn.getAttribute('data-edit-focus') || '';
+      if (eType === 'clinic') openEditClinicDialog(eKey, eFocus);
+      else if (eType === 'system') openEditProjectDialog(eKey);
       return;
+    }
+    const stepBtn = e.target.closest('[data-step-target]');
+    if (stepBtn) {
+      e.preventDefault();
+      stepEditNumber(stepBtn.getAttribute('data-step-target'), Number(stepBtn.getAttribute('data-step-delta') || 0));
+      return;
+    }
+    const gmailInboxEl = e.target.closest('[data-gmail-inbox]');
+    if (gmailInboxEl) {
+      onOpenGmailInbox(e);
+      return;
+    }
+    const gmailLinkEl = e.target.closest('[data-gmail-link]');
+    if (gmailLinkEl) {
+      _openedGmailAt = Date.now();
     }
     const capDelBtn = e.target.closest('[data-cap-del-idx]');
     if (capDelBtn) {
@@ -10745,6 +11224,9 @@ function initDelegation() {
     if (t && t.matches && t.matches('.m-card-expandable[data-acc-target]')) {
       e.preventDefault();
       toggleAccordionTrigger(t);
+    } else if (t && t.matches && t.matches('.today-shift-box[data-edit-type]')) {
+      e.preventDefault();
+      openEditClinicDialog(t.getAttribute('data-edit-key') || '', t.getAttribute('data-edit-focus') || '');
     }
   });
 
@@ -11097,9 +11579,9 @@ function initHistoryNavigation() {
       closeSettingsDialog({ fromHistory: true });
       return;
     }
-    const capDlg = document.getElementById('capture-dialog');
-    if (capDlg && capDlg.open) {
-      closeCaptureDialog({ fromHistory: true });
+    const editDlg = document.getElementById('edit-dialog');
+    if (editDlg && editDlg.open) {
+      closeEditDialog({ fromHistory: true });
       return;
     }
     const blDlg = document.getElementById('backlink-dialog');
@@ -11157,10 +11639,9 @@ function initHistoryNavigation() {
   initSyncDialog();
   initCmdPalette();
   initBacklinkDialog();
-  initCaptureDialog();
+  initEditDialog();
   initSettingsDialog();
   initDetailDialog();
-  updateCaptureFabBadge();
   syncSystemViewBtn();
   initDelegation();
   initScrollTop();
@@ -11205,6 +11686,10 @@ function initHistoryNavigation() {
     if (isCaptureConfigured() && (marksDirty || Date.now() - _lastMarksPullAt >= 15000)) {
       syncMarksWithCloud('merge', { silent: true });
     }
+    if (isCaptureConfigured() && _openedGmailAt > 0 && !_gmailSyncAuthMissing && (Date.now() - _openedGmailAt < 30 * 60 * 1000)) {
+      _openedGmailAt = 0;
+      syncGmailReadStatus({ silent: true });
+    }
   });
 
   window.addEventListener('storage', e => {
@@ -11222,7 +11707,6 @@ function initHistoryNavigation() {
     }
     if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY || e.key === SB_AUTH_USER_KEY) {
       loadCaptureState();
-      updateCaptureFabBadge();
       refreshPrivacySettingsUi();
     }
   });

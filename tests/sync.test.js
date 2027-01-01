@@ -130,7 +130,9 @@ function makeEnv({
   priceQuotes = {},
   docsPlan = [],
   lockFree = true,
-  props = {}
+  props = {},
+  gmailThreads = null,
+  gmailAuthError = null
 }) {
   const INDEX_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';
   const WEEKLY_FOLDER = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';
@@ -438,6 +440,31 @@ function makeEnv({
     MailApp: {
       sendEmail: (to, subject, body) => { calls.emails.push({ to, subject, body }); }
     },
+    GmailApp: {
+      getInboxUnreadCount: () => {
+        if (gmailAuthError) throw new Error(gmailAuthError);
+        if (!gmailThreads) return 0;
+        return Object.values(gmailThreads).filter(t => t && t.unread).length;
+      },
+      getThreadById: id => {
+        if (gmailAuthError) throw new Error(gmailAuthError);
+        const rec = gmailThreads && gmailThreads[id];
+        if (!rec) return null;
+        return { _id: id, isUnread: () => Boolean(rec.unread) };
+      },
+      markThreadsRead: arr => {
+        if (gmailAuthError) throw new Error(gmailAuthError);
+        (arr || []).forEach(th => {
+          if (gmailThreads && gmailThreads[th._id]) gmailThreads[th._id].unread = false;
+        });
+      },
+      markThreadsUnread: arr => {
+        if (gmailAuthError) throw new Error(gmailAuthError);
+        (arr || []).forEach(th => {
+          if (gmailThreads && gmailThreads[th._id]) gmailThreads[th._id].unread = true;
+        });
+      }
+    },
     Session: {
       getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' })
     },
@@ -521,12 +548,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.4-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.5-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.4.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.5.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1066,7 +1093,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.4.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.5.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1202,7 +1229,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.4.0');
+  assert.strictEqual(ping.version, '6.5.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1390,7 +1417,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.4-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.5-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1609,6 +1636,179 @@ test('v6.4.0: login brute-force rate limiting locks out after 10 wrong password 
   const blocked = post({ action: 'login', username: 'owner', password: 'StrongPass99' });
   assert.strictEqual(blocked.ok, false);
   assert.strictEqual(blocked.rate_limited, true);
+});
+
+test('v6.5.0: capture_clinic replace:true updates split BRIEF_LOG table, clears fields, preserves doc_url, and syncs Weekly Doc row', () => {
+  const master = syntheticMaster();
+  const weekly = syntheticWeekly();
+  const env = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: weekly },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'tok-edit' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // Edit 2026-12-04 which lives in the SECOND split BRIEF_LOG table (must NOT duplicate!)
+  const splitRes = post({
+    token: 'tok-edit',
+    action: 'capture_clinic',
+    replace: true,
+    date: '2026-12-04',
+    am_work: 'OPD Fammed',
+    am_volume: '42',
+    pm_work: 'Telemed',
+    pm_volume: '12',
+    overtime: '',
+    ot_volume: '',
+    home_ward: 'N',
+    palliative: 'N',
+    issue: '',
+    action_note: '',
+    link_proj: 'EDU-001',
+    sync: false
+  });
+  assert.strictEqual(splitRes.ok, true);
+  assert.strictEqual(splitRes.mode, 'updated', 'must match row in second split BRIEF_LOG table');
+  assert.strictEqual(splitRes.weekly_updated, false, '2026-12-04 is not in W50 weekly doc');
+  const briefTbls = master.body.content.filter(el => el.table && el.table.tableRows[0].tableCells.length === 13);
+  assert.strictEqual(briefTbls.length, 2);
+  const totalBriefRows = (briefTbls[0].table.tableRows.length - 1) + (briefTbls[1].table.tableRows.length - 1);
+  assert.strictEqual(totalBriefRows, 5, 'must not append duplicate row');
+  const row1204 = briefTbls[1].table.tableRows[2].tableCells.map(c => c.content[0].paragraph.elements.map(e => e.textRun.content).join('').trim());
+  assert.strictEqual(row1204[2], '42');
+  assert.strictEqual(row1204[4], '12');
+  assert.strictEqual(row1204[5], 'ไม่มี', 'cleared overtime must become ไม่มี');
+  assert.strictEqual(row1204[9], '-', 'cleared issue must become -');
+  assert.strictEqual(row1204[10], '-', 'cleared action must become -');
+  assert.ok(briefTbls[1].table.tableRows[2].tableCells[12].content[0].paragraph.elements[0].textRun.textStyle.link.url.includes('W49DOC'), 'doc_url hyperlink must be preserved when omitted');
+
+  // Edit 2026-12-11 which IS in the W50 weekly doc -> must update weekly row & recalculate total + OT round-trip
+  const wkEdit = post({
+    token: 'tok-edit',
+    action: 'capture_clinic',
+    replace: true,
+    date: '2026-12-11',
+    am_work: 'รพ.สต.บ้านสวน',
+    am_volume: '20',
+    pm_work: 'คลินิกเบาหวาน',
+    pm_volume: '15',
+    overtime: 'เวรนอกเวลา',
+    ot_volume: '7',
+    home_ward: 'Y',
+    palliative: 'N',
+    issue: 'ยาหมด',
+    action_note: 'เบิกเพิ่มแล้ว',
+    link_proj: 'HA-001',
+    sync: true
+  });
+  assert.strictEqual(wkEdit.ok, true);
+  assert.strictEqual(wkEdit.weekly_updated, true, 'must update matching row in latest Weekly Doc');
+  const out = decodePut(env.calls.puts[0]);
+  const wFri = out.weekly_living_schedule.find(r => r.date === '2026-12-11');
+  assert.ok(wFri, 'weekly schedule must contain 2026-12-11');
+  assert.strictEqual(wFri.am_volume, '20');
+  assert.strictEqual(wFri.pm_volume, '15');
+  assert.strictEqual(wFri.ot_volume, '7', 'OT volume must round-trip cleanly via formatted overtime cell');
+  assert.strictEqual(wFri.total, '42', 'total must equal 20 + 15 + 7');
+  assert.strictEqual(wFri.home_ward, 'Y');
+  assert.strictEqual(wFri.palliative, 'N');
+  assert.ok(wFri.issue_action.includes('ยาหมด') && wFri.issue_action.includes('เบิกเพิ่มแล้ว'));
+});
+
+test('v6.5.0: capture_project replace:true clears resolved blocker and preserves doc_url', () => {
+  const master = syntheticMaster();
+  const projTbl = master.body.content.find(el => el.table && el.table.tableRows[0].tableCells.length === 11);
+  // Seed an existing blocker on HA-001
+  projTbl.table.tableRows[1].tableCells[5].content = [para('รอ IT อนุมัติ\n')];
+  const env = makeEnv({
+    docs: { [MASTER_ID]: master, [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'tok-proj' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  const res = post({
+    token: 'tok-proj',
+    action: 'capture_project',
+    replace: true,
+    proj_id: 'HA-001',
+    name: 'SAR HA 2027',
+    domain: 'quality',
+    phase: 'in-progress',
+    stakeholder: 'ทีมคุณภาพ',
+    blocker: '',
+    next_action: 'ส่งเอกสารฉบับสุดท้าย',
+    due: '',
+    impact: 'high',
+    sync: false
+  });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.mode, 'updated');
+  const rowCells = projTbl.table.tableRows[1].tableCells.map(c => c.content[0].paragraph.elements.map(e => e.textRun.content).join('').trim());
+  assert.strictEqual(rowCells[1], 'SAR HA 2027');
+  assert.strictEqual(rowCells[3], 'in-progress');
+  assert.strictEqual(rowCells[5], '-', 'cleared blocker must overwrite existing blocker with -');
+  assert.strictEqual(rowCells[6], 'ส่งเอกสารฉบับสุดท้าย');
+  assert.strictEqual(rowCells[7], '-', 'cleared due must become -');
+  assert.ok(projTbl.table.tableRows[1].tableCells[10].content[0].paragraph.elements[0].textRun.textStyle.link.url.includes('/SAR/'), 'doc_url hyperlink must be preserved');
+});
+
+test('v6.5.0: gmail_sync_read handles mark_read, mark_unread, pull, missing IDs, permission fallback, and authorizeGmailSync', () => {
+  const threads = {
+    t1: { unread: true },
+    t2: { unread: true },
+    t3: { unread: false }
+  };
+  const env = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    props: { CAPTURE_TOKEN: 'tok-gm' },
+    gmailThreads: threads
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // authorizeGmailSync()
+  const authRes = env.sandbox.authorizeGmailSync();
+  assert.strictEqual(authRes.ok, true);
+  assert.strictEqual(authRes.inbox_unread, 2);
+
+  // pull initial state
+  const p1 = post({ token: 'tok-gm', action: 'gmail_sync_read', mode: 'pull', thread_ids: ['t1', 't2', 't3', '-', 'missing-id'] });
+  assert.strictEqual(p1.ok, true);
+  assert.strictEqual(p1.gmail_synced, true);
+  assert.deepStrictEqual(p1.read_ids, ['t3']);
+  assert.deepStrictEqual(p1.unread_ids, ['t1', 't2']);
+  assert.strictEqual(p1.missing, 1);
+
+  // mark_read batch
+  const mr = post({ token: 'tok-gm', action: 'gmail_sync_read', mode: 'mark_read', thread_ids: ['t1', 't2', 't2', 'missing-id'] });
+  assert.strictEqual(mr.ok, true);
+  assert.strictEqual(mr.gmail_synced, true);
+  assert.strictEqual(mr.requested, 3, 'deduplicated');
+  assert.strictEqual(mr.updated, 2);
+  assert.strictEqual(mr.missing, 1);
+  assert.strictEqual(threads.t1.unread, false);
+  assert.strictEqual(threads.t2.unread, false);
+
+  // mark_unread single
+  const mu = post({ token: 'tok-gm', action: 'gmail_sync_read', mode: 'mark_unread', thread_ids: ['t1'] });
+  assert.strictEqual(mu.ok, true);
+  assert.strictEqual(mu.updated, 1);
+  assert.strictEqual(threads.t1.unread, true);
+
+  // Permission error graceful fallback
+  const envNoAuth = makeEnv({
+    docs: {},
+    base: syntheticBase(),
+    props: { CAPTURE_TOKEN: 'tok-gm' },
+    gmailAuthError: 'You do not have permission to call GmailApp.getThreadById. Required permissions: https://mail.google.com/'
+  });
+  const na = JSON.parse(envNoAuth.sandbox.doPost({ postData: { contents: JSON.stringify({ token: 'tok-gm', action: 'gmail_sync_read', mode: 'mark_read', thread_ids: ['t1'] }) } }).body);
+  assert.strictEqual(na.ok, true);
+  assert.strictEqual(na.gmail_synced, false);
+  assert.strictEqual(na.needs_gmail_auth, true);
 });
 
 if (process.env.FIXTURE_DIR) {

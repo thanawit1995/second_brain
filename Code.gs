@@ -26,8 +26,8 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.4.0';
-const SCHEMA_VERSION = '6.4-Private-PWA';
+const SYNC_VERSION = '6.5.0';
+const SCHEMA_VERSION = '6.5-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
@@ -194,6 +194,17 @@ function setupPrivateMode() {
   Logger.log('สถานะการลบไฟล์ Public GitHub: ' + JSON.stringify(ghDelete));
   Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version → Execute as: Me / Who has access: Anyone แล้วเข้าสู่ระบบในแอปเพื่อตั้ง Username / Password');
   return { ok: true, token: tok, sync: syncRes, github_cleanup: ghDelete };
+}
+
+/** อนุมัติสิทธิ์เชื่อมต่อ Gmail (1-click): กด Run ใน Apps Script Editor 1 ครั้งเพื่อซิงก์สถานะอ่านแล้วกับ Gmail */
+function authorizeGmailSync() {
+  if (typeof GmailApp === 'undefined') {
+    throw new Error('GmailApp ไม่พร้อมใช้งานในสภาพแวดล้อมนี้');
+  }
+  const unread = GmailApp.getInboxUnreadCount();
+  Logger.log('✅ เชื่อมต่อสิทธิ์ Gmail สำเร็จ (Inbox ยังไม่อ่าน ' + unread + ' ฉบับ)');
+  Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version เพื่อเปิดใช้การซิงก์สถานะอ่านแล้วจากในแอป');
+  return { ok: true, inbox_unread: unread };
 }
 
 function sha256B64_(text) {
@@ -2601,8 +2612,9 @@ function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function findEditableTableByHeaders_(body, requiredHeaders) {
+function findAllEditableTablesByHeaders_(body, requiredHeaders) {
   const tables = body.getTables();
+  const out = [];
   for (let i = 0; i < tables.length; i++) {
     const tbl = tables[i];
     if (tbl.getNumRows() < 1) continue;
@@ -2614,9 +2626,238 @@ function findEditableTableByHeaders_(body, requiredHeaders) {
     const ok = requiredHeaders.every(function (req) {
       return hdrs.indexOf(req.toLowerCase()) !== -1;
     });
-    if (ok) return { table: tbl, headers: hdrs };
+    if (ok) out.push({ table: tbl, headers: hdrs });
   }
-  return null;
+  return out;
+}
+
+function findEditableTableByHeaders_(body, requiredHeaders) {
+  const found = findAllEditableTablesByHeaders_(body, requiredHeaders);
+  return found.length ? found[0] : null;
+}
+
+function formatWeeklyOvertimeCell_(otWork, otVol) {
+  const w = String(otWork == null ? '' : otWork).trim();
+  const otNum = Number(String(otVol == null ? '' : otVol).replace(/,/g, ''));
+  const hasNum = isFinite(otNum) && otNum > 0;
+  if (hasNum) {
+    if (!isNonEmptyVal_(w) || w === 'ไม่มี') return 'OT (' + otNum + ' ราย)';
+    if (/\d+\s*(?:ราย|เคส)/.test(w)) return w;
+    return w + ' (' + otNum + ' ราย)';
+  }
+  return (isNonEmptyVal_(w) && w !== 'ไม่มี') ? w : 'ไม่มี';
+}
+
+function parseWeeklyOtNum_(cellText) {
+  const otText = String(cellText == null ? '' : cellText).trim();
+  if (!otText || otText === 'ไม่มี' || otText === '-') return 0;
+  const unitMatch = otText.match(/(\d+)\s*(?:ราย|เคส)/);
+  if (unitMatch) return Number(unitMatch[1]) || 0;
+  const withoutTimes = otText.replace(/\b\d{1,2}[:.]\d{2}(?:\s*[-–—]\s*\d{1,2}[:.]\d{2})?/g, ' ');
+  const bareNum = withoutTimes.match(/\b(\d+)\b/);
+  return bareNum ? (Number(bareNum[1]) || 0) : 0;
+}
+
+function updateWeeklyDocRow_(dateStr, rowMap, replaceMode) {
+  const weeklyFile = getLatestWeeklyFile_();
+  if (!weeklyFile) return { updated: false, reason: 'no_weekly_file' };
+  const doc = DocumentApp.openById(weeklyFile.getId());
+  const tables = doc.getBody().getTables();
+  if (!tables || !tables.length) return { updated: false, reason: 'no_table' };
+
+  let target = null;
+  let headerTexts = [];
+  for (let i = 0; i < tables.length; i++) {
+    const tbl = tables[i];
+    if (tbl.getNumRows() < 2) continue;
+    const hdrRow = tbl.getRow(0);
+    const texts = [];
+    for (let c = 0; c < hdrRow.getNumCells(); c++) {
+      texts.push(String(hdrRow.getCell(c).getText() || ''));
+    }
+    const joined = texts.join(' ').toLowerCase();
+    if (joined.indexOf('วัน') !== -1 || joined.indexOf('ภาระงาน') !== -1 ||
+        joined.indexOf('am_vol') !== -1 || joined.indexOf('am_work') !== -1) {
+      target = tbl;
+      headerTexts = texts;
+      break;
+    }
+  }
+  if (!target) {
+    target = tables[0];
+    if (target.getNumRows() < 2) return { updated: false, reason: 'no_rows' };
+    const hdrRow = target.getRow(0);
+    for (let c = 0; c < hdrRow.getNumCells(); c++) {
+      headerTexts.push(String(hdrRow.getCell(c).getText() || ''));
+    }
+  }
+
+  const col = mapWeeklyColumns_(headerTexts);
+  let matchRow = null;
+  for (let r = 1; r < target.getNumRows(); r++) {
+    const row = target.getRow(r);
+    if (col.day >= row.getNumCells()) continue;
+    const dayText = String(row.getCell(col.day).getText() || '');
+    const m = dayText.match(/(\d{4}-\d{2}-\d{2})/);
+    const iso = m ? normalizeIsoDate_(m[1], null, 'weekly_match') : normalizeIsoDate_(dayText, null, 'weekly_match');
+    if (iso === dateStr) { matchRow = row; break; }
+  }
+  if (!matchRow) return { updated: false, reason: 'date_not_in_week' };
+
+  const numCells = matchRow.getNumCells();
+  const readCell = function (idx) { return (idx >= 0 && idx < numCells) ? String(matchRow.getCell(idx).getText() || '').trim() : ''; };
+  const writeCell = function (idx, val) { if (idx >= 0 && idx < numCells) matchRow.getCell(idx).setText(String(val == null ? '' : val)); };
+  const parseNum = function (v) {
+    const n = Number(String(v == null ? '' : v).replace(/,/g, '').replace(/[^\d.\-]/g, ''));
+    return isFinite(n) && n > 0 ? n : 0;
+  };
+
+  let amWork, pmWork, amVolRaw, pmVolRaw, otWork, otVolRaw, hw, pal, issueNote;
+  if (replaceMode) {
+    amWork = isNonEmptyVal_(rowMap.am_work) ? rowMap.am_work : '-';
+    pmWork = isNonEmptyVal_(rowMap.pm_work) ? rowMap.pm_work : '-';
+    amVolRaw = isNonEmptyVal_(rowMap.am_volume) ? rowMap.am_volume : '-';
+    pmVolRaw = isNonEmptyVal_(rowMap.pm_volume) ? rowMap.pm_volume : '-';
+    otWork = isNonEmptyVal_(rowMap.overtime) ? rowMap.overtime : 'ไม่มี';
+    otVolRaw = isNonEmptyVal_(rowMap.ot_volume) ? rowMap.ot_volume : '-';
+    hw = normalizeYesNo_(rowMap.home_ward, 'N');
+    pal = normalizeYesNo_(rowMap.palliative, 'N');
+    const parts = [rowMap.issue, rowMap.action].filter(isNonEmptyVal_);
+    issueNote = parts.length ? parts.join(' • ') : '-';
+  } else {
+    amWork = isNonEmptyVal_(rowMap.am_work) ? rowMap.am_work : (readCell(col.am_work) || '-');
+    pmWork = isNonEmptyVal_(rowMap.pm_work) ? rowMap.pm_work : (readCell(col.pm_work) || '-');
+    amVolRaw = isNonEmptyVal_(rowMap.am_volume) ? rowMap.am_volume : (readCell(col.am_vol) || '-');
+    pmVolRaw = isNonEmptyVal_(rowMap.pm_volume) ? rowMap.pm_volume : (readCell(col.pm_vol) || '-');
+    const existingOtCell = readCell(col.overtime);
+    otWork = isNonEmptyVal_(rowMap.overtime) ? rowMap.overtime : existingOtCell;
+    otVolRaw = isNonEmptyVal_(rowMap.ot_volume) ? rowMap.ot_volume : String(parseWeeklyOtNum_(existingOtCell) || '-');
+    const curHwPal = readCell(col.hw_pal).split('/').map(function (s) { return s.trim(); });
+    hw = isNonEmptyVal_(rowMap.home_ward) ? normalizeYesNo_(rowMap.home_ward, 'N') : normalizeYesNo_(curHwPal[0], 'N');
+    pal = isNonEmptyVal_(rowMap.palliative) ? normalizeYesNo_(rowMap.palliative, 'N') : normalizeYesNo_(curHwPal[1], 'N');
+    const parts = [rowMap.issue, rowMap.action].filter(isNonEmptyVal_);
+    issueNote = parts.length ? parts.join(' • ') : (readCell(col.issue) || '-');
+  }
+
+  const totalNum = parseNum(amVolRaw) + parseNum(pmVolRaw) + parseNum(otVolRaw);
+  const otCellText = formatWeeklyOvertimeCell_(otWork, otVolRaw);
+
+  writeCell(col.am_work, amWork);
+  writeCell(col.am_vol, amVolRaw);
+  writeCell(col.pm_work, pmWork);
+  writeCell(col.pm_vol, pmVolRaw);
+  writeCell(col.overtime, otCellText);
+  writeCell(col.total, totalNum > 0 ? String(totalNum) : '-');
+  if (col.hw_pal >= 0) writeCell(col.hw_pal, hw + ' / ' + pal);
+  writeCell(col.issue, issueNote);
+
+  doc.saveAndClose();
+  return { updated: true, doc_id: weeklyFile.getId() };
+}
+
+function handleGmailSyncRead_(body) {
+  const rawMode = String((body && body.mode) || 'mark_read').trim();
+  const mode = (rawMode === 'mark_read' || rawMode === 'mark_unread' || rawMode === 'pull') ? rawMode : 'mark_read';
+  const rawIds = Array.isArray(body && body.thread_ids) ? body.thread_ids : [];
+  const seen = {};
+  const ids = [];
+  for (let i = 0; i < rawIds.length && ids.length < 100; i++) {
+    const tid = String(rawIds[i] == null ? '' : rawIds[i]).trim();
+    if (!tid || tid === '-' || seen[tid]) continue;
+    seen[tid] = true;
+    ids.push(tid);
+  }
+
+  if (typeof GmailApp === 'undefined') {
+    return {
+      ok: true,
+      action: 'gmail_sync_read',
+      mode: mode,
+      gmail_synced: false,
+      needs_gmail_auth: true,
+      message: 'GmailApp ไม่พร้อมใช้งาน'
+    };
+  }
+
+  const isAuthErr = function (err) {
+    return /permission|authorization|scope|auth|denied|not have permission/i.test(String(err && err.message || err));
+  };
+
+  try {
+    if (mode === 'pull') {
+      const readIds = [];
+      const unreadIds = [];
+      let missing = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const tid = ids[i];
+        let th = null;
+        try {
+          th = GmailApp.getThreadById(tid);
+        } catch (err) {
+          if (isAuthErr(err)) throw err;
+          th = null;
+        }
+        if (!th) { missing++; continue; }
+        if (th.isUnread()) unreadIds.push(tid);
+        else readIds.push(tid);
+      }
+      return {
+        ok: true,
+        action: 'gmail_sync_read',
+        mode: 'pull',
+        gmail_synced: true,
+        read_ids: readIds,
+        unread_ids: unreadIds,
+        missing: missing
+      };
+    }
+
+    const threads = [];
+    let missing = 0;
+    for (let i = 0; i < ids.length; i++) {
+      const tid = ids[i];
+      let th = null;
+      try {
+        th = GmailApp.getThreadById(tid);
+      } catch (err) {
+        if (isAuthErr(err)) throw err;
+        th = null;
+      }
+      if (!th) { missing++; continue; }
+      threads.push(th);
+    }
+    if (threads.length) {
+      if (mode === 'mark_unread') GmailApp.markThreadsUnread(threads);
+      else GmailApp.markThreadsRead(threads);
+    }
+    return {
+      ok: true,
+      action: 'gmail_sync_read',
+      mode: mode,
+      gmail_synced: true,
+      requested: ids.length,
+      updated: threads.length,
+      missing: missing
+    };
+  } catch (err) {
+    if (isAuthErr(err)) {
+      return {
+        ok: true,
+        action: 'gmail_sync_read',
+        mode: mode,
+        gmail_synced: false,
+        needs_gmail_auth: true,
+        message: String(err && err.message || err)
+      };
+    }
+    return {
+      ok: false,
+      action: 'gmail_sync_read',
+      mode: mode,
+      gmail_synced: false,
+      error: String(err && err.message || err)
+    };
+  }
 }
 
 function appendExactRow_(tbl, values) {
@@ -2716,7 +2957,7 @@ function saveStoredMarks_(props, marks) {
 
 /**
  * Web App POST endpoint (รองรับ Content-Type: text/plain เพื่อเลี่ยง CORS preflight จาก GitHub Pages)
- * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks
+ * Actions: login | logout | set_credentials | ping | get_data | capture_note | capture_clinic | capture_project | refresh_prices | sync_marks | gmail_sync_read
  */
 function doPost(e) {
   let body;
@@ -2854,6 +3095,10 @@ function doPost(e) {
     }
   }
 
+  if (action === 'gmail_sync_read') {
+    return jsonOut_(handleGmailSyncRead_(body));
+  }
+
   if (action === 'get_data') {
     let marks = loadStoredMarks_(props);
     if (body.marks && typeof body.marks === 'object') {
@@ -2961,84 +3206,152 @@ function doPost(e) {
       result = { ok: true, action: 'capture_note', mode: 'appended', row: rowMap };
     } else if (action === 'capture_clinic') {
       const dateStr = normalizeIsoDate_(body.date || todayIso, null, 'capture_clinic.date') || todayIso;
+      const replaceMode = Boolean(body.replace);
       const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
-      const found = findEditableTableByHeaders_(doc.getBody(), ['date', 'am_work']);
-      if (!found) return jsonOut_({ ok: false, error: 'ไม่พบตาราง BRIEF_LOG ใน 00_MASTER_LOG_DB' });
+      const tables = findAllEditableTablesByHeaders_(doc.getBody(), ['date', 'am_work']);
+      if (!tables.length) return jsonOut_({ ok: false, error: 'ไม่พบตาราง BRIEF_LOG ใน 00_MASTER_LOG_DB' });
 
-      const rowMap = {
+      const hasVolInput = function (v) { return v !== undefined && v !== null && String(v).trim() !== ''; };
+      const cleanStr = function (v) { return String(v == null ? '' : v).trim(); };
+
+      const rowMap = replaceMode ? {
         date: dateStr,
-        am_work: String(body.am_work || '').trim(),
-        am_volume: body.am_volume !== undefined && String(body.am_volume).trim() !== '' ? normalizeVolume_(body.am_volume, '') : '',
-        pm_work: String(body.pm_work || '').trim(),
-        pm_volume: body.pm_volume !== undefined && String(body.pm_volume).trim() !== '' ? normalizeVolume_(body.pm_volume, '') : '',
-        overtime: String(body.overtime || '').trim(),
-        ot_volume: body.ot_volume !== undefined && String(body.ot_volume).trim() !== '' ? normalizeVolume_(body.ot_volume, '') : '',
+        am_work: cleanStr(body.am_work) || '-',
+        am_volume: hasVolInput(body.am_volume) ? normalizeVolume_(body.am_volume, '-') : '-',
+        pm_work: cleanStr(body.pm_work) || '-',
+        pm_volume: hasVolInput(body.pm_volume) ? normalizeVolume_(body.pm_volume, '-') : '-',
+        overtime: cleanStr(body.overtime) || 'ไม่มี',
+        ot_volume: hasVolInput(body.ot_volume) ? normalizeVolume_(body.ot_volume, '-') : '-',
+        home_ward: normalizeYesNo_(body.home_ward, 'N'),
+        palliative: normalizeYesNo_(body.palliative, 'N'),
+        issue: cleanStr(body.issue) || '-',
+        action: cleanStr(body.action_note !== undefined ? body.action_note : body.action_text) || '-',
+        link_proj: cleanStr(body.link_proj) || '-'
+      } : {
+        date: dateStr,
+        am_work: cleanStr(body.am_work),
+        am_volume: hasVolInput(body.am_volume) ? normalizeVolume_(body.am_volume, '') : '',
+        pm_work: cleanStr(body.pm_work),
+        pm_volume: hasVolInput(body.pm_volume) ? normalizeVolume_(body.pm_volume, '') : '',
+        overtime: cleanStr(body.overtime),
+        ot_volume: hasVolInput(body.ot_volume) ? normalizeVolume_(body.ot_volume, '') : '',
         home_ward: body.home_ward ? normalizeYesNo_(body.home_ward, 'N') : '',
         palliative: body.palliative ? normalizeYesNo_(body.palliative, 'N') : '',
-        issue: String(body.issue || '').trim(),
-        action: String(body.action_note || body.action_text || '').trim(),
-        link_proj: String(body.link_proj || '').trim(),
-        doc_url: String(body.doc_url || '').trim()
+        issue: cleanStr(body.issue),
+        action: cleanStr(body.action_note || body.action_text),
+        link_proj: cleanStr(body.link_proj)
       };
-
-      const dateCol = found.headers.indexOf('date');
-      let matchRow = null;
-      for (let r = 1; r < found.table.getNumRows(); r++) {
-        const cellDate = normalizeIsoDate_(found.table.getRow(r).getCell(dateCol).getText(), null, 'match');
-        if (cellDate === dateStr) { matchRow = found.table.getRow(r); break; }
+      if (body.doc_url !== undefined && isNonEmptyVal_(body.doc_url)) {
+        rowMap.doc_url = cleanStr(body.doc_url);
       }
+
+      let matchTbl = null;
+      let matchRow = null;
+      for (let tIdx = 0; tIdx < tables.length; tIdx++) {
+        const tblObj = tables[tIdx];
+        const dateCol = tblObj.headers.indexOf('date');
+        for (let r = 1; r < tblObj.table.getNumRows(); r++) {
+          const cellDate = normalizeIsoDate_(tblObj.table.getRow(r).getCell(dateCol).getText(), null, 'match');
+          if (cellDate === dateStr) {
+            matchTbl = tblObj;
+            matchRow = tblObj.table.getRow(r);
+            break;
+          }
+        }
+        if (matchRow) break;
+      }
+
       let mode = 'appended';
       if (matchRow) {
-        setRowCellsMerge_(matchRow, found.headers, rowMap, true);
+        setRowCellsMerge_(matchRow, matchTbl.headers, rowMap, !replaceMode);
         mode = 'updated';
       } else {
-        const vals = found.headers.map(function (h) {
+        const targetTbl = tables[tables.length - 1];
+        const vals = targetTbl.headers.map(function (h) {
           if (h === 'home_ward' || h === 'palliative') return rowMap[h] || 'N';
           return isNonEmptyVal_(rowMap[h]) ? rowMap[h] : '-';
         });
-        appendExactRow_(found.table, vals);
+        appendExactRow_(targetTbl.table, vals);
       }
       doc.saveAndClose();
+
+      let weeklyUpdated = false;
+      try {
+        const wkRes = updateWeeklyDocRow_(dateStr, rowMap, replaceMode);
+        weeklyUpdated = Boolean(wkRes && wkRes.updated);
+      } catch (wkErr) {
+        Logger.log('หมายเหตุ: อัปเดตไฟล์ Weekly Doc ไม่สำเร็จ (' + String(wkErr && wkErr.message || wkErr) + ')');
+      }
+
       shouldSync = body.sync !== false;
-      result = { ok: true, action: 'capture_clinic', mode: mode, date: dateStr, row: rowMap };
+      result = { ok: true, action: 'capture_clinic', mode: mode, date: dateStr, weekly_updated: weeklyUpdated, row: rowMap };
     } else if (action === 'capture_project') {
       const projId = String(body.proj_id || '').trim().toUpperCase();
       if (!projId) return jsonOut_({ ok: false, error: 'กรุณาระบุรหัสโครงการ (proj_id)' });
+      const replaceMode = Boolean(body.replace);
       const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
-      const found = findEditableTableByHeaders_(doc.getBody(), ['proj_id', 'name']);
-      if (!found) return jsonOut_({ ok: false, error: 'ไม่พบตาราง PROJECT_BOARD ใน 00_MASTER_LOG_DB' });
+      const tables = findAllEditableTablesByHeaders_(doc.getBody(), ['proj_id', 'name']);
+      if (!tables.length) return jsonOut_({ ok: false, error: 'ไม่พบตาราง PROJECT_BOARD ใน 00_MASTER_LOG_DB' });
 
-      const rowMap = {
+      const cleanStr = function (v) { return String(v == null ? '' : v).trim(); };
+      const rawPhase = cleanStr(body.phase).toLowerCase();
+      const rawDue = cleanStr(body.due);
+
+      const rowMap = replaceMode ? {
         proj_id: projId,
-        name: String(body.name || '').trim(),
-        domain: String(body.domain || '').trim(),
-        phase: String(body.phase || '').trim().toLowerCase(),
-        stakeholder: String(body.stakeholder || '').trim(),
-        blocker: String(body.blocker || '').trim(),
-        next_action: String(body.next_action || '').trim(),
-        due: body.due ? normalizeIsoDate_(body.due, null, 'due') : '',
+        name: cleanStr(body.name) || '-',
+        domain: cleanStr(body.domain) || '-',
+        phase: rawPhase || 'planning',
+        stakeholder: cleanStr(body.stakeholder) || '-',
+        blocker: cleanStr(body.blocker) || '-',
+        next_action: cleanStr(body.next_action) || '-',
+        due: rawDue && rawDue !== '-' ? (normalizeIsoDate_(rawDue, null, 'due') || '-') : '-',
         last_update: todayIso,
-        impact: String(body.impact || '').trim().toLowerCase(),
-        doc_url: String(body.doc_url || '').trim()
+        impact: cleanStr(body.impact).toLowerCase() || '-'
+      } : {
+        proj_id: projId,
+        name: cleanStr(body.name),
+        domain: cleanStr(body.domain),
+        phase: rawPhase,
+        stakeholder: cleanStr(body.stakeholder),
+        blocker: cleanStr(body.blocker),
+        next_action: cleanStr(body.next_action),
+        due: rawDue ? normalizeIsoDate_(rawDue, null, 'due') : '',
+        last_update: todayIso,
+        impact: cleanStr(body.impact).toLowerCase()
       };
-
-      const idCol = found.headers.indexOf('proj_id');
-      let matchRow = null;
-      for (let r = 1; r < found.table.getNumRows(); r++) {
-        const cellId = String(found.table.getRow(r).getCell(idCol).getText() || '').trim().toUpperCase();
-        if (cellId === projId) { matchRow = found.table.getRow(r); break; }
+      if (body.doc_url !== undefined && isNonEmptyVal_(body.doc_url)) {
+        rowMap.doc_url = cleanStr(body.doc_url);
       }
+
+      let matchTbl = null;
+      let matchRow = null;
+      for (let tIdx = 0; tIdx < tables.length; tIdx++) {
+        const tblObj = tables[tIdx];
+        const idCol = tblObj.headers.indexOf('proj_id');
+        for (let r = 1; r < tblObj.table.getNumRows(); r++) {
+          const cellId = String(tblObj.table.getRow(r).getCell(idCol).getText() || '').trim().toUpperCase();
+          if (cellId === projId) {
+            matchTbl = tblObj;
+            matchRow = tblObj.table.getRow(r);
+            break;
+          }
+        }
+        if (matchRow) break;
+      }
+
       let mode = 'appended';
       if (matchRow) {
-        setRowCellsMerge_(matchRow, found.headers, rowMap, true);
+        setRowCellsMerge_(matchRow, matchTbl.headers, rowMap, !replaceMode);
         mode = 'updated';
       } else {
-        const vals = found.headers.map(function (h) {
+        const targetTbl = tables[tables.length - 1];
+        const vals = targetTbl.headers.map(function (h) {
           if (h === 'phase') return rowMap[h] || 'planning';
           if (h === 'last_update') return todayIso;
           return isNonEmptyVal_(rowMap[h]) ? rowMap[h] : '-';
         });
-        appendExactRow_(found.table, vals);
+        appendExactRow_(targetTbl.table, vals);
       }
       doc.saveAndClose();
       shouldSync = body.sync !== false;

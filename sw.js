@@ -1,4 +1,4 @@
-const CACHE_NAME = 'second-brain-v9.20.1';
+const CACHE_NAME = 'second-brain-v9.21.0';
 const ASSETS = [
   './',
   './index.html',
