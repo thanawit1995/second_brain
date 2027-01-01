@@ -2117,15 +2117,7 @@ function renderSystemList() {
         const pKey = getPinKey('system', p);
         const pinned = isPinned(pKey);
         const docBtn = renderDocLink(p.doc_url, '📄');
-        const quickPhaseBtn = c.key === 'plan'
-          ? `<button type="button" class="quick-phase-btn" data-proj-phase="in-progress" data-proj-id="${esc(p.proj_id)}" title="เริ่มทำ">▶ เริ่มทำ</button>`
-          : (c.key === 'active'
-            ? `<button type="button" class="quick-phase-btn is-done" data-proj-phase="done" data-proj-id="${esc(p.proj_id)}" title="ปิดงาน">✅ เสร็จ</button>`
-            : '');
-        const quickUnblockBtn = hasBlk
-          ? `<button type="button" class="quick-unblock-btn" data-clear-blocker="${esc(p.proj_id)}" title="ปลด Blocker">🔓</button>`
-          : '';
-        return `<div class="kanban-card${pinned ? ' is-pinned' : ''}" data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}">
+        return `<div class="kanban-card is-clickable${pinned ? ' is-pinned' : ''}" data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}" data-card-detail-type="system" data-card-detail-key="${esc(p.proj_id)}">
           <div class="kanban-card-top">
             <div><span class="tag tag-blue">${esc(p.proj_id)}</span> <span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact || '-')}</span></div>
             <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(p.proj_id + ' ' + p.name)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโครงการ'}">${pinned ? '★' : '☆'}</button>
@@ -2134,7 +2126,7 @@ function renderSystemList() {
           <div class="kanban-card-meta">Due: ${esc(p.due || '-')}${renderCountdown(p)}</div>
           ${hasBlk ? `<div class="kanban-card-meta danger-text">⚠️ ${esc(p.blocker)}</div>` : ''}
           ${p.next_action && p.next_action !== '-' ? `<div class="kanban-card-meta">➡️ ${esc(p.next_action)}</div>` : ''}
-          <div class="kanban-card-foot"><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">${quickPhaseBtn}${quickUnblockBtn}${renderBlBtn(p)}</div><div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${docBtn}</div></div>
+          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}<div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button>${docBtn}</div></div>
         </div>`;
       }).join('') || `<div style="font-size:0.74rem;color:var(--muted);text-align:center;padding:12px 4px;">ไม่มีโครงการ</div>`;
       return `<div class="kanban-col">
@@ -2149,24 +2141,11 @@ function renderSystemList() {
   if (mobEl) mobEl.style.display = '';
   if (tableWrap) tableWrap.style.display = '';
 
-  const renderQuickRowBtns = (p, hasBlk, fullLabel) => {
-    const bucket = kanbanBucketOf(p.phase);
-    const phaseBtn = bucket === 'plan'
-      ? `<button type="button" class="quick-phase-btn" data-proj-phase="in-progress" data-proj-id="${esc(p.proj_id)}" title="เริ่มทำ">▶ เริ่มทำ</button>`
-      : (bucket === 'active'
-        ? `<button type="button" class="quick-phase-btn is-done" data-proj-phase="done" data-proj-id="${esc(p.proj_id)}" title="ปิดงาน">✅ เสร็จ</button>`
-        : '');
-    const unblockBtn = hasBlk
-      ? `<button type="button" class="quick-unblock-btn" data-clear-blocker="${esc(p.proj_id)}" title="ปลด Blocker">${fullLabel ? '🔓 ปลด Blocker' : '🔓'}</button>`
-      : '';
-    return phaseBtn + unblockBtn;
-  };
-
   if (!isMobileMode()) {
     renderSortableThead('system', [
       { key: '', label: '⭐' }, { key: 'proj_id', label: 'ID' }, { key: 'name', label: 'ชื่อโครงการ' }, { key: 'domain', label: 'Domain' },
       { key: 'phase', label: 'Phase' }, { key: 'stakeholder', label: 'ผู้เกี่ยวข้อง' }, { key: '', label: 'Blocker' },
-      { key: '', label: 'Next Action' }, { key: 'due', label: 'Due / Impact' }, { key: '', label: 'เชื่อมโยง / เอกสาร' }
+      { key: '', label: 'Next Action' }, { key: 'due', label: 'Due / Impact' }, { key: '', label: 'จัดการ / เอกสาร' }
     ]);
     document.getElementById('system-tbody').innerHTML = filtered.map(p => {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
@@ -2174,7 +2153,7 @@ function renderSystemList() {
       const pinned = isPinned(pKey);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิด');
       const blBtn = renderBlBtn(p);
-      return `<tr data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+      return `<tr data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}" data-card-detail-type="system" data-card-detail-key="${esc(p.proj_id)}" class="is-clickable${pinned ? ' is-pinned' : ''}">
         <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(p.proj_id + ' ' + p.name)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโครงการ'}">${pinned ? '★' : '☆'}</button></td>
         <td><span class="tag tag-blue">${esc(p.proj_id)}</span></td>
         <td><b>${esc(p.name)}</b></td>
@@ -2184,7 +2163,7 @@ function renderSystemList() {
         <td class="${hasBlk ? 'danger-text' : ''}">${esc(hasBlk ? p.blocker : '-')}</td>
         <td>${esc(p.next_action)}</td>
         <td style="white-space:nowrap;">${esc(p.due || '-')}${renderCountdown(p)}<br><span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact)}</span></td>
-        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">${renderQuickRowBtns(p, hasBlk, true)}<button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div></td>
+        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button>${blBtn}${docBtn}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
   } else {
@@ -2194,13 +2173,13 @@ function renderSystemList() {
       const pinned = isPinned(pKey);
       const docBtn = renderDocLink(p.doc_url, '📄 เปิดเอกสาร');
       const blBtn = renderBlBtn(p);
-      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}">
+      return `<div class="m-card is-clickable${pinned ? ' is-pinned' : ''}" data-proj-row="${esc(p.proj_id)}" data-row-key="${esc(pKey)}" data-card-detail-type="system" data-card-detail-key="${esc(p.proj_id)}">
         <div class="m-card-top"><div class="m-card-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}</div><div style="display:flex;gap:5px;align-items:center;flex-shrink:0;"><span class="tag ${phaseTag(p.phase)}">${esc(p.phase)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(p.proj_id + ' ' + p.name)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโครงการ'}">${pinned ? '★' : '☆'}</button></div></div>
         <div class="m-meta"><b>Domain:</b> ${esc(p.domain)} • <b>Impact:</b> ${esc(p.impact)} • <b>Due:</b> ${esc(p.due || '-')}${renderCountdown(p)}</div>
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
         ${hasBlk ? `<div class="m-meta danger-text"><b>⚠️ Blocker:</b> ${esc(p.blocker)}</div>` : ''}
         <div class="m-meta"><b>➡️ Next:</b> ${esc(p.next_action)}</div>
-        <div class="m-actions">${renderQuickRowBtns(p, hasBlk, true)}<button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="system" data-detail-key="${esc(p.proj_id)}">👁️ ดูเต็ม</button>${blBtn}${docBtn}</div>
+        <div class="m-actions"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button>${blBtn}${docBtn}</div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</div>';
   }
@@ -2423,14 +2402,14 @@ function renderStockList() {
     renderSortableThead('stock', [
       { key: '', label: '⭐' }, { key: 'ticker', label: 'Ticker' }, { key: 'market', label: 'ตลาด / กลุ่ม' }, { key: 'verdict', label: 'Verdict / Conv.' },
       { key: 'upside', label: 'ราคา / FV / Upside' }, { key: '', label: 'Entry Zone' }, { key: '', label: 'Thesis, Catalyst & Tags' },
-      { key: 'review_next', label: 'Risk / Review' }, { key: '', label: 'รายละเอียด / เอกสาร' }
+      { key: 'review_next', label: 'Risk / Review' }, { key: '', label: 'เอกสาร' }
     ]);
     document.getElementById('stock-tbody').innerHTML = filtered.map(s => {
       const docBtn = renderDocLink(s.doc_url, '📄 เปิด');
       const due = isReviewDue(s);
       const pKey = getPinKey('stock', s);
       const pinned = isPinned(pKey);
-      return `<tr data-row-key="${esc(pKey)}" class="${pinned ? 'is-pinned' : ''}">
+      return `<tr data-row-key="${esc(pKey)}" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}" class="is-clickable${pinned ? ' is-pinned' : ''}">
         <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></td>
         <td><b>${esc(s.ticker)}</b><br><span style="font-size:0.74rem;color:var(--muted);">${esc(s.name)}</span></td>
         <td><span class="tag tag-blue">${esc(s.market)}</span><br><span style="font-size:0.74rem;">${esc(s.sector)}</span></td>
@@ -2439,7 +2418,7 @@ function renderStockList() {
         <td>${esc(s.entry_zone)}</td>
         <td style="max-width:280px;">${esc(s.thesis_1line)}<br><span style="font-size:0.74rem;color:var(--muted);">⚡ ${esc(s.catalyst)}</span>${renderStockTagsHtml(s, 5)}</td>
         <td style="max-width:220px;"><span class="danger-text" style="font-size:0.75rem;">⚠️ ${esc(s.key_risk)}</span><br><span style="font-size:0.73rem;">Next: ${esc(s.review_next)}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</span></td>
-        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(pKey)}">👁️ ดูเต็ม</button>${docBtn}</div></td>
+        <td>${docBtn || '<span style="color:var(--muted);font-size:0.74rem;">-</span>'}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</td></tr>';
   } else {
@@ -2450,7 +2429,7 @@ function renderStockList() {
       const pKey = getPinKey('stock', s);
       const pinned = isPinned(pKey);
       const liveHtml = renderLivePriceMeta(s);
-      return `<div class="m-card${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}">
+      return `<div class="m-card is-clickable${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}">
         <div class="m-card-top"><div class="m-card-title">${esc(s.ticker)} <span style="font-weight:500;font-size:0.78rem;color:var(--muted);">${esc(s.name)}</span></div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(s.market)}</span><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></div></div>
         ${liveHtml}
         <div class="m-row"><span>ราคาเดิม: <b>${esc(s.price_then)}</b></span><span>Fair Value: <span class="fv-text">${esc(s.fair_value)}</span></span></div>
@@ -2467,7 +2446,7 @@ function renderStockList() {
             <div style="margin-top:4px;"><b>🗓️ Review ถัดไป:</b> ${esc(s.review_next || '-')}${due ? '<span class="overdue-badge">ถึงรอบ</span>' : ''}</div>
           </div></div>
         </div>
-        <div class="m-actions"><button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(pKey)}">👁️ ดูเต็ม &amp; ถาม Gemini</button>${docBtn}</div>
+        ${docBtn ? `<div class="m-actions">${docBtn}</div>` : ''}
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบข้อมูลหุ้น</div>';
   }
@@ -2675,8 +2654,6 @@ async function syncGmailReadStatus(opts = {}) {
     return false;
   }
   _gmailSyncInFlight = true;
-  const syncBtn = document.getElementById('mail-gmail-sync-btn');
-  if (!silent && syncBtn) syncBtn.disabled = true;
   try {
     const res = await postToCaptureEndpoint({ action: 'gmail_sync_read', mode: 'pull', thread_ids: threadIds });
     _lastGmailPullAt = Date.now();
@@ -2724,7 +2701,6 @@ async function syncGmailReadStatus(opts = {}) {
     return false;
   } finally {
     _gmailSyncInFlight = false;
-    if (syncBtn) syncBtn.disabled = false;
   }
 }
 
@@ -3329,7 +3305,7 @@ function renderToday() {
           <div class="action-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}${overdue ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
           <div class="action-meta">${blocked ? `<span class="danger-text">⚠️ ${esc(p.blocker)}</span> • ` : ''}Due: ${esc(p.due || '-')} • ${esc(p.phase || '-')}</div>
         </div>
-        <div class="action-acts">${blocked ? `<button type="button" class="quick-unblock-btn" data-clear-blocker="${esc(p.proj_id)}" title="ปลด Blocker">🔓</button>` : ''}<button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
+        <div class="action-acts"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
       </div>`).join('')}</div>
     </div>`);
   }
@@ -3356,14 +3332,14 @@ function renderToday() {
           ? `${formatLivePrice(s.price_live, s.price_live_currency)} <span class="live-pill ${v.isStale ? 'is-stale' : 'is-live'}">${v.isStale ? 'STALE' : 'LIVE'}</span>`
           : esc(s.price_then || '-');
         const upLabel = v.upsidePct !== null ? ` • FV ${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}%` : '';
-        return `<div class="action-row">
+        const pKey = getPinKey('stock', s);
+        return `<div class="action-row is-clickable" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}">
           <div class="action-body">
             <div class="action-title">${esc(s.ticker)} <span class="tag tag-blue">${esc(s.market)}</span> <span class="val-pill is-entry">🎯 ${v.entryStatus === 'below' ? 'ต่ำกว่า Entry' : 'In Entry'}</span></div>
             <div class="action-meta">${v.isLive ? 'ราคาล่าสุด' : 'ราคาเดิม'}: ${pxLabel}${upLabel} • Entry: ${esc(s.entry_zone || '-')}</div>
           </div>
           <div class="action-acts">
-            <button type="button" class="btn-sm" data-detail-type="stock" data-detail-key="${esc(getPinKey('stock', s))}">👁️</button>
-            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(getPinKey('stock', s))}">เปิด</button>
+            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(pKey)}">เปิด</button>
           </div>
         </div>`;
       }).join('')}</div>
@@ -3784,6 +3760,19 @@ function initDelegation() {
         }
       }, delayMs);
       showToast(`🚀 กรองโครงการ ${pid} ในแท็บระบบ`, 2200);
+      return;
+    }
+    const cardDetailEl = e.target.closest('[data-card-detail-type]');
+    if (cardDetailEl) {
+      if (swipeDragActive) return;
+      if (e.target.closest('a, button, input, select, textarea, label, summary, [data-acc-target]')) return;
+      const sel = window.getSelection ? window.getSelection().toString().trim() : '';
+      if (sel) return;
+      openDetailDialog(
+        cardDetailEl.getAttribute('data-card-detail-type'),
+        cardDetailEl.getAttribute('data-card-detail-key') || ''
+      );
+      return;
     }
   });
 
@@ -3885,6 +3874,9 @@ async function syncData(silent) {
       renderSyncStatus();
     }
     if (!silent) {
+      if (navigator.onLine && !_gmailSyncAuthMissing && validMailThreadIds(findMailList()).length > 0) {
+        syncGmailReadStatus({ silent: true });
+      }
       cheerMascot(false);
       const nextUpdated = DB?.metadata?.last_updated || '-';
       const { hoursOld } = formatSyncAge(parseBangkokDate(nextUpdated));

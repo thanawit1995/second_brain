@@ -346,6 +346,25 @@ function openEditProjectDialog(projId = '') {
   document.getElementById('edit-proj-blocker').value = existing ? cleanEditableVal(existing.blocker) : '';
   document.getElementById('edit-proj-next').value = existing ? cleanEditableVal(existing.next_action) : '';
 
+  const qRow = document.getElementById('edit-proj-quick-row');
+  const qStart = document.getElementById('edit-proj-quick-start');
+  const qDone = document.getElementById('edit-proj-quick-done');
+  const qUnblock = document.getElementById('edit-proj-quick-unblock');
+  if (qRow) {
+    if (!existing) {
+      qRow.classList.add('is-hidden');
+    } else {
+      const bucket = typeof kanbanBucketOf === 'function' ? kanbanBucketOf(existing.phase) : 'plan';
+      const hasBlk = !isEmptyPlaceholder(existing.blocker);
+      const showStart = bucket === 'plan';
+      const showDone = bucket !== 'done';
+      if (qStart) qStart.classList.toggle('is-hidden', !showStart);
+      if (qDone) qDone.classList.toggle('is-hidden', !showDone);
+      if (qUnblock) qUnblock.classList.toggle('is-hidden', !hasBlk);
+      qRow.classList.toggle('is-hidden', !showStart && !showDone && !hasBlk);
+    }
+  }
+
   populateEditDatalists();
   renderEditQueue();
   setEditStatus('', '');
@@ -355,6 +374,22 @@ function openEditProjectDialog(projId = '') {
     const target = existing ? document.getElementById('edit-proj-next') : idEl;
     if (target) target.focus();
   }, 80);
+}
+
+function quickEditProjectAction(kind) {
+  if (kind === 'start') {
+    const ph = document.getElementById('edit-proj-phase');
+    if (ph) ph.value = 'in-progress';
+  } else if (kind === 'done') {
+    const ph = document.getElementById('edit-proj-phase');
+    if (ph) ph.value = 'done';
+  } else if (kind === 'unblock') {
+    const bl = document.getElementById('edit-proj-blocker');
+    if (bl) bl.value = '';
+  } else {
+    return;
+  }
+  submitDirectEdit('system');
 }
 
 function format3x3Raw(item) {

@@ -13,7 +13,7 @@
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="styles.css?v=9.22.0">
+<link rel="stylesheet" href="styles.css?v=9.22.1">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -505,7 +505,6 @@
                 <span class="filter-count" id="mail-count" aria-live="polite">0 รายการ</span>
                 <button type="button" class="btn-sm read-all" id="mail-read-all-btn" onclick="markAllVisibleMailsRead()" title="ทำเครื่องหมายอ่านแล้วทั้งหมดที่แสดงอยู่และซิงก์กับ Gmail">✓ อ่านทั้งหมด</button>
                 <button type="button" class="btn-sm" id="mail-hide-read-btn" aria-pressed="false" onclick="toggleMailHideRead()" title="ซ่อนอีเมลที่ทำเครื่องหมายอ่านแล้ว">👁️ ซ่อนที่อ่านแล้ว</button>
-                <button type="button" class="btn-sm" id="mail-gmail-sync-btn" onclick="syncGmailReadStatus({ silent: false })" title="ดึงสถานะอ่านแล้วจาก Gmail">🔄 ซิงก์ Gmail</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="mail-filter-btn" aria-expanded="false" aria-controls="mail-filter-drawer" onclick="toggleFilterDrawer('mail')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm gmail" id="mail-open-gmail-btn" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-gmail-inbox="1">✉️ เปิด Gmail</a>
               </div>
@@ -639,7 +638,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.22.0 • Private Workspace</span>
+        <span>Second Brain v9.22.1 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -758,6 +757,12 @@
     </form>
 
     <form id="edit-pane-system" class="cap-form is-hidden" novalidate>
+      <div class="edit-quick-row is-hidden" id="edit-proj-quick-row">
+        <span class="edit-quick-lbl">⚡ ทางลัด:</span>
+        <button type="button" class="btn-sm quick-phase-btn is-hidden" id="edit-proj-quick-start" onclick="quickEditProjectAction('start')">▶ เริ่มทำ</button>
+        <button type="button" class="btn-sm quick-phase-btn is-done is-hidden" id="edit-proj-quick-done" onclick="quickEditProjectAction('done')">✅ เสร็จแล้ว</button>
+        <button type="button" class="btn-sm quick-unblock-btn is-hidden" id="edit-proj-quick-unblock" onclick="quickEditProjectAction('unblock')">🔓 ปลด Blocker</button>
+      </div>
       <div class="cap-row-2">
         <label class="cap-field"><span>รหัสโครงการ *</span><input type="text" id="edit-proj-id" placeholder="เช่น HA-001"></label>
         <label class="cap-field"><span>Phase</span>
@@ -941,8 +946,8 @@
   </div>
 </dialog>
 
-<script src="js/core.js?v=9.22.0"></script>
-<script src="js/auth-edit.js?v=9.22.0"></script>
-<script src="js/views.js?v=9.22.0"></script>
+<script src="js/core.js?v=9.22.1"></script>
+<script src="js/auth-edit.js?v=9.22.1"></script>
+<script src="js/views.js?v=9.22.1"></script>
 </body>
 </html>

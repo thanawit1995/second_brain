@@ -3891,3 +3891,34 @@
     outline: 2px solid var(--primary);
     outline-offset: 1px;
   }
+  .edit-quick-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 11px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+  }
+  .edit-quick-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .kanban-card.is-clickable,
+  .m-card.is-clickable,
+  .action-row.is-clickable,
+  tr.is-clickable {
+    cursor: pointer;
+  }
+  .kanban-card.is-clickable:hover,
+  .m-card.is-clickable:hover,
+  .action-row.is-clickable:hover {
+    border-color: rgba(14, 165, 233, 0.42);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+  tr.is-clickable:hover > td {
+    background: rgba(14, 165, 233, 0.06);
+  }
