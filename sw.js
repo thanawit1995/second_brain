@@ -1,11 +1,11 @@
-const CACHE_NAME = 'second-brain-v9.23.1';
+const CACHE_NAME = 'second-brain-v9.24.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9.23.1',
-  './js/core.js?v=9.23.1',
-  './js/auth-edit.js?v=9.23.1',
-  './js/views.js?v=9.23.1',
+  './styles.css?v=9.24.0',
+  './js/core.js?v=9.24.0',
+  './js/auth-edit.js?v=9.24.0',
+  './js/views.js?v=9.24.0',
   './manifest.json',
   './assets/sky.webp',
   './assets/sky.jpg',
@@ -57,10 +57,14 @@ self.addEventListener('fetch', event => {
     || url.pathname.endsWith('.html')
     || url.pathname.endsWith('.css')
     || url.pathname.endsWith('.js');
+  const hasShareParams = url.searchParams.has('share_title')
+    || url.searchParams.has('share_text')
+    || url.searchParams.has('share_url')
+    || url.searchParams.has('quick_capture');
   if (isCodeOrDoc) {
     event.respondWith(
       fetch(event.request).then(res => {
-        if (res && res.status === 200) {
+        if (res && res.status === 200 && !hasShareParams) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
         }

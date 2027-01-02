@@ -13,7 +13,7 @@
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="styles.css?v=9.23.1">
+<link rel="stylesheet" href="styles.css?v=9.24.0">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -66,14 +66,20 @@
     </form>
 
     <form id="auth-pin-form" class="auth-form is-hidden" novalidate>
-      <div class="auth-field">
-        <label for="auth-pin-input">รหัส PIN ปลดล็อกเครื่องนี้</label>
-        <div class="auth-input-wrap">
-          <input type="password" id="auth-pin-input" name="app_pin" inputmode="numeric" autocomplete="current-password" enterkeyhint="done" required placeholder="กรอกรหัส PIN 4–8 หลัก">
-          <button type="button" class="auth-eye-btn" aria-label="แสดงหรือซ่อน PIN" onclick="toggleAuthPassword('auth-pin-input', this)">👁️</button>
-        </div>
+      <div class="auth-bio-wrap is-hidden" id="auth-bio-wrap">
+        <button type="button" class="btn-sm primary auth-submit auth-bio-btn" id="auth-bio-btn" onclick="unlockWithBiometric()">👆 ปลดล็อกด้วยสแกนนิ้ว / Face ID</button>
       </div>
-      <button type="submit" class="btn-sm primary auth-submit">🔓 ปลดล็อกแอป</button>
+      <div class="auth-bio-sep is-hidden" id="auth-bio-sep"><span>หรือใช้รหัส PIN</span></div>
+      <div id="auth-pin-fields">
+        <div class="auth-field">
+          <label for="auth-pin-input">รหัส PIN ปลดล็อกเครื่องนี้</label>
+          <div class="auth-input-wrap">
+            <input type="password" id="auth-pin-input" name="app_pin" inputmode="numeric" autocomplete="current-password" enterkeyhint="done" required placeholder="กรอกรหัส PIN 4–8 หลัก">
+            <button type="button" class="auth-eye-btn" aria-label="แสดงหรือซ่อน PIN" onclick="toggleAuthPassword('auth-pin-input', this)">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-sm primary auth-submit" style="margin-top:8px;">🔓 ปลดล็อกด้วย PIN</button>
+      </div>
       <button type="button" class="btn-sm danger auth-submit" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
     </form>
 
@@ -130,13 +136,13 @@
         </div>
       </div>
       <nav class="side-nav" aria-label="เมนูหลัก">
-        <button type="button" class="side-btn active" data-tab="today" aria-current="page"><span>☀️ Today</span><span class="count" id="scnt-today">0</span></button>
-        <button type="button" class="side-btn" data-tab="clinic"><span>🏥 Clinic</span><span class="count" id="scnt-clinic">0</span></button>
-        <button type="button" class="side-btn" data-tab="system"><span>🚀 System</span><span class="count" id="scnt-system">0</span></button>
-        <button type="button" class="side-btn" data-tab="stock"><span>📈 Stock</span><span class="count" id="scnt-stock">0</span></button>
-        <button type="button" class="side-btn" data-tab="mail"><span>📧 Mail</span><span class="count" id="scnt-mail">0</span></button>
-        <button type="button" class="side-btn" data-tab="watchlist"><span>🔭 Watchlist</span><span class="count" id="scnt-watchlist">0</span></button>
-        <button type="button" class="side-btn" data-tab="note"><span>📥 Notes</span><span class="count" id="scnt-note">0</span></button>
+        <button type="button" class="side-btn active" data-tab="today" aria-current="page" title="Today (กด 1, Alt+1 หรือ Ctrl+1)"><span>☀️ Today</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">1</kbd><span class="count" id="scnt-today">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="clinic" title="Clinic (กด 2, Alt+2 หรือ Ctrl+2)"><span>🏥 Clinic</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">2</kbd><span class="count" id="scnt-clinic">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="system" title="System (กด 3, Alt+3 หรือ Ctrl+3)"><span>🚀 System</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">3</kbd><span class="count" id="scnt-system">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="stock" title="Stock (กด 4, Alt+4 หรือ Ctrl+4)"><span>📈 Stock</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">4</kbd><span class="count" id="scnt-stock">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="mail" title="Mail (กด 5, Alt+5 หรือ Ctrl+5)"><span>📧 Mail</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">5</kbd><span class="count" id="scnt-mail">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="watchlist" title="Watchlist (กด 6, Alt+6 หรือ Ctrl+6)"><span>🔭 Watchlist</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">6</kbd><span class="count" id="scnt-watchlist">0</span></span></button>
+        <button type="button" class="side-btn" data-tab="note" title="Notes (กด 7, Alt+7 หรือ Ctrl+7)"><span>📥 Notes</span><span class="side-btn-meta"><kbd class="side-kbd" aria-hidden="true">7</kbd><span class="count" id="scnt-note">0</span></span></button>
       </nav>
     </div>
     <div class="sb-footer-art" aria-hidden="true">
@@ -212,10 +218,9 @@
                   <span class="mp-search-left"><span aria-hidden="true">🔍</span><span>ค้นหาทุกแท็บ / คำสั่ง...</span></span>
                   <kbd class="cmd-kbd">Ctrl K</kbd>
                 </button>
-                <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
-                <div class="mp-group">
-                  <div class="mp-group-label">การซิงก์</div>
-                  <div class="mp-grid">
+                <div class="mp-sync-card">
+                  <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
+                  <div class="mp-grid mp-sync-actions">
                     <button type="button" class="btn-sm primary mp-btn" id="sync-btn" onclick="syncData(false);closeMascotPopup();"><span class="spin-icon" aria-hidden="true">🔄</span> ซิงก์ตอนนี้</button>
                     <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSyncDialog();">📋 รายละเอียด</button>
                   </div>
@@ -227,6 +232,10 @@
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">ทางลัดด่วน</div>
                   <div class="mp-links-grid">
+                    <button type="button" class="mp-link-tile teal" onclick="closeMascotPopup();openEditNoteDialog();" title="จดโน้ตด่วนเข้า Inbox">
+                      <span class="mp-link-ico" aria-hidden="true">📝</span>
+                      <span class="mp-link-lbl">จดโน้ต</span>
+                    </button>
                     <a class="mp-link-tile sky is-hidden" id="mp-link-weekly" href="#" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="โฟลเดอร์ Weekly Work" aria-label="โฟลเดอร์ Weekly Work">
                       <span class="mp-link-ico" aria-hidden="true">📅</span>
                       <span class="mp-link-lbl">Weekly</span>
@@ -243,14 +252,14 @@
                 </div>
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">ความเป็นส่วนตัว &amp; การแสดงผล</div>
-                  <div class="mp-grid">
-                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSettingsDialog();">🛡️ ความเป็นส่วนตัว</button>
+                  <div class="mp-grid mp-pref-grid">
+                    <button type="button" class="btn-sm mp-btn" aria-label="ความเป็นส่วนตัวและตั้งค่า" title="ความเป็นส่วนตัว &amp; ตั้งค่า" onclick="closeMascotPopup();openSettingsDialog();">🛡️ ตั้งค่า</button>
                     <button type="button" class="btn-sm theme-btn mp-btn" id="theme-btn" aria-label="สลับโหมดสว่างหรือมืด" onclick="toggleTheme()">
                       <span class="theme-to-dark" aria-hidden="true">🌙 โหมดมืด</span>
                       <span class="theme-to-light" aria-hidden="true">☀️ โหมดสว่าง</span>
                     </button>
                     <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();">🔒 ล็อกแอป</button>
-                    <button type="button" class="btn-sm danger mp-btn" onclick="closeMascotPopup();logoutAndWipeDevice({ allDevices: false });">🚪 ออกจากระบบ</button>
+                    <button type="button" class="btn-sm danger mp-btn mp-logout" onclick="closeMascotPopup();logoutAndWipeDevice({ allDevices: false });">🚪 ออกจากระบบ</button>
                   </div>
                 </div>
               </div>
@@ -589,7 +598,10 @@
                 <h2 class="card-title">✨ ทบทวนความรู้ประจำวัน (Daily Rediscovery)</h2>
                 <div class="card-sub" id="note-redisc-sub">สุ่มจากคลังโน้ตเพื่อกลับมาทบทวนประจำวัน</div>
               </div>
-              <button type="button" class="btn-sm" onclick="shuffleDailyNotes()">🎲 สุ่มใหม่</button>
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="btn-sm is-hidden" id="note-redisc-reset-btn" onclick="clearAllRediscoverySnoozes()" title="นำโน้ตที่ซ่อนไว้กลับมาสุ่มใหม่">↺ ที่ซ่อน (<span id="note-redisc-snoozed-cnt">0</span>)</button>
+                <button type="button" class="btn-sm" onclick="shuffleDailyNotes()">🎲 สุ่มใหม่</button>
+              </div>
             </div>
             <div class="rediscovery-grid" id="note-rediscovery-body"></div>
           </div>
@@ -598,6 +610,7 @@
               <h2 class="card-title">📥 คลังโน้ต &amp; ความรู้ (Drive + Notion)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="note-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm primary" onclick="openEditNoteDialog()">➕ จดโน้ต</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="note-filter-btn" aria-expanded="false" aria-controls="note-filter-drawer" onclick="toggleFilterDrawer('note')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary is-hidden" id="note-drive-link" href="#" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
               </div>
@@ -643,7 +656,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.23.1 • Private Workspace</span>
+        <span>Second Brain v9.24.0 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -832,8 +845,35 @@
       </div>
     </form>
 
+    <form id="edit-pane-note" class="cap-form is-hidden" novalidate>
+      <label class="cap-field"><span>ชื่อเรื่อง / ชื่อไฟล์</span><input type="text" id="edit-note-title" placeholder="เช่น แนวทางดูแลเบาหวาน 2027"></label>
+      <label class="cap-field"><span>ลิงก์ (URL)</span><input type="url" id="edit-note-url" autocomplete="url" spellcheck="false" autocapitalize="none" placeholder="https://... (เว้นว่างได้)"></label>
+      <label class="cap-field"><span>สรุป / ประเด็นสำคัญ / แท็ก</span><textarea id="edit-note-topic" rows="3" placeholder="จดประเด็นสำคัญหรือคำค้นที่อยากเก็บไว้"></textarea></label>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>แหล่งที่มา</span>
+          <select id="edit-note-origin">
+            <option value="quick">จดด่วน</option>
+            <option value="share">แชร์จากมือถือ</option>
+            <option value="web">เว็บ / บทความ</option>
+            <option value="clinical">คลินิก / เวชปฏิบัติ</option>
+            <option value="book">หนังสือ / คอร์ส</option>
+            <option value="meeting">ประชุม / อบรม</option>
+            <option value="youtube">YouTube / วิดีโอ</option>
+          </select>
+        </label>
+        <label class="cap-field"><span>ปลายทาง / โปรเจกต์</span><input type="text" id="edit-note-links-to" list="edit-note-dest-datalist" placeholder="เช่น MED, HA-001"></label>
+      </div>
+      <label class="cap-field"><span>วันที่บันทึก</span><input type="date" id="edit-note-captured"></label>
+      <p class="cap-hint">💡 บันทึกเข้า <code>04_Inbox-Notes</code> (สถานะ <code>N</code> รอจัดหมวด) และซิงก์ลง 00_MASTER_LOG_DB</p>
+      <div class="cap-actions">
+        <button type="submit" class="btn-sm primary" id="edit-note-save-btn">💾 บันทึก &amp; ซิงก์</button>
+        <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
+      </div>
+    </form>
+
     <datalist id="edit-proj-datalist"></datalist>
     <datalist id="edit-domain-datalist"></datalist>
+    <datalist id="edit-note-dest-datalist"></datalist>
   </div>
 </dialog>
 
@@ -863,8 +903,15 @@
     </div>
 
     <details class="priv-box settings-conn-details" id="settings-conn-details">
-      <summary>⚙️ ตัวเลือกเสริม (PIN เครื่อง &amp; Token ขั้นสูง)</summary>
-      <div class="priv-row" style="margin-top:6px;">
+      <summary>⚙️ ตัวเลือกเสริม (สแกนนิ้ว / PIN เครื่อง &amp; Token ขั้นสูง)</summary>
+      <div class="priv-row" id="priv-bio-row" style="margin-top:6px;">
+        <span id="priv-bio-status">สแกนนิ้ว / Face ID: กำลังตรวจสอบ...</span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="btn-sm" id="priv-bio-setup-btn" onclick="registerBiometricUnlock()">👆 เปิดใช้สแกนนิ้ว</button>
+          <button type="button" class="btn-sm is-hidden" id="priv-bio-remove-btn" onclick="removeBiometricUnlock()">ปิดใช้งาน</button>
+        </div>
+      </div>
+      <div class="priv-row">
         <span id="priv-pin-status">PIN เครื่องนี้: ยังไม่ได้ตั้ง</span>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button type="button" class="btn-sm" onclick="promptSetLocalPin()">🔑 ตั้ง / เปลี่ยน PIN</button>
@@ -888,13 +935,14 @@
       </div>
     </details>
 
-    <div class="cap-sep"></div>
-    <div id="marks-sync-status" style="font-size:0.72rem;color:var(--muted);">ซิงก์ติ๊กถูก &amp; หมุดข้ามเครื่องอัตโนมัติ</div>
-    <div class="cap-actions">
-      <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ ซิงก์ติ๊กถูกตอนนี้</button>
-      <button type="button" class="btn-sm" id="check-update-btn" onclick="checkAppUpdate({ silent: false })">⬆️ เช็กอัปเดตแอป</button>
-      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
-      <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: true })">🚫 ออกทุกเครื่อง</button>
+    <div class="priv-box settings-footer-box">
+      <div id="marks-sync-status" class="settings-sync-note">ซิงก์ติ๊กถูก &amp; หมุดข้ามเครื่องอัตโนมัติ</div>
+      <div class="settings-action-grid">
+        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ ซิงก์ติ๊กถูก</button>
+        <button type="button" class="btn-sm" id="check-update-btn" onclick="checkAppUpdate({ silent: false })">⬆️ เช็กอัปเดต</button>
+        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
+        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: true })">🚫 ออกทุกเครื่อง</button>
+      </div>
     </div>
   </div>
 </dialog>
@@ -951,8 +999,8 @@
   </div>
 </dialog>
 
-<script src="js/core.js?v=9.23.1"></script>
-<script src="js/auth-edit.js?v=9.23.1"></script>
-<script src="js/views.js?v=9.23.1"></script>
+<script src="js/core.js?v=9.24.0"></script>
+<script src="js/auth-edit.js?v=9.24.0"></script>
+<script src="js/views.js?v=9.24.0"></script>
 </body>
 </html>

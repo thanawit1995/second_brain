@@ -55,6 +55,22 @@
       "description": "สืบค้นคลังโน้ตและเอกสารทั้งหมด",
       "url": "./index.html#note",
       "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "📝 จดโน้ตด่วน",
+      "short_name": "จดโน้ต",
+      "description": "เปิดฟอร์มจดโน้ตด่วนเข้า 04_Inbox-Notes",
+      "url": "./index.html?quick_capture=note#note",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
 }

@@ -10,7 +10,7 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.23.1';
+const APP_VERSION = '9.24.0';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
@@ -18,13 +18,17 @@ const SB_PIN_DEL_KEY = 'sb_pin_del_v1';
 const SB_MARKS_DIRTY_KEY = 'sb_marks_dirty_v1';
 const SB_NOTION_CACHE_KEY = 'sb_notion_index_cache_v1';
 const SB_LOCAL_PIN_KEY = 'sb_local_pin_v1';
+const SB_BIOMETRIC_KEY = 'sb_biometric_cred_v1';
 const SB_PIN_UNLOCKED_KEY = 'sb_pin_unlocked_v1';
 const SB_AUTOLOCK_MIN_KEY = 'sb_autolock_min_v1';
 const SB_SYS_VIEW_KEY = 'sb_sys_view_v1';
 const SB_MAIL_HIDE_READ_KEY = 'sb_mail_hide_read_v1';
 const MEDICAL_SPECIALTY_ORDER = ['FAMMED', 'MED', 'Surgery', 'PED', 'OB/GYN', 'REHAB', 'PSYCHIATRIC', 'ER', 'Ortho', 'Investigation', 'Forensics'];
 const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
+const REDISC_SNOOZE_MS = 30 * 24 * 3600 * 1000;
 const MARKS_MAX_TOMBSTONES = 300;
+let _bioAbortController = null;
+let _bioSupportCached = null;
 let doneMap = {};
 let doneDelMap = {};
 let pinMap = {};
@@ -683,6 +687,87 @@ function togglePin(key, label) {
   ensureTabRendered(activeTab);
   scheduleIdleTabPrewarm();
   showToast(next ? `⭐ ปักหมุดแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : 'ถอนหมุดเรียบร้อย', 2000);
+}
+
+function getRediscDoneKey(noteOrKey) {
+  if (!noteOrKey) return '';
+  if (typeof noteOrKey === 'string') {
+    return noteOrKey.startsWith('redisc:') ? noteOrKey : 'redisc:' + noteOrKey;
+  }
+  const pk = noteOrKey.pinKey || getPinKey('note', noteOrKey);
+  return pk ? (pk.startsWith('redisc:') ? pk : 'redisc:' + pk) : '';
+}
+
+function isNoteSnoozed(noteOrKey, now = Date.now()) {
+  const rKey = getRediscDoneKey(noteOrKey);
+  if (!rKey) return false;
+  const ts = Number(doneMap[rKey] || 0);
+  return ts > 0 && (now - ts) < REDISC_SNOOZE_MS;
+}
+
+function getSnoozedRediscCount(notes, now = Date.now()) {
+  if (Array.isArray(notes) && notes.length) {
+    return notes.reduce((c, n) => c + (isNoteSnoozed(n, now) ? 1 : 0), 0);
+  }
+  return Object.keys(doneMap).reduce((c, k) => {
+    if (!k.startsWith('redisc:')) return c;
+    const ts = Number(doneMap[k] || 0);
+    return c + (ts > 0 && (now - ts) < REDISC_SNOOZE_MS ? 1 : 0);
+  }, 0);
+}
+
+function snoozeRediscoveryNote(pKey, label) {
+  const rKey = getRediscDoneKey(pKey);
+  if (!rKey) return;
+  const now = Date.now();
+  doneMap[rKey] = now;
+  delete doneDelMap[rKey];
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  if (typeof renderNoteRediscovery === 'function') renderNoteRediscovery();
+  const shortLbl = label ? `: ${String(label).slice(0, 26)}` : '';
+  showToast(`✓ ทบทวนแล้ว (ซ่อน 30 วัน)${shortLbl}`, 4200, {
+    label: '↩️ เลิกทำ',
+    onClick: () => undoSnoozeRediscoveryNote(pKey)
+  });
+}
+
+function undoSnoozeRediscoveryNote(pKey) {
+  const rKey = getRediscDoneKey(pKey);
+  if (!rKey) return;
+  delete doneMap[rKey];
+  doneDelMap[rKey] = Date.now();
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  if (typeof renderNoteRediscovery === 'function') renderNoteRediscovery();
+  showToast('↩️ ยกเลิกการซ่อนโน้ตแล้ว', 2000);
+}
+
+async function clearAllRediscoverySnoozes() {
+  const keys = Object.keys(doneMap).filter(k => k.startsWith('redisc:'));
+  if (!keys.length) return;
+  const ok = await openConfirmDialog({
+    title: 'นำโน้ตที่ซ่อนกลับมาทั้งหมด',
+    message: `ต้องการล้างสถานะ "ทบทวนแล้ว" ของโน้ต ${keys.length} รายการ เพื่อให้นำกลับมาสุ่มใน Daily Rediscovery หรือไม่?`,
+    confirmLabel: 'ล้างทั้งหมด',
+    danger: false
+  });
+  if (!ok) return;
+  const now = Date.now();
+  keys.forEach(k => {
+    delete doneMap[k];
+    doneDelMap[k] = now;
+  });
+  marksDirty = true;
+  marksMutSeq++;
+  saveLocalMarks();
+  scheduleAutoMarksSync();
+  if (typeof renderNoteRediscovery === 'function') renderNoteRediscovery();
+  showToast(`↺ นำโน้ต ${keys.length} รายการกลับมาสุ่มใหม่แล้ว`, 2200);
 }
 
 function floatPinned(rows, tab) {

@@ -55,22 +55,81 @@ window.addEventListener('resize', () => {
   });
 });
 
+function resolveDesktopShortcut(e, ctx = {}) {
+  if (!e || !ctx.unlocked) return null;
+  const key = String(e.key || '');
+  const code = String(e.code || '');
+  const hasCtrlOrMeta = Boolean(e.ctrlKey || e.metaKey);
+  const hasAlt = Boolean(e.altKey);
+  const hasShift = Boolean(e.shiftKey);
+
+  // Ctrl+K / Cmd+K (works on EN & Thai layouts via e.code === 'KeyK')
+  if (hasCtrlOrMeta && !hasAlt && (code === 'KeyK' || key.toLowerCase() === 'k')) {
+    return { type: 'cmd_toggle' };
+  }
+
+  // Bare '/' opens command palette
+  if (key === '/' && !hasCtrlOrMeta && !hasAlt && !ctx.isEditable && !ctx.anyDialogOpen) {
+    return { type: 'cmd_open' };
+  }
+
+  if (ctx.anyDialogOpen) return null;
+
+  // Tab switching via Digit1..Digit7 (EN & Thai Kedmanee layouts via e.code)
+  const cm = code.match(/^Digit([1-7])$/);
+  const km = !cm ? key.match(/^([1-7])$/) : null;
+  const digit = cm ? Number(cm[1]) : (km ? Number(km[1]) : 0);
+  if (digit >= 1 && digit <= TAB_ORDER.length && !hasShift) {
+    const isAltTab = hasAlt && !hasCtrlOrMeta;
+    const isCtrlTab = hasCtrlOrMeta && !hasAlt;
+    const isBareTab = !hasCtrlOrMeta && !hasAlt && !ctx.isEditable;
+    if (isAltTab || isCtrlTab || isBareTab) {
+      return { type: 'tab', tab: TAB_ORDER[digit - 1] };
+    }
+  }
+
+  // Alt+N: Quick Capture Note
+  if (hasAlt && !hasCtrlOrMeta && !hasShift && (code === 'KeyN' || key.toLowerCase() === 'n')) {
+    return { type: 'quick_note' };
+  }
+
+  // Alt+R: Sync Now
+  if (hasAlt && !hasCtrlOrMeta && !hasShift && (code === 'KeyR' || key.toLowerCase() === 'r')) {
+    return { type: 'sync_now' };
+  }
+
+  return null;
+}
+
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault();
-    const cmdDlg = document.getElementById('cmd-dialog');
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target && e.target.isContentEditable);
+  const cmdDlg = document.getElementById('cmd-dialog');
+  const anyDialogOpen = Boolean(document.querySelector('dialog[open]'));
+  const act = resolveDesktopShortcut(e, {
+    unlocked: _appUnlocked,
+    isEditable,
+    anyDialogOpen,
+    cmdOpen: Boolean(cmdDlg && cmdDlg.open)
+  });
+  if (!act) return;
+  e.preventDefault();
+  if (act.type === 'cmd_toggle') {
     if (cmdDlg && cmdDlg.open) closeCmdPalette();
     else openCmdPalette();
-    return;
-  }
-  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-    const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
-    const anyDlg = document.querySelector('dialog[open]');
-    if (!isEditable && !anyDlg) {
-      e.preventDefault();
-      openCmdPalette();
-    }
+  } else if (act.type === 'cmd_open') {
+    openCmdPalette();
+  } else if (act.type === 'tab') {
+    closeMascotPopup();
+    closePagePicker();
+    switchTab(act.tab);
+  } else if (act.type === 'quick_note') {
+    closeMascotPopup();
+    closePagePicker();
+    openEditNoteDialog();
+  } else if (act.type === 'sync_now') {
+    closeMascotPopup();
+    syncData(false);
   }
 });
 
@@ -3090,8 +3149,11 @@ function renderNoteRediscovery() {
       : `ชุดสุ่มรอบที่ ${noteRediscoverySeed} (${scopeTxt})`;
   }
 
-  const notionPool = [];
-  const drivePool = [];
+  const nowMs = Date.now();
+  const activeNotion = [];
+  const snoozedNotion = [];
+  const activeDrive = [];
+  const snoozedDrive = [];
   notes.forEach((n, i) => {
     const isNotion = n._src === 'notion';
     const hasTopic = !!(n.topic && String(n.topic).trim() && n.topic !== '-');
@@ -3102,13 +3164,29 @@ function renderNoteRediscovery() {
       ? (n.collection === 'Medical knowledge' ? 'med:' + (n.category || 'General') : 'col:' + (n.collection || 'Notion'))
       : 'drive:' + (n.links_to || 'inbox');
     const u = (hashStr32(`${seedKey}|${n.pinKey || n.title || ''}|${i}`) + 1) / 4294967297;
-    const entry = { n, bucket, score: Math.pow(u, 1 / weight) };
-    if (isNotion) notionPool.push(entry);
-    else drivePool.push(entry);
+    const pKey = n.pinKey || getPinKey('note', n);
+    const rKey = getRediscDoneKey(pKey);
+    const snoozedAt = Number(doneMap[rKey] || 0);
+    const snoozed = snoozedAt > 0 && (nowMs - snoozedAt) < REDISC_SNOOZE_MS;
+    const entry = { n, bucket, score: Math.pow(u, 1 / weight), snoozed, snoozedAt };
+    if (isNotion) (snoozed ? snoozedNotion : activeNotion).push(entry);
+    else (snoozed ? snoozedDrive : activeDrive).push(entry);
   });
 
-  notionPool.sort((a, b) => b.score - a.score);
-  drivePool.sort((a, b) => b.score - a.score);
+  const snoozedCount = snoozedNotion.length + snoozedDrive.length;
+  const resetBtn = document.getElementById('note-redisc-reset-btn');
+  const snoozedCntEl = document.getElementById('note-redisc-snoozed-cnt');
+  if (snoozedCntEl) snoozedCntEl.textContent = String(snoozedCount);
+  if (resetBtn) resetBtn.classList.toggle('is-hidden', snoozedCount === 0);
+
+  if (sub && snoozedCount > 0) {
+    sub.textContent += ` • ซ่อนแล้ว ${snoozedCount}`;
+  }
+
+  activeNotion.sort((a, b) => b.score - a.score);
+  activeDrive.sort((a, b) => b.score - a.score);
+  snoozedNotion.sort((a, b) => a.snoozedAt - b.snoozedAt);
+  snoozedDrive.sort((a, b) => a.snoozedAt - b.snoozedAt);
 
   const pickDistinct = (ranked, count, alreadyPicked) => {
     const out = [];
@@ -3117,7 +3195,7 @@ function renderNoteRediscovery() {
     for (const item of ranked) {
       if (out.length >= count) break;
       if (alreadyPicked.has(item.n) || usedBucket.has(item.bucket)) continue;
-      out.push(item.n);
+      out.push(item);
       alreadyPicked.add(item.n);
       usedBucket.add(item.bucket);
     }
@@ -3125,28 +3203,36 @@ function renderNoteRediscovery() {
       for (const item of ranked) {
         if (out.length >= count) break;
         if (alreadyPicked.has(item.n)) continue;
-        out.push(item.n);
+        out.push(item);
         alreadyPicked.add(item.n);
       }
     }
     return out;
   };
 
-  const notionQuota = drivePool.length > 0 ? 2 : 3;
-  const driveQuota = notionPool.length > 0 ? Math.max(1, 3 - Math.min(notionPool.length, notionQuota)) : 3;
+  const hasAnyActive = activeNotion.length + activeDrive.length > 0;
+  const hasAnyDrive = activeDrive.length + snoozedDrive.length > 0;
+  const hasAnyNotion = activeNotion.length + snoozedNotion.length > 0;
+  const notionQuota = hasAnyDrive ? 2 : 3;
+  const driveQuota = hasAnyNotion ? Math.max(1, 3 - Math.min(activeNotion.length || (hasAnyActive ? 0 : snoozedNotion.length), notionQuota)) : 3;
+
   const pickedSet = new Set();
   const picked = [
-    ...pickDistinct(notionPool, notionQuota, pickedSet),
-    ...pickDistinct(drivePool, driveQuota, pickedSet)
+    ...pickDistinct(activeNotion, notionQuota, pickedSet),
+    ...pickDistinct(activeDrive, driveQuota, pickedSet)
   ];
   if (picked.length < 3) {
-    picked.push(...pickDistinct(notionPool, 3 - picked.length, pickedSet));
+    picked.push(...pickDistinct(activeNotion, 3 - picked.length, pickedSet));
   }
   if (picked.length < 3) {
-    picked.push(...pickDistinct(drivePool, 3 - picked.length, pickedSet));
+    picked.push(...pickDistinct(activeDrive, 3 - picked.length, pickedSet));
+  }
+  if (picked.length < 3) {
+    const snoozedAll = [...snoozedNotion, ...snoozedDrive].sort((a, b) => a.snoozedAt - b.snoozedAt);
+    picked.push(...pickDistinct(snoozedAll, 3 - picked.length, pickedSet));
   }
 
-  body.innerHTML = picked.map(n => {
+  body.innerHTML = picked.map(({ n, snoozed }) => {
     const isNotion = n._src === 'notion';
     const pKey = n.pinKey || getPinKey('note', n);
     const pinned = isPinned(pKey);
@@ -3158,13 +3244,17 @@ function renderNoteRediscovery() {
     const docBtn = openUrl
       ? `<a class="btn-sm${isNotion ? ' primary' : ''}" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${isNotion ? '📓 เปิด' : '📄 เปิด'}</a>`
       : `<button type="button" class="btn-sm" data-jump-tab="note" data-jump-q="${esc(n.title || '')}" data-jump-key="${esc(pKey)}">ดู</button>`;
-    return `<div class="redisc-card${isNotion && openUrl ? ' is-notion' : ''}"${isNotion && openUrl ? ` data-notion-open="${esc(openUrl)}"` : ''}>
+    return `<div class="redisc-card${isNotion && openUrl ? ' is-notion' : ''}${snoozed ? ' is-snoozed' : ''}"${isNotion && openUrl ? ` data-notion-open="${esc(openUrl)}"` : ''}>
       <div class="redisc-top">
         <div style="display:flex;gap:4px;align-items:center;min-width:0;flex-wrap:wrap;">
           ${srcBadge}
           ${catLabel ? `<span class="tag tag-gray">${esc(catLabel)}</span>` : ''}
+          ${snoozed ? `<span class="tag tag-green">✓ ทบทวนแล้ว</span>` : ''}
         </div>
-        <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
+        <div class="redisc-top-acts">
+          <button type="button" class="redisc-done-btn" data-redisc-snooze="${esc(pKey)}" data-redisc-label="${esc(n.title || '')}" title="ทบทวนแล้ว (ซ่อน 30 วัน)" aria-label="ทำเครื่องหมายทบทวนแล้ว ซ่อน 30 วัน">✓</button>
+          <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
+        </div>
       </div>
       <div class="redisc-title">${esc(n.title || 'Note')}</div>
       <div class="redisc-topic">${esc(n.subtitle || n.topic || '-')}</div>
@@ -4033,6 +4123,12 @@ function initDelegation() {
       jumpToItem({ tab: jt, query: jq, rowKey: jk });
       return;
     }
+    const rediscSnoozeBtn = e.target.closest('[data-redisc-snooze]');
+    if (rediscSnoozeBtn) {
+      e.stopPropagation();
+      snoozeRediscoveryNote(rediscSnoozeBtn.getAttribute('data-redisc-snooze') || '', rediscSnoozeBtn.getAttribute('data-redisc-label') || '');
+      return;
+    }
     const doneBtn = e.target.closest('[data-done-key]');
     if (doneBtn) {
       e.stopPropagation();
@@ -4665,7 +4761,7 @@ function initHistoryNavigation() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !_appUnlocked) return;
-    if (hasLocalPin()) {
+    if (hasDeviceLock()) {
       const mins = getAutoLockMinutes();
       if (mins > 0 && Date.now() - _lastActivityAt >= mins * 60 * 1000) {
         try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
@@ -4694,7 +4790,7 @@ function initHistoryNavigation() {
         ensureTabRendered(activeTab);
       }
     }
-    if (e.key === SB_LOCAL_PIN_KEY) {
+    if (e.key === SB_LOCAL_PIN_KEY || e.key === SB_BIOMETRIC_KEY) {
       refreshPrivacySettingsUi();
       applyPrivateMetadataUi();
     }

@@ -136,6 +136,9 @@ function loadFrontendEnv() {
     HTMLDialogElement: { prototype: {} },
     TextEncoder,
     TextDecoder,
+    AbortController,
+    crypto: require('crypto').webcrypto,
+    isSecureContext: true,
     btoa: str => Buffer.from(str, 'binary').toString('base64'),
     atob: b64 => Buffer.from(b64, 'base64').toString('binary'),
     fetch: () => Promise.resolve({ ok: false, status: 500 }),
@@ -555,15 +558,301 @@ test('searchCommandPalette and resolvePinnedItems: include Notion items with sou
   assert.strictEqual(driveHit.badge, 'Drive • lecture');
 });
 
-let failed = 0;
-for (const t of tests) {
-  try {
-    t.fn();
-    console.log('✓ ' + t.name);
-  } catch (e) {
-    failed++;
-    console.error('✗ ' + t.name + '\n    ' + (e && e.stack || e));
+test('Quick Capture Notes & Share Target: extractSharedNoteParams, payload validation, and optimistic prepend', () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+
+  // Explicit share_url + share_title + share_text
+  const s1 = sandbox.extractSharedNoteParams('?share_title=AHA+Guideline&share_text=Check+BP+cutoff&share_url=https%3A%2F%2Fwww.ahajournals.org%2Fbp');
+  assert.strictEqual(s1.fromShare, true);
+  assert.strictEqual(s1.title, 'AHA Guideline');
+  assert.strictEqual(s1.topic, 'Check BP cutoff');
+  assert.strictEqual(s1.url, 'https://www.ahajournals.org/bp');
+  assert.strictEqual(s1.origin, 'share');
+
+  // Android Chrome/YouTube sharing URL inside share_text
+  const s2 = sandbox.extractSharedNoteParams('?share_text=Watch+this+great+talk+https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123');
+  assert.strictEqual(s2.fromShare, true);
+  assert.strictEqual(s2.url, 'https://www.youtube.com/watch?v=abc123');
+  assert.strictEqual(s2.topic, 'Watch this great talk');
+  assert.strictEqual(s2.title, 'Watch this great talk');
+  assert.strictEqual(s2.origin, 'share');
+
+  // URL only derives hostname without www.
+  const s3 = sandbox.extractSharedNoteParams('?share_url=https%3A%2F%2Fwww.uptodate.com%2Fcontents%2Fdm');
+  assert.strictEqual(s3.title, 'uptodate.com');
+  assert.strictEqual(s3.origin, 'share');
+
+  // quick_capture=note shortcut
+  const s4 = sandbox.extractSharedNoteParams('?quick_capture=note');
+  assert.strictEqual(s4.fromShare, false);
+  assert.strictEqual(s4.origin, 'quick');
+
+  // Empty params
+  assert.strictEqual(sandbox.extractSharedNoteParams(''), null);
+  assert.strictEqual(sandbox.extractSharedNoteParams('?tab=note'), null);
+
+  // buildDirectEditPayload('note') validation
+  getEl('edit-note-title').value = '';
+  getEl('edit-note-url').value = '';
+  getEl('edit-note-topic').value = '';
+  getEl('edit-note-origin').value = 'quick';
+  getEl('edit-note-links-to').value = '';
+  getEl('edit-note-captured').value = '2027-01-01';
+  assert.throws(() => sandbox.buildDirectEditPayload('note'), /อย่างน้อย 1 ช่อง/);
+
+  getEl('edit-note-url').value = 'javascript:alert(1)';
+  assert.throws(() => sandbox.buildDirectEditPayload('note'), /http/);
+
+  getEl('edit-note-title').value = 'Diabetes 2027';
+  getEl('edit-note-url').value = 'https://example.org/dm-2027';
+  getEl('edit-note-topic').value = 'HbA1c targets';
+  getEl('edit-note-origin').value = 'share';
+  getEl('edit-note-links-to').value = 'MED';
+  getEl('edit-note-captured').value = '2027-01-02';
+  const payload = sandbox.buildDirectEditPayload('note');
+  assert.strictEqual(payload.action, 'capture_note');
+  assert.strictEqual(payload.source_file, 'Diabetes 2027');
+  assert.strictEqual(payload.doc_url, 'https://example.org/dm-2027');
+  assert.strictEqual(payload.origin, 'share');
+  assert.strictEqual(payload.links_to, 'MED');
+  assert.strictEqual(payload.processed, 'N');
+
+  // applyOptimisticNoteEdit prepends and sets _q
+  vm.runInContext(`DB = normalizeDbClient({ note_inbox: [{ captured: '2026-12-01', source_file: 'Old.pdf', origin: 'drive', topic: 'Old', processed: 'Y', links_to: 'others' }] });`, sandbox);
+  sandbox.applyOptimisticNoteEdit(payload);
+  const firstNote = vm.runInContext('DB.note_inbox[0]', sandbox);
+  assert.strictEqual(firstNote.source_file, 'Diabetes 2027');
+  assert.strictEqual(firstNote.processed, 'N');
+  assert.ok(firstNote._q.includes('hba1c targets'));
+  assert.strictEqual(vm.runInContext('DB.note_inbox.length', sandbox), 2);
+});
+
+test('Daily Rediscovery 30-day snooze: filters active pool, keeps 2+1 balance, backfills oldest, and tombstones undo/clear', async () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  const now = Date.now();
+  const dayMs = 24 * 3600 * 1000;
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      note_inbox: [
+        { captured: '2026-12-01', source_file: 'Drive A', origin: 'notability', topic: 'TA', processed: 'Y', links_to: 'MED' },
+        { captured: '2026-12-02', source_file: 'Drive B', origin: 'notability', topic: 'TB', processed: 'Y', links_to: 'ER' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        { id: 'n1', title: 'Notion 1', collection: 'Medical knowledge', category: 'FAMMED', notion_url: 'https://www.notion.so/n1' },
+        { id: 'n2', title: 'Notion 2', collection: 'Book Tracker', category: 'Focus', notion_url: 'https://www.notion.so/n2' },
+        { id: 'n3', title: 'Notion 3', collection: 'Resource', category: 'Article', notion_url: 'https://www.notion.so/n3' }
+      ]
+    });
+  `, sandbox);
+
+  // Active snooze vs expired (>30 days)
+  sandbox.snoozeRediscoveryNote('note:notion:n1', 'Notion 1');
+  assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now), true);
+  assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now + 31 * dayMs), false);
+  assert.strictEqual(getEl('note-redisc-snoozed-cnt').textContent, '1');
+  assert.strictEqual(getEl('note-redisc-reset-btn').classList.contains('is-hidden'), false);
+  assert.ok(getEl('note-redisc-sub').textContent.includes('ซ่อนแล้ว 1'));
+
+  const html1 = getEl('note-rediscovery-body').innerHTML;
+  assert.ok(!html1.includes('Notion 1'), 'snoozed card must be hidden while active pool has enough cards');
+  assert.strictEqual((html1.match(/tag-notion/g) || []).length, 2);
+  assert.strictEqual((html1.match(/tag-drive/g) || []).length, 1);
+
+  // Snooze ALL remaining cards → oldest-first backfill ensures 3 cards still appear with badge
+  vm.runInContext(`
+    doneMap = {
+      'redisc:note:notion:n1': ${now - 10 * dayMs},
+      'redisc:note:notion:n2': ${now - 5 * dayMs},
+      'redisc:note:notion:n3': ${now - 2 * dayMs},
+      'redisc:note:Drive A|2026-12-01': ${now - 8 * dayMs},
+      'redisc:note:Drive B|2026-12-02': ${now - 1 * dayMs}
+    };
+    renderNoteRediscovery();
+  `, sandbox);
+  const htmlBackfill = getEl('note-rediscovery-body').innerHTML;
+  assert.strictEqual((htmlBackfill.match(/class="redisc-card/g) || []).length, 3);
+  assert.ok(htmlBackfill.includes('Notion 1'), 'oldest snoozed Notion 1 must backfill first');
+  assert.ok(htmlBackfill.includes('Drive A'), 'second oldest Drive A must backfill');
+  assert.ok(htmlBackfill.includes('Notion 2'), 'third oldest Notion 2 must backfill');
+  assert.strictEqual((htmlBackfill.match(/✓ ทบทวนแล้ว/g) || []).length, 3);
+
+  // Undo creates tombstone
+  sandbox.undoSnoozeRediscoveryNote('note:notion:n1');
+  assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now), false);
+  assert.ok(vm.runInContext(`doneDelMap['redisc:note:notion:n1'] > 0`, sandbox));
+
+  // clearAllRediscoverySnoozes tombstones all remaining redisc: keys
+  sandbox.openConfirmDialog = async () => true;
+  await sandbox.clearAllRediscoverySnoozes();
+  assert.strictEqual(sandbox.getSnoozedRediscCount(), 0);
+  assert.strictEqual(getEl('note-redisc-reset-btn').classList.contains('is-hidden'), true);
+  assert.ok(vm.runInContext(`doneDelMap['redisc:note:notion:n2'] > 0`, sandbox));
+});
+
+test('Biometric unlock: hasDeviceLock, derToP1363Signature, and WebCrypto ECDSA P-256 verification', async () => {
+  const { sandbox, localStorage, sessionStorage } = loadFrontendEnv();
+  const nodeCrypto = require('crypto');
+  const subtle = nodeCrypto.webcrypto.subtle;
+
+  // Biometric-only lock state
+  assert.strictEqual(sandbox.hasDeviceLock(), false);
+  assert.strictEqual(sandbox.isPinSessionUnlocked(), true);
+  localStorage.setItem('sb_biometric_cred_v1', JSON.stringify({ id: 'cred-1', rawId: 'cred-1' }));
+  assert.strictEqual(sandbox.hasBiometricLock(), true);
+  assert.strictEqual(sandbox.hasDeviceLock(), true);
+  assert.strictEqual(sandbox.isPinSessionUnlocked(), false);
+  sessionStorage.setItem('sb_pin_unlocked_v1', '1');
+  assert.strictEqual(sandbox.isPinSessionUnlocked(), true);
+
+  // Generate real ECDSA P-256 keypair (Node webcrypto returns IEEE P1363 raw 64-byte sig)
+  const keyPair = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const spkiBuf = await subtle.exportKey('spki', keyPair.publicKey);
+  const spkiB64 = Buffer.from(spkiBuf).toString('base64');
+
+  // Helper to wrap 64-byte IEEE P1363 signature into ASN.1 DER like WebAuthn authenticators produce
+  const p1363ToDer = sig64 => {
+    const encInt = buf => {
+      let i = 0;
+      while (i < buf.length - 1 && buf[i] === 0) i++;
+      let out = buf.subarray(i);
+      if (out[0] & 0x80) out = Buffer.concat([Buffer.from([0x00]), out]);
+      return Buffer.concat([Buffer.from([0x02, out.length]), out]);
+    };
+    const r = encInt(sig64.subarray(0, 32));
+    const s = encInt(sig64.subarray(32, 64));
+    const body = Buffer.concat([r, s]);
+    return Buffer.concat([Buffer.from([0x30, body.length]), body]);
+  };
+
+  const challengeBytes = nodeCrypto.randomBytes(32);
+  const challengeB64Url = sandbox.bytesToB64Url(new Uint8Array(challengeBytes));
+  const origin = 'https://example.github.io';
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: challengeB64Url, origin }));
+  const authData = Buffer.alloc(37);
+  authData[32] = 0x05; // UP | UV
+  const cdHash = Buffer.from(await subtle.digest('SHA-256', clientDataJSON));
+  const signedData = Buffer.concat([authData, cdHash]);
+  const rawSig = Buffer.from(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, signedData));
+  const derSig = p1363ToDer(rawSig);
+
+  // derToP1363Signature round-trip matches exact rawSig
+  const roundTripped = sandbox.derToP1363Signature(new Uint8Array(derSig), 32);
+  assert.strictEqual(Buffer.from(roundTripped).toString('hex'), rawSig.toString('hex'));
+
+  const stored = { id: 'cred-1', rawId: 'cred-1', spki: spkiB64, alg: -7, transports: ['internal'] };
+  const validAssertion = {
+    id: 'cred-1',
+    rawId: Buffer.from('cred-1').buffer,
+    response: {
+      clientDataJSON: clientDataJSON.buffer.slice(clientDataJSON.byteOffset, clientDataJSON.byteOffset + clientDataJSON.byteLength),
+      authenticatorData: authData.buffer.slice(authData.byteOffset, authData.byteOffset + authData.byteLength),
+      signature: derSig.buffer.slice(derSig.byteOffset, derSig.byteOffset + derSig.byteLength)
+    }
+  };
+
+  // Valid assertion passes
+  const okRes = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, stored, origin);
+  assert.strictEqual(okRes.ok, true);
+
+  // Wrong challenge fails
+  const badChal = await sandbox.verifyBiometricAssertion(validAssertion, 'different-challenge', stored, origin);
+  assert.strictEqual(badChal.ok, false);
+
+  // Wrong origin fails
+  const badOrigin = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, stored, 'https://evil.example');
+  assert.strictEqual(badOrigin.ok, false);
+
+  // Wrong credential ID fails
+  const badId = await sandbox.verifyBiometricAssertion(Object.assign({}, validAssertion, { id: 'other-cred' }), challengeB64Url, stored, origin);
+  assert.strictEqual(badId.ok, false);
+
+  // Missing UV flag (UP only = 0x01) fails
+  const noUvAuth = Buffer.from(authData);
+  noUvAuth[32] = 0x01;
+  const noUvAssertion = {
+    id: 'cred-1',
+    response: {
+      clientDataJSON: validAssertion.response.clientDataJSON,
+      authenticatorData: noUvAuth.buffer.slice(noUvAuth.byteOffset, noUvAuth.byteOffset + noUvAuth.byteLength),
+      signature: validAssertion.response.signature
+    }
+  };
+  const noUvRes = await sandbox.verifyBiometricAssertion(noUvAssertion, challengeB64Url, stored, origin);
+  assert.strictEqual(noUvRes.ok, false);
+
+  // Tampered signature fails
+  const badSig = Buffer.from(derSig);
+  badSig[badSig.length - 1] ^= 0xff;
+  const badSigAssertion = {
+    id: 'cred-1',
+    response: {
+      clientDataJSON: validAssertion.response.clientDataJSON,
+      authenticatorData: validAssertion.response.authenticatorData,
+      signature: badSig.buffer.slice(badSig.byteOffset, badSig.byteOffset + badSig.byteLength)
+    }
+  };
+  const badSigRes = await sandbox.verifyBiometricAssertion(badSigAssertion, challengeB64Url, stored, origin);
+  assert.strictEqual(badSigRes.ok, false);
+
+  // Fallback without SPKI still passes when challenge, origin, and UP/UV are valid
+  const fallbackRes = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, { id: 'cred-1', rawId: 'cred-1', spki: '', alg: -7 }, origin);
+  assert.strictEqual(fallbackRes.ok, true);
+});
+
+test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Alt+N/Alt+R, and lock/edit guards', () => {
+  const { sandbox } = loadFrontendEnv();
+  const res = (e, ctx) => {
+    const out = sandbox.resolveDesktopShortcut(e, ctx);
+    return out === null ? null : JSON.parse(JSON.stringify(out));
+  };
+  const openCtx = { unlocked: true, isEditable: false, anyDialogOpen: false, cmdOpen: false };
+  const editCtx = { unlocked: true, isEditable: true, anyDialogOpen: false, cmdOpen: false };
+  const dlgCtx = { unlocked: true, isEditable: false, anyDialogOpen: true, cmdOpen: false };
+  const lockedCtx = { unlocked: false, isEditable: false, anyDialogOpen: false, cmdOpen: false };
+
+  // Locked app ignores all shortcuts
+  assert.strictEqual(res({ code: 'KeyK', key: 'k', ctrlKey: true }, lockedCtx), null);
+  assert.strictEqual(res({ code: 'Digit1', key: '1', altKey: true }, lockedCtx), null);
+  assert.strictEqual(res({ code: 'Digit1', key: '1', ctrlKey: true }, lockedCtx), null);
+  assert.strictEqual(res({ code: 'Digit1', key: '1' }, lockedCtx), null);
+
+  // Ctrl+1..7 & Alt+1..7 map to TAB_ORDER[0..6]
+  const expectedTabs = ['today', 'clinic', 'system', 'stock', 'mail', 'watchlist', 'note'];
+  expectedTabs.forEach((tab, idx) => {
+    const n = idx + 1;
+    assert.deepStrictEqual(res({ code: `Digit${n}`, key: String(n), ctrlKey: true }, openCtx), { type: 'tab', tab });
+    assert.deepStrictEqual(res({ code: `Digit${n}`, key: String(n), altKey: true }, openCtx), { type: 'tab', tab });
+    assert.deepStrictEqual(res({ code: `Digit${n}`, key: String(n) }, openCtx), { type: 'tab', tab });
+  });
+
+  // Thai Kedmanee layout via e.code
+  assert.deepStrictEqual(res({ code: 'Digit3', key: '-', altKey: true }, openCtx), { type: 'tab', tab: 'system' });
+  assert.deepStrictEqual(res({ code: 'KeyK', key: 'า', ctrlKey: true }, openCtx), { type: 'cmd_toggle' });
+  assert.deepStrictEqual(res({ code: 'KeyN', key: 'ื', altKey: true }, openCtx), { type: 'quick_note' });
+  assert.deepStrictEqual(res({ code: 'KeyR', key: 'พ', altKey: true }, openCtx), { type: 'sync_now' });
+
+  // Bare 1-7 ignored while typing, Ctrl+K still works even when editing/dialog open
+  assert.strictEqual(res({ code: 'Digit2', key: '2' }, editCtx), null);
+  assert.strictEqual(res({ code: 'Digit2', key: '2', altKey: true }, dlgCtx), null);
+  assert.deepStrictEqual(res({ code: 'KeyK', key: 'k', ctrlKey: true }, dlgCtx), { type: 'cmd_toggle' });
+  assert.deepStrictEqual(res({ key: '/' }, openCtx), { type: 'cmd_open' });
+  assert.strictEqual(res({ key: '/' }, editCtx), null);
+});
+
+(async () => {
+  let failed = 0;
+  for (const t of tests) {
+    try {
+      await t.fn();
+      console.log('✓ ' + t.name);
+    } catch (e) {
+      failed++;
+      console.error('✗ ' + t.name + '\n    ' + (e && e.stack || e));
+    }
   }
-}
-console.log(`\n${tests.length - failed}/${tests.length} passed`);
-process.exit(failed ? 1 : 0);
+  console.log(`\n${tests.length - failed}/${tests.length} passed`);
+  process.exit(failed ? 1 : 0);
+})();
