@@ -351,6 +351,9 @@
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
   }
+  button, input, select, textarea {
+    font-family: inherit;
+  }
   .bg-stage {
     position: fixed;
     inset: 0;
@@ -4052,7 +4055,8 @@
     font-weight: 800;
     color: var(--text);
   }
-  .edit-3x3-group input {
+  .edit-3x3-group input,
+  .edit-3x3-group textarea {
     width: 100%;
     min-width: 0;
     padding: 6px 10px;
@@ -4063,9 +4067,26 @@
     font-family: inherit;
     font-size: 0.79rem;
   }
-  .edit-3x3-group input:focus {
+  .edit-3x3-group textarea {
+    resize: vertical;
+    min-height: 54px;
+    line-height: 1.48;
+  }
+  .edit-3x3-group input:focus,
+  .edit-3x3-group textarea:focus {
     outline: 2px solid var(--primary);
     outline-offset: 1px;
+  }
+  .today-shift-box.is-clickable {
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .today-shift-box.is-clickable:hover {
+    border-color: var(--primary);
+  }
+  .today-shift-box.is-clickable:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
   .edit-quick-row {
     display: flex;

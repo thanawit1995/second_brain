@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=9.24.1">
+<link rel="stylesheet" href="styles.css?v=9.24.2">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -338,7 +338,7 @@
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="empty-3x3-note" id="w3x3-empty-badge" style="display:none;">ยังไม่มีรายการสรุปปิดสัปดาห์</span>
-                <button type="button" class="btn-sm" id="edit-3x3-btn" onclick="openEdit3x3Dialog()">✏️ แก้ไข 3x3</button>
+                <button type="button" class="btn-sm" id="edit-3x3-btn" onclick="openEdit3x3Dialog()">✏️ แก้ไข Next Actions</button>
               </div>
             </div>
             <div class="grid-3x3" id="weekly-3x3-body"></div>
@@ -659,7 +659,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.24.1 • Private Workspace</span>
+        <span>Second Brain v9.24.2 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -824,26 +824,14 @@
 
     <form id="edit-pane-3x3" class="cap-form is-hidden" novalidate>
       <div class="edit-3x3-group">
-        <div class="edit-3x3-group-title">🔴 3 Bottlenecks (ปัญหาคอขวด)</div>
-        <input type="text" id="edit-3x3-b0" aria-label="Bottleneck 1" placeholder="1. หัวข้อ: รายละเอียด (หรือข้อความสั้น)">
-        <input type="text" id="edit-3x3-b1" aria-label="Bottleneck 2" placeholder="2. (เว้นว่างได้)">
-        <input type="text" id="edit-3x3-b2" aria-label="Bottleneck 3" placeholder="3. (เว้นว่างได้)">
-      </div>
-      <div class="edit-3x3-group">
-        <div class="edit-3x3-group-title">🟢 3 Systems Wins (ความก้าวหน้า)</div>
-        <input type="text" id="edit-3x3-w0" aria-label="System Win 1" placeholder="1. หัวข้อ: รายละเอียด">
-        <input type="text" id="edit-3x3-w1" aria-label="System Win 2" placeholder="2. (เว้นว่างได้)">
-        <input type="text" id="edit-3x3-w2" aria-label="System Win 3" placeholder="3. (เว้นว่างได้)">
-      </div>
-      <div class="edit-3x3-group">
         <div class="edit-3x3-group-title">🔵 3 Next Actions (ก้าวถัดไป)</div>
-        <input type="text" id="edit-3x3-a0" aria-label="Next Action 1" placeholder="1. สิ่งที่จะทำสัปดาห์หน้า">
-        <input type="text" id="edit-3x3-a1" aria-label="Next Action 2" placeholder="2. (เว้นว่างได้)">
-        <input type="text" id="edit-3x3-a2" aria-label="Next Action 3" placeholder="3. (เว้นว่างได้)">
+        <textarea id="edit-3x3-a0" rows="2" aria-label="Next Action 1" placeholder="1. หัวข้อ: รายละเอียดสิ่งที่จะทำต่อ"></textarea>
+        <textarea id="edit-3x3-a1" rows="2" aria-label="Next Action 2" placeholder="2. (เว้นว่างได้)"></textarea>
+        <textarea id="edit-3x3-a2" rows="2" aria-label="Next Action 3" placeholder="3. (เว้นว่างได้)"></textarea>
       </div>
-      <p class="cap-hint">💡 บันทึกลงไฟล์ Living Weekly สัปดาห์ปัจจุบันโดยตรง (รองรับรูปแบบ "หัวข้อ: รายละเอียด")</p>
+      <p class="cap-hint">💡 บันทึกเฉพาะ 3 Next Actions ลงไฟล์ Living Weekly สัปดาห์ปัจจุบัน (คง Bottlenecks และ Systems Wins เดิมไว้)</p>
       <div class="cap-actions">
-        <button type="submit" class="btn-sm primary" id="edit-3x3-save-btn">💾 บันทึก 3x3 &amp; ซิงก์</button>
+        <button type="submit" class="btn-sm primary" id="edit-3x3-save-btn">💾 บันทึก Next Actions &amp; ซิงก์</button>
         <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
       </div>
     </form>
@@ -1002,8 +990,8 @@
   </div>
 </dialog>
 
-<script src="js/core.js?v=9.24.1"></script>
-<script src="js/auth-edit.js?v=9.24.1"></script>
-<script src="js/views.js?v=9.24.1"></script>
+<script src="js/core.js?v=9.24.2"></script>
+<script src="js/auth-edit.js?v=9.24.2"></script>
+<script src="js/views.js?v=9.24.2"></script>
 </body>
 </html>

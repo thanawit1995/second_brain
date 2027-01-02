@@ -10,7 +10,7 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.24.1';
+const APP_VERSION = '9.24.2';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';

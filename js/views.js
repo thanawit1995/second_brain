@@ -3711,16 +3711,16 @@ function renderToday() {
   if (d.todayRow) {
     schedHtml = `
       <div class="today-schedule-grid">
-        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="am_volume" title="แตะเพื่อแก้ไขยอดเช้า">
-          <div class="today-shift-head"><span>🌅 ช่วงเช้า</span><span class="vol-badge is-editable">${d.todayRow.amVol}</span></div>
+        <div class="today-shift-box is-clickable" role="button" tabindex="0" data-card-detail-type="clinic" data-card-detail-key="${esc(editTodayDate)}" title="แตะเพื่อดูรายละเอียดและแก้ไข">
+          <div class="today-shift-head"><span>🌅 ช่วงเช้า</span><span class="vol-badge">${d.todayRow.amVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.amWork)}</div>
         </div>
-        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="pm_volume" title="แตะเพื่อแก้ไขยอดบ่าย">
-          <div class="today-shift-head"><span>🌇 ช่วงบ่าย</span><span class="vol-badge is-editable">${d.todayRow.pmVol}</span></div>
+        <div class="today-shift-box is-clickable" role="button" tabindex="0" data-card-detail-type="clinic" data-card-detail-key="${esc(editTodayDate)}" title="แตะเพื่อดูรายละเอียดและแก้ไข">
+          <div class="today-shift-head"><span>🌇 ช่วงบ่าย</span><span class="vol-badge">${d.todayRow.pmVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.pmWork)}</div>
         </div>
-        <div class="today-shift-box is-editable" role="button" tabindex="0" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}" data-edit-focus="ot_volume" title="แตะเพื่อแก้ไขยอดนอกเวลา">
-          <div class="today-shift-head"><span>🌙 นอกเวลา</span><span class="vol-badge is-editable">${d.todayRow.otVol}</span></div>
+        <div class="today-shift-box is-clickable" role="button" tabindex="0" data-card-detail-type="clinic" data-card-detail-key="${esc(editTodayDate)}" title="แตะเพื่อดูรายละเอียดและแก้ไข">
+          <div class="today-shift-head"><span>🌙 นอกเวลา</span><span class="vol-badge">${d.todayRow.otVol}</span></div>
           <div class="today-shift-val">${esc(d.todayRow.overtime || 'ไม่มี')}</div>
         </div>
       </div>
@@ -3756,11 +3756,10 @@ function renderToday() {
   const actList = todayShowDone ? d.nextActions3x3 : d.open3x3Actions;
   if (actList.length) {
     sections.push(`<div class="today-section">
-      <div class="today-section-head"><span>🔵 3 Next Actions — ${esc(d.w3Week)} (${d.open3x3Actions.length} ค้าง)</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn-sm" data-edit-type="3x3" data-edit-focus="edit-3x3-a0">✏️ แก้ไข</button><button type="button" class="btn-sm" data-tab="clinic">ดู 3x3</button></div></div>
-      <div class="action-list">${actList.map(a => `<div class="action-row${a.done ? ' is-done' : ''}">
+      <div class="today-section-head"><span>🔵 3 Next Actions — ${esc(d.w3Week)} (${d.open3x3Actions.length} ค้าง)</span></div>
+      <div class="action-list">${actList.map(a => `<div class="action-row is-clickable${a.done ? ' is-done' : ''}" role="button" tabindex="0" data-card-detail-type="3x3_action" data-card-detail-key="${a.idx}" title="แตะเพื่อดูรายละเอียดและแก้ไข">
         <button type="button" class="done-btn" data-done-key="${esc(a.key)}" data-done-label="${esc(a.label)}" aria-pressed="${a.done ? 'true' : 'false'}" aria-label="${a.done ? 'ยกเลิกเสร็จสิ้น' : 'ทำเครื่องหมายเสร็จสิ้น'}">✓</button>
-        <div class="action-body is-editable-3x3" role="button" tabindex="0" data-edit-type="3x3" data-edit-focus="edit-3x3-a${a.idx}" title="แตะเพื่อแก้ไข Next Action ข้อนี้"><div class="action-title is-rich">${format3x3Item(a.item)}</div></div>
-        <div class="action-acts"><button type="button" class="btn-sm" data-edit-type="3x3" data-edit-focus="edit-3x3-a${a.idx}" title="แก้ไข Next Action" aria-label="แก้ไข Next Action">✏️</button></div>
+        <div class="action-body"><div class="action-title is-rich">${format3x3Item(a.item)}</div></div>
       </div>`).join('')}</div>
     </div>`);
   }
@@ -3768,12 +3767,11 @@ function renderToday() {
   if (d.alertProjects.length) {
     sections.push(`<div class="today-section">
       <div class="today-section-head"><span>🚀 โครงการเลยกำหนด / ติด Blocker (${d.alertProjects.length})</span><button type="button" class="btn-sm" data-tab="system">ดู Board</button></div>
-      <div class="action-list">${d.alertProjects.map(({ proj: p, overdue, blocked }) => `<div class="action-row">
+      <div class="action-list">${d.alertProjects.map(({ proj: p, overdue, blocked }) => `<div class="action-row is-clickable" role="button" tabindex="0" data-card-detail-type="system" data-card-detail-key="${esc(p.proj_id)}" title="แตะเพื่อดูรายละเอียดและแก้ไข">
         <div class="action-body">
           <div class="action-title"><span class="tag tag-blue">${esc(p.proj_id)}</span> ${esc(p.name)}${overdue ? '<span class="overdue-badge">เลยกำหนด</span>' : ''}</div>
           <div class="action-meta">${blocked ? `<span class="danger-text">⚠️ ${esc(p.blocker)}</span> • ` : ''}Due: ${esc(p.due || '-')} • ${esc(p.phase || '-')}</div>
         </div>
-        <div class="action-acts"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button><button type="button" class="btn-sm" data-jump-proj="${esc(p.proj_id)}">ดู</button></div>
       </div>`).join('')}</div>
     </div>`);
   }
@@ -3801,13 +3799,10 @@ function renderToday() {
           : esc(s.price_then || '-');
         const upLabel = v.upsidePct !== null ? ` • FV ${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}%` : '';
         const pKey = getPinKey('stock', s);
-        return `<div class="action-row is-clickable" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}">
+        return `<div class="action-row is-clickable" role="button" tabindex="0" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}" title="แตะเพื่อดูรายละเอียด">
           <div class="action-body">
             <div class="action-title">${esc(s.ticker)} <span class="tag tag-blue">${esc(s.market)}</span> <span class="val-pill is-entry">🎯 ${v.entryStatus === 'below' ? 'ต่ำกว่า Entry' : 'In Entry'}</span></div>
             <div class="action-meta">${v.isLive ? 'ราคาล่าสุด' : 'ราคาเดิม'}: ${pxLabel}${upLabel} • Entry: ${esc(s.entry_zone || '-')}</div>
-          </div>
-          <div class="action-acts">
-            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(pKey)}">เปิด</button>
           </div>
         </div>`;
       }).join('')}</div>
@@ -3818,15 +3813,11 @@ function renderToday() {
     sections.push(`<div class="today-section">
       <div class="today-section-head"><span>📈 หุ้นถึงรอบทบทวน (${d.dueStocks.length})</span><button type="button" class="btn-sm" data-tab="stock">ดูทั้งหมด</button></div>
       <div class="action-list">${d.dueStocks.slice(0, 8).map(s => {
-        const docBtn = renderDocLink(s.doc_url, '📄');
-        return `<div class="action-row">
+        const pKey = getPinKey('stock', s);
+        return `<div class="action-row is-clickable" role="button" tabindex="0" data-card-detail-type="stock" data-card-detail-key="${esc(pKey)}" title="แตะเพื่อดูรายละเอียด">
           <div class="action-body">
             <div class="action-title">${esc(s.ticker)} <span class="tag tag-blue">${esc(s.market)}</span> <span class="overdue-badge">ถึงรอบ</span></div>
             <div class="action-meta">Review: ${esc(s.review_next)} • Verdict: ${esc((s.verdict || '-').toUpperCase())} • FV: ${esc(s.fair_value || '-')}</div>
-          </div>
-          <div class="action-acts">
-            <button type="button" class="btn-sm" data-jump-tab="stock" data-jump-q="${esc(s.ticker)}" data-jump-key="${esc(getPinKey('stock', s))}">เปิด</button>
-            ${docBtn}
           </div>
         </div>`;
       }).join('')}${d.dueStocks.length > 8 ? `<div class="action-meta" style="text-align:center;">+ อีก ${d.dueStocks.length - 8} ตัวในแท็บ Stock</div>` : ''}</div>
@@ -3847,14 +3838,12 @@ function renderToday() {
   // Pinned card HTML
   const pinnedHtml = d.pinnedItems.length
     ? `<div class="pin-grid">${d.pinnedItems.map(p => {
-        const docBtn = p.url ? `<a class="btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">📄</a>` : '';
         return `<div class="pin-row">
           <span aria-hidden="true">${p.ico}</span>
           <button type="button" class="pin-row-body" data-jump-tab="${esc(p.tab)}" data-jump-q="${esc(p.query)}" data-jump-key="${esc(p.rowKey)}">
             <div class="pin-row-title">${esc(p.title)}</div>
             <div class="pin-row-sub">${esc(p.sub)}</div>
           </button>
-          ${docBtn}
           <button type="button" class="pin-btn" data-pin-key="${esc(p.key)}" data-pin-label="${esc(p.title)}" aria-pressed="true" aria-label="ถอนหมุด">★</button>
         </div>`;
       }).join('')}</div>`
@@ -3866,12 +3855,10 @@ function renderToday() {
         <div class="card-header">
           <div>
             <h2 class="card-title">📅 ${d.isTodayExact ? 'ภารกิจคลินิกวันนี้' : 'บันทึกงานวันล่าสุด'} ${d.todayRow ? `(${esc(formatDayLabel(d.todayRow.day_label || d.todayRow.date))})` : ''}</h2>
-            <div class="card-sub">${d.isTodayExact ? 'แตะยอดผู้ป่วยหรือปุ่มแก้ไขเพื่อปรับตัวเลขได้ทันที' : 'วันนี้ยังไม่มีรายการในตารางสัปดาห์ — แสดงวันล่าสุดแทน'}</div>
+            ${d.isTodayExact ? '' : '<div class="card-sub">วันนี้ยังไม่มีรายการในตารางสัปดาห์ — แสดงวันล่าสุดแทน</div>'}
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn-sm primary" data-edit-type="clinic" data-edit-key="${esc(editTodayDate)}">✏️ แก้ไข</button>
             <button type="button" class="btn-sm" data-tab="clinic">🏥 ดูตารางสัปดาห์</button>
-            ${wkDocUrl ? `<a class="btn-sm" href="${esc(wkDocUrl)}" target="_blank" rel="noopener noreferrer">📄 เปิดไฟล์</a>` : ''}
           </div>
         </div>
         ${schedHtml}
@@ -3880,7 +3867,6 @@ function renderToday() {
         <div class="card-header">
           <div>
             <h2 class="card-title">⚡ ศูนย์จัดการด่วน (Action Center)</h2>
-            <div class="card-sub">รวมอีเมลเร่งด่วน, 3x3 Next Actions, โครงการติดขัด &amp; หุ้นถึงรอบ</div>
           </div>
           ${doneTotal > 0 ? `<button type="button" class="btn-sm" onclick="toggleTodayShowDone()">${todayShowDone ? 'ซ่อนที่เสร็จแล้ว' : `แสดงที่เสร็จแล้ว (${doneTotal})`}</button>` : ''}
         </div>
@@ -3890,7 +3876,6 @@ function renderToday() {
         <div class="card-header">
           <div>
             <h2 class="card-title">⭐ รายการที่ปักหมุดไว้ (Pinned)</h2>
-            <div class="card-sub">เข้าถึงโปรเจกต์ หุ้น และโน้ตสำคัญในแตะเดียว</div>
           </div>
         </div>
         ${pinnedHtml}
@@ -4289,6 +4274,9 @@ function initDelegation() {
     } else if (t && t.matches && t.matches('.is-editable-3x3[data-edit-type="3x3"]')) {
       e.preventDefault();
       openEdit3x3Dialog(t.getAttribute('data-edit-focus') || '');
+    } else if (t && t.matches && t.matches('[data-card-detail-type]')) {
+      e.preventDefault();
+      openDetailDialog(t.getAttribute('data-card-detail-type'), t.getAttribute('data-card-detail-key') || '');
     }
   });
 

@@ -842,7 +842,7 @@ test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Al
   assert.strictEqual(res({ key: '/' }, editCtx), null);
 });
 
-test('Heatmap month labels & editable 3x3 Next Actions on Today and Clinic', () => {
+test('Heatmap month labels, clean Today tap-to-detail, and Next Actions-only 3x3 editing', () => {
   const { sandbox, getEl } = loadFrontendEnv();
   vm.runInContext(`
     DB = normalizeDbClient({
@@ -850,13 +850,26 @@ test('Heatmap month labels & editable 3x3 Next Actions on Today and Clinic', () 
         { date: '2026-11-30', am_work: 'OPD', am_volume: '20', pm_work: 'PCU', pm_volume: '10', overtime: 'ไม่มี', ot_volume: '0', home_ward: 'N', palliative: 'N' },
         { date: '2027-01-01', am_work: 'Holiday', am_volume: '0', pm_work: 'Holiday', pm_volume: '0', overtime: 'ไม่มี', ot_volume: '0', home_ward: 'N', palliative: 'N' }
       ],
+      weekly_living_schedule: [
+        { date: '2027-01-02', day_label: 'เสาร์ (2027-01-02)', am_work: 'Holiday', am_volume: '0', pm_work: '-', pm_volume: '0', overtime: 'ไม่มี', ot_volume: '0' }
+      ],
       weekly_summary_3x3: {
         week: 'W53',
         bottlenecks: [{ title: 'Bot 1', desc: 'Details' }],
         wins: [{ title: 'Win 1', desc: 'Details' }],
         actions: [{ title: 'First Action', desc: 'Do something concrete' }]
-      }
+      },
+      metadata: {
+        current_week_doc_url: 'https://docs.google.com/document/d/week-doc'
+      },
+      project_board: [
+        { proj_id: 'HA-001', name: 'SAR PCT', phase: 'in-progress', due: '2026-11-01', blocker: 'Waiting', doc_url: 'https://docs.google.com/document/d/proj-doc' }
+      ],
+      stock_master: [
+        { ticker: 'AAPL', market: 'US', review_next: '2026-12-01', verdict: 'buy', fair_value: '250', doc_url: 'https://docs.google.com/document/d/stock-doc' }
+      ]
     });
+    pinMap = { 'system:HA-001': 1700000001000 };
   `, sandbox);
 
   // Week 0 starts Mon 2026-11-30 (Nov), Week 1 starts Mon 2026-12-07 (Dec) → Nov stub cleared, Dec kept
@@ -867,11 +880,51 @@ test('Heatmap month labels & editable 3x3 Next Actions on Today and Clinic', () 
   assert.strictEqual(spans[0], '', '1-week Nov stub at week 0 must be cleared when Dec starts at week 1');
   assert.strictEqual(spans[1], 'ธ.ค.', 'Dec label must appear cleanly at week 1');
 
-  // Today renders editable 3x3 actions with .is-rich typography class
+  // Today renders clean tap-to-detail cards: no inline edit buttons, no Drive doc links, no removed subtitles
   vm.runInContext(`renderToday();`, sandbox);
   const todayHtml = getEl('today-content').innerHTML;
+  assert.ok(!todayHtml.includes('data-edit-type='), 'Today must not render inline data-edit-type buttons');
+  assert.ok(!todayHtml.includes('📄 เปิดไฟล์'), 'Today must not link to Weekly Drive doc');
+  assert.ok(!todayHtml.includes('docs.google.com/document/d/'), 'Today must not render Drive doc links');
+  assert.ok(!todayHtml.includes('รวมอีเมลเร่งด่วน'), 'Today Action Center subtitle must be removed');
+  assert.ok(!todayHtml.includes('เข้าถึงโปรเจกต์ หุ้น และโน้ตสำคัญในแตะเดียว'), 'Today Pinned subtitle must be removed');
   assert.ok(todayHtml.includes('class="action-title is-rich"'), 'Today 3x3 action must use is-rich typography class');
-  assert.ok(todayHtml.includes('data-edit-type="3x3" data-edit-focus="edit-3x3-a0"'), 'Today 3x3 action must be directly editable');
+  assert.ok(todayHtml.includes('data-card-detail-type="3x3_action" data-card-detail-key="0"'), 'Today 3x3 action must open detail dialog');
+  assert.ok(todayHtml.includes('data-card-detail-type="clinic"'), 'Today schedule box must open clinic detail dialog');
+  assert.ok(todayHtml.includes('data-card-detail-type="system" data-card-detail-key="HA-001"'), 'Today project row must open system detail dialog');
+  assert.ok(todayHtml.includes('data-card-detail-type="stock"'), 'Today due stock row must open stock detail dialog');
+
+  // Detail Dialog supports 3x3_action and shows Edit button without Drive link
+  sandbox.openDetailDialog('3x3_action', '0');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-doc-link').classList.contains('is-hidden'), true);
+  assert.ok(getEl('detail-dialog-title').textContent.includes('Next Action #1'));
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('First Action'));
+
+  // Detail Dialog clinic branch falls back cleanly to weekly_living_schedule
+  sandbox.openDetailDialog('clinic', '2027-01-02');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.ok(getEl('detail-dialog-title').textContent.includes('2027-01-02'));
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('Holiday'));
+
+  // buildDirectEditPayload('3x3') updates Next Actions while preserving existing Bottlenecks and Wins
+  getEl('edit-3x3-a0').value = 'Updated Action: New step';
+  getEl('edit-3x3-a1').value = '';
+  getEl('edit-3x3-a2').value = '';
+  const payload = sandbox.buildDirectEditPayload('3x3');
+  assert.strictEqual(payload.action, 'capture_weekly_3x3');
+  assert.strictEqual(payload.bottlenecks.length, 1);
+  assert.strictEqual(payload.bottlenecks[0], 'Bot 1: Details');
+  assert.strictEqual(payload.wins.length, 1);
+  assert.strictEqual(payload.wins[0], 'Win 1: Details');
+  assert.strictEqual(payload.actions.length, 1);
+  assert.strictEqual(payload.actions[0], 'Updated Action: New step');
+
+  // applyOptimistic3x3Edit keeps bottlenecks and wins intact
+  sandbox.applyOptimistic3x3Edit(payload);
+  assert.strictEqual(vm.runInContext('DB.weekly_summary_3x3.bottlenecks[0].title', sandbox), 'Bot 1');
+  assert.strictEqual(vm.runInContext('DB.weekly_summary_3x3.wins[0].title', sandbox), 'Win 1');
+  assert.strictEqual(vm.runInContext('DB.weekly_summary_3x3.actions[0].title', sandbox), 'Updated Action');
 
   // Clinic 3x3 renders editable actions
   vm.runInContext(`renderWeekly3x3();`, sandbox);

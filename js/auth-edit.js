@@ -426,24 +426,20 @@ function openEdit3x3Dialog(focusFieldId = '') {
   setEditPaneVisible('3x3');
 
   const titleEl = document.getElementById('edit-dialog-title');
-  if (titleEl) titleEl.textContent = '💡 แก้ไขสรุป 3x3 สัปดาห์นี้';
+  if (titleEl) titleEl.textContent = '🔵 แก้ไข 3 Next Actions';
 
-  const w3 = DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
-  const fillGroup = (prefix, arr) => {
-    for (let i = 0; i < 3; i++) {
-      const inp = document.getElementById(`${prefix}${i}`);
-      if (inp) inp.value = format3x3Raw(Array.isArray(arr) ? arr[i] : null);
-    }
-  };
-  fillGroup('edit-3x3-b', w3.bottlenecks);
-  fillGroup('edit-3x3-w', w3.wins);
-  fillGroup('edit-3x3-a', w3.actions);
+  const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
+  const actions = w3.next_actions || w3.actions || w3['3_next_actions'] || w3['Next Actions'] || [];
+  for (let i = 0; i < 3; i++) {
+    const inp = document.getElementById(`edit-3x3-a${i}`);
+    if (inp) inp.value = format3x3Raw(Array.isArray(actions) ? actions[i] : null);
+  }
 
   renderEditQueue();
   setEditStatus('', '');
   openAnimatedDialog(dlg, 'edit');
   setTimeout(() => {
-    const target = (focusFieldId && document.getElementById(focusFieldId)) || document.getElementById('edit-3x3-b0');
+    const target = (focusFieldId && document.getElementById(focusFieldId)) || document.getElementById('edit-3x3-a0');
     if (target) {
       if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest' });
       target.focus();
@@ -632,20 +628,20 @@ function buildDirectEditPayload(type) {
     };
   }
   if (type === '3x3') {
-    const readGroup = prefix => {
-      const out = [];
-      for (let i = 0; i < 3; i++) {
-        const val = String(document.getElementById(`${prefix}${i}`)?.value || '').trim();
-        if (val && val !== '-') out.push(val);
-      }
-      return out;
-    };
-    const bottlenecks = readGroup('edit-3x3-b');
-    const wins = readGroup('edit-3x3-w');
-    const actions = readGroup('edit-3x3-a');
-    if (!bottlenecks.length && !wins.length && !actions.length) {
-      throw new Error('กรุณากรอกอย่างน้อย 1 รายการในสรุป 3x3');
+    const actions = [];
+    for (let i = 0; i < 3; i++) {
+      const val = String(document.getElementById(`edit-3x3-a${i}`)?.value || '').trim();
+      if (val && val !== '-') actions.push(val);
     }
+    if (!actions.length) {
+      throw new Error('กรุณากรอกอย่างน้อย 1 รายการใน 3 Next Actions');
+    }
+    const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
+    const keepList = arr => (Array.isArray(arr) ? arr : [])
+      .map(format3x3Raw)
+      .filter(v => v && v !== '-');
+    const bottlenecks = keepList(w3.bottlenecks || w3['3_bottlenecks'] || w3.Bottlenecks);
+    const wins = keepList(w3.systems_wins || w3.wins || w3['3_systems_wins'] || w3['Systems Wins']);
     return {
       action: 'capture_weekly_3x3',
       bottlenecks,
@@ -695,12 +691,12 @@ function parse3x3ClientItem(raw) {
 }
 
 function applyOptimistic3x3Edit(payload) {
-  const prev = DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
-  const next = Object.assign({}, prev, {
-    bottlenecks: (payload.bottlenecks || []).map(parse3x3ClientItem),
-    wins: (payload.wins || []).map(parse3x3ClientItem),
-    actions: (payload.actions || []).map(parse3x3ClientItem)
-  });
+  const prev = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
+  const parsedActions = (payload.actions || []).map(parse3x3ClientItem);
+  const next = Object.assign({}, prev, { actions: parsedActions });
+  if (Object.prototype.hasOwnProperty.call(prev, 'next_actions')) {
+    next.next_actions = parsedActions;
+  }
   DB.weekly_summary_3x3 = next;
   if (DB.w42_summary_3x3) DB.w42_summary_3x3 = next;
   updateTabCounts();
@@ -2139,6 +2135,7 @@ function editCurrentDetailItem() {
   setTimeout(() => {
     if (ctx.type === 'clinic') openEditClinicDialog(ctx.key);
     else if (ctx.type === 'system') openEditProjectDialog(ctx.key);
+    else if (ctx.type === '3x3_action') openEdit3x3Dialog('edit-3x3-a' + ctx.key);
   }, 60);
 }
 
@@ -2152,7 +2149,7 @@ function openDetailDialog(type, key) {
 
   _currentDetailCtx = { type, key };
   if (editEl) {
-    editEl.classList.toggle('is-hidden', type !== 'clinic' && type !== 'system');
+    editEl.classList.toggle('is-hidden', type !== 'clinic' && type !== 'system' && type !== '3x3_action');
   }
 
   let html = '';
@@ -2200,8 +2197,44 @@ function openDetailDialog(type, key) {
     `;
     _currentDetailPrompt = `ช่วยวางแผนก้าวถัดไปสำหรับโครงการ ${p.proj_id}: ${p.name || ''}\n- Phase: ${p.phase || '-'} | Due: ${p.due || '-'} | Impact: ${p.impact || '-'}\n- ผู้เกี่ยวข้อง: ${p.stakeholder || '-'}\n- Blocker: ${p.blocker || '-'}\n- Next Action ปัจจุบัน: ${p.next_action || '-'}\n- อ้างอิงใน Clinic Log: ${bl.logs.length} วัน | โน้ตที่เกี่ยวข้อง: ${bl.notes.length} ไฟล์\n\nช่วยเสนอขั้นตอนย่อยที่ทำได้จริงสัปดาห์นี้และแนวทางปลด Blocker`;
   } else if (type === 'clinic') {
-    const r = (DB.brief_log || []).find(x => x.date === key);
-    if (!r) return;
+    let r = (DB.brief_log || []).find(x => x.date === key);
+    if (!r) {
+      const wk = (typeof findWeeklySchedule === 'function' ? findWeeklySchedule() : []).find(x => x.date === key);
+      if (wk && typeof resolveWeeklyRow === 'function') {
+        const res = resolveWeeklyRow(wk, {});
+        r = {
+          date: key,
+          am_work: res.amWork,
+          am_volume: res.amVol,
+          pm_work: res.pmWork,
+          pm_volume: res.pmVol,
+          overtime: res.overtime,
+          ot_volume: res.otVol,
+          home_ward: res.hw ? 'Y' : 'N',
+          palliative: res.pal ? 'Y' : 'N',
+          issue: res.note || '-',
+          action: '-',
+          link_proj: '-'
+        };
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(key || ''))) {
+        r = {
+          date: key,
+          am_work: '-',
+          am_volume: 0,
+          pm_work: '-',
+          pm_volume: 0,
+          overtime: 'ไม่มี',
+          ot_volume: 0,
+          home_ward: 'N',
+          palliative: 'N',
+          issue: '-',
+          action: '-',
+          link_proj: '-'
+        };
+      } else {
+        return;
+      }
+    }
     const am = num(r.am_volume ?? r.am_vol), pm = num(r.pm_volume ?? r.pm_vol), ot = num(r.ot_volume ?? r.ot_vol);
     titleEl.textContent = `🏥 บันทึกคลินิก ${r.date}`;
     docUrl = safeUrl(r.doc_url);
@@ -2218,6 +2251,26 @@ function openDetailDialog(type, key) {
       <div class="det-section"><b>✅ การดำเนินการ</b><p>${esc(r.action || '-')}</p></div>
     `;
     _currentDetailPrompt = `สรุปและวิเคราะห์บันทึกคลินิกวันที่ ${r.date}:\n- เช้า: ${r.am_work || '-'} (${am} ราย)\n- บ่าย: ${r.pm_work || '-'} (${pm} ราย)\n- OT: ${r.overtime || 'ไม่มี'} (${ot} ราย)\n- ประเด็น: ${r.issue || '-'}\n- การดำเนินการ: ${r.action || '-'}\n- โปรเจกต์ที่เกี่ยวข้อง: ${r.link_proj || '-'}`;
+  } else if (type === '3x3_action') {
+    const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || null;
+    const actions = w3 ? (w3.next_actions || w3.actions || w3['3_next_actions'] || w3['Next Actions'] || []) : [];
+    const idx = Number(key);
+    const item = Array.isArray(actions) ? actions[idx] : null;
+    if (!item) return;
+    const w3Week = w3?.week || w3?.week_code || DB.weekly_meta?.week_code || DB.metadata?.current_week || '';
+    const dKey = get3x3DoneKey(w3Week, item, idx);
+    const done = isDone(dKey);
+    const plain = format3x3Raw(item);
+    titleEl.textContent = `🔵 Next Action #${idx + 1}${w3Week ? ' (' + w3Week + ')' : ''}`;
+    docUrl = '';
+    html = `
+      <dl class="dlg-kv">
+        <dt>สัปดาห์</dt><dd>${esc(w3Week || '-')}</dd>
+        <dt>สถานะ</dt><dd>${done ? '<span class="tag tag-green">✓ เสร็จแล้ว</span>' : '<span class="tag tag-blue">กำลังดำเนินการ</span>'}</dd>
+      </dl>
+      <div class="det-section"><b>🔵 รายละเอียด Next Action</b><p>${format3x3Item(item)}</p></div>
+    `;
+    _currentDetailPrompt = `ช่วยแตกขั้นตอนย่อยและแนะนำการดำเนินการสำหรับ Next Action สัปดาห์ ${w3Week || 'ปัจจุบัน'}:\n- ${plain}\n\nขอเป็นขั้นตอนที่ทำได้จริงในสัปดาห์นี้แบบกระชับ`;
   } else {
     return;
   }
@@ -2234,7 +2287,7 @@ function openDetailDialog(type, key) {
 const CMD_ACTIONS = [
   { id: 'act-add-note', ico: '📝', title: 'จดโน้ตด่วนเข้า Inbox', sub: 'บันทึกโน้ตหรือลิงก์เข้า 04_Inbox-Notes (Alt+N)', badge: 'Alt+N', kw: 'note capture inbox add quick จด โน้ต ลิงก์ บันทึก', run: () => openEditNoteDialog() },
   { id: 'act-edit-clinic', ico: '✏️', title: 'แก้ไขยอดคลินิกวันนี้', sub: 'เปิดหน้าแก้ไขจำนวนผู้ป่วยและบันทึกคลินิกวันนี้', badge: 'คำสั่ง', kw: 'edit clinic volume patient แก้ไข คลินิก ยอด ผู้ป่วย', run: () => openEditClinicDialog(getTodayBangkokIso(), 'am_volume') },
-  { id: 'act-edit-3x3', ico: '💡', title: 'แก้ไขสรุป 3x3 สัปดาห์นี้', sub: 'แก้ Bottlenecks, Systems Wins และ Next Actions ในไฟล์ Weekly', badge: 'คำสั่ง', kw: '3x3 weekly summary bottleneck win action แก้ไข สรุป', run: () => openEdit3x3Dialog() },
+  { id: 'act-edit-3x3', ico: '🔵', title: 'แก้ไข 3 Next Actions สัปดาห์นี้', sub: 'แก้ไขรายการ 3 Next Actions ในไฟล์ Weekly', badge: 'คำสั่ง', kw: '3x3 weekly summary next action แก้ไข สรุป', run: () => openEdit3x3Dialog() },
   { id: 'act-add-project', ico: '➕', title: 'เพิ่มโครงการระบบใหม่', sub: 'สร้างรายการใหม่บน Project Board', badge: 'คำสั่ง', kw: 'add project system new เพิ่ม โครงการ ระบบ', run: () => openEditProjectDialog('') },
   { id: 'act-mail-read-all', ico: '✓', title: 'อ่านอีเมลทั้งหมด (Read All)', sub: 'ทำเครื่องหมายอ่านแล้วทั้งหมดและซิงก์กับ Gmail', badge: 'คำสั่ง', kw: 'mail email read all gmail อ่านทั้งหมด เมล', run: () => markMailsReadBulk(findMailList()) },
   { id: 'act-check-update', ico: '⬆️', title: 'เช็กอัปเดตเวอร์ชันแอป', sub: 'ตรวจสอบ Service Worker เวอร์ชันล่าสุดและแจ้งให้รีโหลด', badge: 'คำสั่ง', kw: 'update version reload sw อัปเดต เวอร์ชัน รีโหลด', run: () => checkAppUpdate({ silent: false }) },
