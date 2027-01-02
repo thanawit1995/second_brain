@@ -419,7 +419,7 @@ function format3x3Raw(item) {
   return t || d;
 }
 
-function openEdit3x3Dialog() {
+function openEdit3x3Dialog(focusFieldId = '') {
   const dlg = document.getElementById('edit-dialog');
   if (!dlg) return;
   _editMode = '3x3';
@@ -443,8 +443,11 @@ function openEdit3x3Dialog() {
   setEditStatus('', '');
   openAnimatedDialog(dlg, 'edit');
   setTimeout(() => {
-    const first = document.getElementById('edit-3x3-b0');
-    if (first) first.focus();
+    const target = (focusFieldId && document.getElementById(focusFieldId)) || document.getElementById('edit-3x3-b0');
+    if (target) {
+      if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest' });
+      target.focus();
+    }
   }, 80);
 }
 

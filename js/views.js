@@ -1505,7 +1505,8 @@ function renderWeekly3x3() {
       const plainLabel = typeof i === 'string' ? i : (i?.title || i?.desc || '');
       return `<li class="act-3x3-item${done ? ' is-done' : ''}">
         <button type="button" class="done-btn" data-done-key="${esc(dKey)}" data-done-label="${esc(plainLabel)}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${done ? 'ยกเลิกเสร็จสิ้น' : 'ทำเครื่องหมายเสร็จสิ้น'}">✓</button>
-        <span class="act-3x3-text">${format3x3Item(i)}</span>
+        <span class="act-3x3-text is-editable-3x3" role="button" tabindex="0" data-edit-type="3x3" data-edit-focus="edit-3x3-a${idx}" title="แตะเพื่อแก้ไขรายการนี้">${format3x3Item(i)}</span>
+        <button type="button" class="btn-sm act-3x3-edit-btn" data-edit-type="3x3" data-edit-focus="edit-3x3-a${idx}" title="แก้ไขรายการนี้" aria-label="แก้ไข Next Action">✏️</button>
       </li>`;
     }).join('')}</ul>`;
   };
@@ -1639,12 +1640,22 @@ function renderClinicHeatmap(logs) {
   const cells = [];
   const monthLabels = [];
   let lastMonth = -1;
+  let lastLabelWeek = -99;
 
   for (let w = 0; w < weeks; w++) {
     const monDt = new Date(startMon.getTime() + w * 7 * 86400000);
     const mo = monDt.getUTCMonth();
     if (mo !== lastMonth) {
-      monthLabels.push(THAI_MONTHS_SHORT[mo]);
+      if (w === 1 && lastLabelWeek === 0) {
+        monthLabels[0] = '';
+        monthLabels.push(THAI_MONTHS_SHORT[mo]);
+        lastLabelWeek = 1;
+      } else if (lastLabelWeek < 0 || (w - lastLabelWeek) >= 2) {
+        monthLabels.push(THAI_MONTHS_SHORT[mo]);
+        lastLabelWeek = w;
+      } else {
+        monthLabels.push('');
+      }
       lastMonth = mo;
     } else {
       monthLabels.push('');
@@ -3745,10 +3756,11 @@ function renderToday() {
   const actList = todayShowDone ? d.nextActions3x3 : d.open3x3Actions;
   if (actList.length) {
     sections.push(`<div class="today-section">
-      <div class="today-section-head"><span>🔵 3 Next Actions — ${esc(d.w3Week)} (${d.open3x3Actions.length} ค้าง)</span><button type="button" class="btn-sm" data-tab="clinic">ดู 3x3</button></div>
+      <div class="today-section-head"><span>🔵 3 Next Actions — ${esc(d.w3Week)} (${d.open3x3Actions.length} ค้าง)</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn-sm" data-edit-type="3x3" data-edit-focus="edit-3x3-a0">✏️ แก้ไข</button><button type="button" class="btn-sm" data-tab="clinic">ดู 3x3</button></div></div>
       <div class="action-list">${actList.map(a => `<div class="action-row${a.done ? ' is-done' : ''}">
         <button type="button" class="done-btn" data-done-key="${esc(a.key)}" data-done-label="${esc(a.label)}" aria-pressed="${a.done ? 'true' : 'false'}" aria-label="${a.done ? 'ยกเลิกเสร็จสิ้น' : 'ทำเครื่องหมายเสร็จสิ้น'}">✓</button>
-        <div class="action-body"><div class="action-title">${format3x3Item(a.item)}</div></div>
+        <div class="action-body is-editable-3x3" role="button" tabindex="0" data-edit-type="3x3" data-edit-focus="edit-3x3-a${a.idx}" title="แตะเพื่อแก้ไข Next Action ข้อนี้"><div class="action-title is-rich">${format3x3Item(a.item)}</div></div>
+        <div class="action-acts"><button type="button" class="btn-sm" data-edit-type="3x3" data-edit-focus="edit-3x3-a${a.idx}" title="แก้ไข Next Action" aria-label="แก้ไข Next Action">✏️</button></div>
       </div>`).join('')}</div>
     </div>`);
   }
@@ -4022,6 +4034,7 @@ function initDelegation() {
       const eFocus = editBtn.getAttribute('data-edit-focus') || '';
       if (eType === 'clinic') openEditClinicDialog(eKey, eFocus);
       else if (eType === 'system') openEditProjectDialog(eKey);
+      else if (eType === '3x3') openEdit3x3Dialog(eFocus);
       return;
     }
     const phaseBtn = e.target.closest('[data-proj-phase]');
@@ -4273,6 +4286,9 @@ function initDelegation() {
     } else if (t && t.matches && t.matches('.today-shift-box[data-edit-type]')) {
       e.preventDefault();
       openEditClinicDialog(t.getAttribute('data-edit-key') || '', t.getAttribute('data-edit-focus') || '');
+    } else if (t && t.matches && t.matches('.is-editable-3x3[data-edit-type="3x3"]')) {
+      e.preventDefault();
+      openEdit3x3Dialog(t.getAttribute('data-edit-focus') || '');
     }
   });
 

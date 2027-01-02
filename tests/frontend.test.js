@@ -842,6 +842,43 @@ test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Al
   assert.strictEqual(res({ key: '/' }, editCtx), null);
 });
 
+test('Heatmap month labels & editable 3x3 Next Actions on Today and Clinic', () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      brief_log: [
+        { date: '2026-11-30', am_work: 'OPD', am_volume: '20', pm_work: 'PCU', pm_volume: '10', overtime: 'ไม่มี', ot_volume: '0', home_ward: 'N', palliative: 'N' },
+        { date: '2027-01-01', am_work: 'Holiday', am_volume: '0', pm_work: 'Holiday', pm_volume: '0', overtime: 'ไม่มี', ot_volume: '0', home_ward: 'N', palliative: 'N' }
+      ],
+      weekly_summary_3x3: {
+        week: 'W53',
+        bottlenecks: [{ title: 'Bot 1', desc: 'Details' }],
+        wins: [{ title: 'Win 1', desc: 'Details' }],
+        actions: [{ title: 'First Action', desc: 'Do something concrete' }]
+      }
+    });
+  `, sandbox);
+
+  // Week 0 starts Mon 2026-11-30 (Nov), Week 1 starts Mon 2026-12-07 (Dec) → Nov stub cleared, Dec kept
+  const hmHtml = vm.runInContext(`renderClinicHeatmap(DB.brief_log)`, sandbox);
+  const monthsMatch = hmHtml.match(/<div class="hm-months">([\s\S]*?)<\/div>/);
+  assert.ok(monthsMatch, 'heatmap must include .hm-months container');
+  const spans = Array.from(monthsMatch[1].matchAll(/<span>(.*?)<\/span>/g)).map(m => m[1]);
+  assert.strictEqual(spans[0], '', '1-week Nov stub at week 0 must be cleared when Dec starts at week 1');
+  assert.strictEqual(spans[1], 'ธ.ค.', 'Dec label must appear cleanly at week 1');
+
+  // Today renders editable 3x3 actions with .is-rich typography class
+  vm.runInContext(`renderToday();`, sandbox);
+  const todayHtml = getEl('today-content').innerHTML;
+  assert.ok(todayHtml.includes('class="action-title is-rich"'), 'Today 3x3 action must use is-rich typography class');
+  assert.ok(todayHtml.includes('data-edit-type="3x3" data-edit-focus="edit-3x3-a0"'), 'Today 3x3 action must be directly editable');
+
+  // Clinic 3x3 renders editable actions
+  vm.runInContext(`renderWeekly3x3();`, sandbox);
+  const w3Html = getEl('weekly-3x3-body').innerHTML;
+  assert.ok(w3Html.includes('data-edit-type="3x3" data-edit-focus="edit-3x3-a0"'), 'Clinic 3x3 action must be directly editable');
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {
