@@ -1,16 +1,16 @@
-const CACHE_NAME = 'second-brain-v9.24.6';
-const ASSETS = [
+const CACHE_NAME = 'second-brain-v9.26.0';
+const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9.24.6',
-  './js/core.js?v=9.24.6',
-  './js/auth-edit.js?v=9.24.6',
-  './js/views.js?v=9.24.6',
-  './manifest.json',
+  './styles.css?v=9.26.0',
+  './js/core.js?v=9.26.0',
+  './js/auth-edit.js?v=9.26.0',
+  './js/views.js?v=9.26.0',
+  './manifest.json'
+];
+const OPTIONAL_ASSETS = [
   './assets/sky.webp',
-  './assets/sky.jpg',
   './assets/avatar.webp',
-  './assets/avatar.png',
   './assets/avatar-clinic.webp',
   './assets/avatar-system.webp',
   './assets/avatar-stock.webp',
@@ -18,14 +18,17 @@ const ASSETS = [
   './assets/avatar-watchlist.webp',
   './assets/avatar-note.webp',
   './icon-192.png',
-  './icon-512.png',
-  './favicon.png',
+  './favicon-32x32.png',
+  './favicon.ico',
   './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(async cache => {
+      await cache.addAll(CORE_ASSETS);
+      await Promise.allSettled(OPTIONAL_ASSETS.map(u => cache.add(u)));
+    })
   );
 });
 
@@ -51,24 +54,42 @@ self.addEventListener('fetch', event => {
   // Never cache private JSON data in Service Worker Cache Storage
   if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) return;
 
-  // Navigation / HTML / CSS / JS: Network-First so split assets stay atomically synced
+  // Navigation / HTML / CSS / JS: Network-First with timeout so split assets stay atomically synced
   const isCodeOrDoc = event.request.mode === 'navigate'
     || url.pathname.endsWith('/')
     || url.pathname.endsWith('.html')
     || url.pathname.endsWith('.css')
     || url.pathname.endsWith('.js');
   if (isCodeOrDoc) {
-    event.respondWith(
-      fetch(event.request).then(res => {
-        if (res && res.status === 200) {
+    event.respondWith((async () => {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      try {
+        const res = await fetch(event.request, ctrl ? { signal: ctrl.signal } : undefined);
+        if (res && res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
+          return res;
         }
-        return res;
-      }).catch(() =>
-        caches.match(event.request).then(r => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
-      )
-    );
+        const cachedErr = await caches.match(event.request);
+        if (cachedErr) return cachedErr;
+        if (event.request.mode === 'navigate') {
+          const navFallback = await caches.match('./index.html');
+          if (navFallback) return navFallback;
+        }
+        return res || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      } catch (err) {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          const navFallback = await caches.match('./index.html');
+          if (navFallback) return navFallback;
+        }
+        return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })());
     return;
   }
 
@@ -82,7 +103,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
         }
         return res;
-      });
+      }).catch(() => new Response('', { status: 503 }));
     })
   );
 });

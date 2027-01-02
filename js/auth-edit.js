@@ -28,8 +28,10 @@ function getSavedApiUrl() {
 function saveApiUrl(url) {
   const clean = String(url || '').trim();
   if (/^https:\/\/script\.google\.com\//i.test(clean)) {
+    const prevUrl = String((captureCfg && captureCfg.url) || '').trim();
     try { localStorage.setItem(SB_API_URL_KEY, clean); } catch (e) {}
     captureCfg.url = clean;
+    if (prevUrl && clean !== prevUrl) captureCfg.token = '';
   }
 }
 
@@ -49,19 +51,35 @@ async function postToServerUrl(url, payload, opts = {}) {
   if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
     throw new Error('URL เซิร์ฟเวอร์ต้องขึ้นต้นด้วย https://script.google.com/');
   }
-  const fetchPromise = fetch(cleanUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  });
-  const res = opts.timeoutMs
-    ? await Promise.race([
-        fetchPromise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('หมดเวลาการเชื่อมต่อ')), opts.timeoutMs))
-      ])
-    : await fetchPromise;
+  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 25000;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(cleanUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      ...(ctrl ? { signal: ctrl.signal } : {})
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์');
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = await res.json();
+  let json;
+  try {
+    if (typeof res.text === 'function') {
+      const raw = await res.text();
+      json = JSON.parse(raw);
+    } else {
+      json = await res.json();
+    }
+  } catch (_) {
+    throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (ไม่ใช่ JSON)');
+  }
   if (!json || !json.ok) {
     throw new Error((json && json.error) || 'Apps Script คืนค่าผิดพลาด');
   }
@@ -124,7 +142,7 @@ function closeSettingsDialog(opts = {}) {
 }
 
 function initSettingsDialog() {
-  initDialogDismiss(document.getElementById('settings-dialog'), () => closeSettingsDialog());
+  initDialogDismiss(document.getElementById('settings-dialog'), opts => closeSettingsDialog(opts));
   const credForm = document.getElementById('settings-cred-form');
   if (credForm) {
     credForm.addEventListener('submit', e => {
@@ -390,10 +408,10 @@ function openEditProjectDialog(projId = '') {
 function quickEditProjectAction(kind) {
   if (kind === 'start') {
     const ph = document.getElementById('edit-proj-phase');
-    if (ph) ph.value = 'in-progress';
+    if (ph) { ph.value = 'in-progress'; if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect(ph); }
   } else if (kind === 'done') {
     const ph = document.getElementById('edit-proj-phase');
-    if (ph) ph.value = 'done';
+    if (ph) { ph.value = 'done'; if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect(ph); }
   } else if (kind === 'unblock') {
     const bl = document.getElementById('edit-proj-blocker');
     if (bl) bl.value = '';
@@ -479,7 +497,7 @@ function closeEditDialog(opts = {}) {
 }
 
 function initEditDialog() {
-  initDialogDismiss(document.getElementById('edit-dialog'), () => closeEditDialog());
+  initDialogDismiss(document.getElementById('edit-dialog'), opts => closeEditDialog(opts));
   const clinicForm = document.getElementById('edit-pane-clinic');
   if (clinicForm) {
     clinicForm.addEventListener('submit', e => {
@@ -540,19 +558,41 @@ function removeCaptureQueueItem(idx) {
   showToast('ลบรายการออกจากคิวแล้ว', 1600);
 }
 
-async function postToCaptureEndpoint(payload) {
+async function postToCaptureEndpoint(payload, opts = {}) {
   if (!isCaptureConfigured()) {
     throw new Error('ยังไม่ได้ตั้งค่า Web App URL และเซสชัน (เข้าสู่ระบบใหม่อีกครั้ง)');
   }
   const body = Object.assign({ token: captureCfg.token }, payload);
-  // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight บน Apps Script Web App
-  const res = await fetch(captureCfg.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
-  });
+  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 25000;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let res;
+  try {
+    // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight บน Apps Script Web App
+    res = await fetch(captureCfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      ...(ctrl ? { signal: ctrl.signal } : {})
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์');
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = await res.json();
+  let json;
+  try {
+    if (typeof res.text === 'function') {
+      const raw = await res.text();
+      json = JSON.parse(raw);
+    } else {
+      json = await res.json();
+    }
+  } catch (_) {
+    throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (ไม่ใช่ JSON)');
+  }
   if (!json || !json.ok) {
     throw new Error((json && json.error) || 'Apps Script คืนค่าผิดพลาด');
   }
@@ -840,6 +880,7 @@ function quickClearProjectBlocker(projId) {
 }
 
 async function flushCaptureQueue(opts = {}) {
+  if (_queueFlushing) return;
   if (!captureQueue.length) {
     if (!opts.silentEmpty) setEditStatus('ok', 'ไม่มีรายการค้างในคิว');
     return;
@@ -848,29 +889,38 @@ async function flushCaptureQueue(opts = {}) {
     setEditStatus('err', '⚠️ กรุณาเข้าสู่ระบบก่อนส่งคิว');
     return;
   }
+  _queueFlushing = true;
   setEditStatus('ok', `⏳ กำลังส่งคิว ${captureQueue.length} รายการ...`);
   let sent = 0;
-  const remaining = [];
-  for (let i = 0; i < captureQueue.length; i++) {
-    const item = captureQueue[i];
-    try {
-      const payload = Object.assign({}, item);
-      delete payload.queued_at;
-      await postToCaptureEndpoint(payload);
-      sent++;
-    } catch (err) {
-      remaining.push(item);
-      setEditStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${remaining.length + (captureQueue.length - i - 1)} รายการ (${err.message})`);
-      captureQueue = remaining.concat(captureQueue.slice(i + 1));
-      saveCaptureQueue();
-      return;
+  try {
+    while (captureQueue.length > 0) {
+      const item = captureQueue[0];
+      try {
+        const payload = Object.assign({}, item);
+        delete payload.queued_at;
+        await postToCaptureEndpoint(payload);
+        captureQueue.shift();
+        sent++;
+        saveCaptureQueue();
+      } catch (err) {
+        const msg = String((err && err.message) || err || '');
+        if (/เซสชัน|หมดอายุ|unauthorized|invalid token|invalid session|HTTP 401|HTTP 403/i.test(msg)) {
+          setEditStatus('err', '🔒 เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+          wipeLocalSessionData();
+          showAuthGate('login', '🔒 เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+          return;
+        }
+        setEditStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${captureQueue.length} รายการ (${msg})`);
+        saveCaptureQueue();
+        return;
+      }
     }
+    setEditStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
+    showToast(`✅ ส่งคิวครบ ${sent} รายการแล้ว`, 2600);
+    setTimeout(() => syncData(true), 1200);
+  } finally {
+    _queueFlushing = false;
   }
-  captureQueue = [];
-  saveCaptureQueue();
-  setEditStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
-  showToast(`✅ ส่งคิวครบ ${sent} รายการแล้ว`, 2600);
-  setTimeout(() => syncData(true), 1200);
 }
 
 async function testCaptureConnection() {
@@ -907,12 +957,40 @@ async function triggerRemotePriceRefresh() {
   }
 }
 
+async function syncNoteSummariesWithCloud(opts = {}) {
+  if (_noteSumSyncInFlight) return false;
+  if (!noteSummariesDirty || !isCaptureConfigured()) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  _noteSumSyncInFlight = true;
+  const startSeq = noteSummariesMutSeq;
+  try {
+    const res = await postToCaptureEndpoint({
+      action: 'save_note_summary',
+      note_summaries: noteSummariesMap
+    });
+    if (res && res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
+      applyMergedCloudNoteSummaries(res.note_summaries);
+    }
+    if (noteSummariesMutSeq === startSeq) {
+      noteSummariesDirty = false;
+      saveLocalNoteSummaries();
+    }
+    return true;
+  } catch (err) {
+    const msg = String((err && err.message) || err || '');
+    if (/ไม่รู้จัก\s*action/i.test(msg)) return false;
+    if (!opts.silent) setSettingsStatus('err', `❌ ซิงก์สรุปโน้ตไม่สำเร็จ: ${msg}`);
+    return false;
+  } finally {
+    _noteSumSyncInFlight = false;
+  }
+}
+
 async function syncMarksWithCloud(mode = 'merge', opts = {}) {
   const silent = Boolean(opts && opts.silent);
-  if (!silent) saveCaptureCfg();
   if (!isCaptureConfigured()) return false;
-  if (_marksSyncInFlight && silent) {
-    scheduleAutoMarksSync();
+  if (_marksSyncInFlight) {
+    _marksSyncPending = true;
     return false;
   }
   _marksSyncInFlight = true;
@@ -940,7 +1018,7 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
       showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
     }
     if (marksDirty && marksMutSeq !== startSeq) {
-      scheduleAutoMarksSync();
+      _marksSyncPending = true;
     }
     return true;
   } catch (err) {
@@ -952,6 +1030,10 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
     return false;
   } finally {
     _marksSyncInFlight = false;
+    if (_marksSyncPending) {
+      _marksSyncPending = false;
+      setTimeout(() => { syncMarksWithCloud('merge', { silent: true }); }, 150);
+    }
   }
 }
 
@@ -996,15 +1078,18 @@ function isAppUnlocked() {
 }
 
 function getAutoLockMinutes() {
+  if (_cachedAutoLockMins !== null) return _cachedAutoLockMins;
   try {
     const v = Number(localStorage.getItem(SB_AUTOLOCK_MIN_KEY) || 0);
-    return [0, 5, 15, 30].includes(v) ? v : 0;
-  } catch (e) { return 0; }
+    _cachedAutoLockMins = [0, 5, 15, 30].includes(v) ? v : 0;
+  } catch (e) { _cachedAutoLockMins = 0; }
+  return _cachedAutoLockMins;
 }
 
 function setAutoLockMinutes(val) {
   const n = Number(val);
   const safe = [0, 5, 15, 30].includes(n) ? n : 0;
+  _cachedAutoLockMins = safe;
   try { localStorage.setItem(SB_AUTOLOCK_MIN_KEY, String(safe)); } catch (e) {}
   _lastActivityAt = Date.now();
   showToast(safe > 0 ? `⏱️ ล็อกอัตโนมัติเมื่อไม่ใช้งาน ${safe} นาที` : '⏱️ ปิดการล็อกอัตโนมัติแล้ว', 2200);
@@ -1065,11 +1150,10 @@ async function checkBiometricSupport() {
   try {
     if (typeof window.PublicKeyCredential.getClientCapabilities === 'function') {
       const caps = await window.PublicKeyCredential.getClientCapabilities();
-      const ok = Boolean(caps && (caps.userVerifyingPlatformAuthenticator || caps.passkeyPlatformAuthenticator));
-      _bioSupportCached = ok
-        ? { supported: true, reason: '' }
-        : { supported: false, reason: 'อุปกรณ์นี้ยังไม่มีตัวสแกนนิ้ว / Face ID ที่พร้อมใช้งาน' };
-      return _bioSupportCached;
+      if (caps && (caps.userVerifyingPlatformAuthenticator || caps.passkeyPlatformAuthenticator)) {
+        _bioSupportCached = { supported: true, reason: '' };
+        return _bioSupportCached;
+      }
     }
     if (typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
       const ok = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -1101,6 +1185,9 @@ function derToP1363Signature(derBytes, coordLen = 32) {
     }
     seqLen = 0;
     for (let i = 0; i < lenBytes; i++) seqLen = (seqLen << 8) | bytes[pos++];
+  }
+  if (pos + seqLen > bytes.length) {
+    throw new Error('ความยาวลำดับ DER เกินขนาดข้อมูล');
   }
   const readInt = () => {
     if (pos + 2 > bytes.length || bytes[pos++] !== 0x02) {
@@ -1161,35 +1248,62 @@ async function verifyBiometricAssertion(assertion, expectedChallengeB64Url, stor
   if (!authData || authData.length < 37) {
     return { ok: false, error: 'ข้อมูล authenticatorData ไม่สมบูรณ์' };
   }
+  if (expectedOrigin && window.crypto && window.crypto.subtle && typeof URL === 'function') {
+    try {
+      const rpId = new URL(expectedOrigin).hostname;
+      const expectedRpHash = new Uint8Array(await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(rpId)));
+      let diff = 0;
+      for (let i = 0; i < 32; i++) diff |= authData[i] ^ expectedRpHash[i];
+      if (diff !== 0) {
+        return { ok: false, error: 'RP ID ไม่ตรงกับโดเมนนี้' };
+      }
+    } catch (e) {
+      return { ok: false, error: 'ตรวจสอบ RP ID ไม่สำเร็จ' };
+    }
+  }
   const flags = authData[32];
   // Bit 0 (0x01) = User Present (UP), Bit 2 (0x04) = User Verified (UV)
   if ((flags & 0x05) !== 0x05) {
     return { ok: false, error: 'ไม่ผ่านการยืนยันตัวตนด้วยเจ้าของเครื่อง (UP/UV)' };
   }
 
-  if (storedRec.spki && Number(storedRec.alg) === -7 && window.crypto && window.crypto.subtle) {
+  if (storedRec.spki) {
+    const alg = Number(storedRec.alg);
+    if (!window.crypto || !window.crypto.subtle) {
+      return { ok: false, error: 'เบราว์เซอร์นี้ไม่รองรับการตรวจสอบลายเซ็น WebAuthn' };
+    }
+    if (!assertion.response.signature) {
+      return { ok: false, error: 'ไม่พบลายเซ็นดิจิทัลจากอุปกรณ์' };
+    }
+    if (alg !== -7 && alg !== -257 && alg !== -8) {
+      return { ok: false, error: 'อัลกอริทึมลายเซ็น WebAuthn ไม่รองรับ' };
+    }
     try {
-      if (!assertion.response.signature) {
-        return { ok: false, error: 'ไม่พบลายเซ็นดิจิทัลจากอุปกรณ์' };
-      }
       const cdHash = new Uint8Array(await window.crypto.subtle.digest('SHA-256', new Uint8Array(assertion.response.clientDataJSON)));
       const signedData = new Uint8Array(authData.length + cdHash.length);
       signedData.set(authData, 0);
       signedData.set(cdHash, authData.length);
-      const pubKey = await window.crypto.subtle.importKey(
-        'spki',
-        b64ToBytes(storedRec.spki),
-        { name: 'ECDSA', namedCurve: 'P-256' },
-        false,
-        ['verify']
-      );
-      const sigP1363 = derToP1363Signature(new Uint8Array(assertion.response.signature), 32);
-      const valid = await window.crypto.subtle.verify(
-        { name: 'ECDSA', hash: 'SHA-256' },
-        pubKey,
-        sigP1363,
-        signedData
-      );
+      const spkiBytes = b64ToBytes(storedRec.spki);
+      const rawSig = new Uint8Array(assertion.response.signature);
+      let pubKey;
+      let valid = false;
+      if (alg === -7) {
+        pubKey = await window.crypto.subtle.importKey(
+          'spki', spkiBytes, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']
+        );
+        const sigP1363 = derToP1363Signature(rawSig, 32);
+        valid = await window.crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pubKey, sigP1363, signedData);
+      } else if (alg === -257) {
+        pubKey = await window.crypto.subtle.importKey(
+          'spki', spkiBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']
+        );
+        valid = await window.crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, pubKey, rawSig, signedData);
+      } else if (alg === -8) {
+        pubKey = await window.crypto.subtle.importKey(
+          'spki', spkiBytes, { name: 'Ed25519' }, false, ['verify']
+        );
+        valid = await window.crypto.subtle.verify({ name: 'Ed25519' }, pubKey, rawSig, signedData);
+      }
       if (!valid) {
         return { ok: false, error: 'ลายเซ็นยืนยันตัวตนไม่ถูกต้อง' };
       }
@@ -1403,8 +1517,56 @@ function setShellLocked(locked) {
   _appUnlocked = !locked;
 }
 
+const ALL_DIALOG_OVERLAYS = [
+  ['sync-dialog', 'sync'],
+  ['cmd-dialog', 'cmd'],
+  ['backlink-dialog', 'backlink'],
+  ['edit-dialog', 'edit'],
+  ['settings-dialog', 'settings'],
+  ['detail-dialog', 'detail'],
+  ['confirm-dialog', 'confirm'],
+  ['pin-dialog', 'pin'],
+  ['select-popup-dialog', 'select-popup']
+];
+
+function closeAllOpenDialogs(opts = {}) {
+  const exceptId = opts && opts.except ? String(opts.except) : '';
+  ALL_DIALOG_OVERLAYS.forEach(([id, overlayName]) => {
+    if (exceptId && id === exceptId) return;
+    const dlg = document.getElementById(id);
+    if (!dlg) return;
+    if (id === 'confirm-dialog' && _confirmResolver && dlg.open) {
+      const res = _confirmResolver;
+      _confirmResolver = null;
+      try { res(false); } catch (e) {}
+    }
+    if (id === 'select-popup-dialog') {
+      if (_activeAdaptiveSelect && _activeAdaptiveSelect.triggerBtn && typeof _activeAdaptiveSelect.triggerBtn.setAttribute === 'function') {
+        _activeAdaptiveSelect.triggerBtn.setAttribute('aria-expanded', 'false');
+      }
+      _activeAdaptiveSelect = null;
+    }
+    if (dlg.open || dlg.hasAttribute('open')) {
+      dlg._closing = false;
+      dlg._closingViaApp = true;
+      dlg.removeAttribute('data-closing');
+      if (typeof dlg.close === 'function') {
+        try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); }
+      } else {
+        dlg.removeAttribute('open');
+      }
+      if (typeof clearOverlayHistory === 'function') {
+        clearOverlayHistory(overlayName, { skipHistoryBack: true });
+      }
+    }
+  });
+  if (typeof closeMascotPopup === 'function') closeMascotPopup({ skipHistoryBack: true });
+  if (typeof closePagePicker === 'function') closePagePicker({ skipHistoryBack: true });
+}
+
 function showAuthGate(mode = 'login', msg = '') {
   abortPendingBiometric();
+  closeAllOpenDialogs({ skipHistoryBack: true });
   setShellLocked(true);
   const loginForm = document.getElementById('auth-login-form');
   const setupForm = document.getElementById('auth-setup-form');
@@ -1482,9 +1644,10 @@ function applyPrivateMetadataUi() {
   const links = meta.links || {};
   const weeklyA = document.getElementById('mp-link-weekly');
   const masterA = document.getElementById('mp-link-master');
+  const weeklyUrl = safeGoogleUrl(links.weekly_folder);
   if (weeklyA) {
-    if (links.weekly_folder) {
-      weeklyA.href = links.weekly_folder;
+    if (weeklyUrl) {
+      weeklyA.href = weeklyUrl;
       weeklyA.classList.remove('is-hidden');
     } else {
       weeklyA.href = '#';
@@ -1493,7 +1656,7 @@ function applyPrivateMetadataUi() {
   }
   const wkCardLink = document.getElementById('weekly-doc-link');
   if (wkCardLink) {
-    const wkUrl = DB?.weekly_doc_url || DB?.w42_doc_url || links.weekly_folder || '';
+    const wkUrl = safeGoogleUrl(DB?.weekly_doc_url || DB?.w42_doc_url || links.weekly_folder || '');
     if (wkUrl) {
       wkCardLink.href = wkUrl;
       wkCardLink.classList.remove('is-hidden');
@@ -1503,18 +1666,20 @@ function applyPrivateMetadataUi() {
     }
   }
   const noteDriveA = document.getElementById('note-drive-link');
+  const idxUrl = safeGoogleUrl(links.reference_folder) || safeGoogleUrl(links.index_folder);
   if (noteDriveA) {
-    if (links.index_folder) {
-      noteDriveA.href = links.index_folder;
+    if (idxUrl) {
+      noteDriveA.href = idxUrl;
       noteDriveA.classList.remove('is-hidden');
     } else {
       noteDriveA.href = '#';
       noteDriveA.classList.add('is-hidden');
     }
   }
+  const masterUrl = safeGoogleUrl(links.master_doc);
   if (masterA) {
-    if (links.master_doc) {
-      masterA.href = links.master_doc;
+    if (masterUrl) {
+      masterA.href = masterUrl;
       masterA.classList.remove('is-hidden');
     } else {
       masterA.href = '#';
@@ -1536,7 +1701,7 @@ function refreshPrivacySettingsUi() {
   if (credUser && authUsername && !credUser.value) credUser.value = authUsername;
   const curWrap = document.getElementById('cred-cur-pass-wrap');
   const isSessionTok = String(captureCfg.token || '').startsWith('sess_');
-  if (curWrap) curWrap.classList.toggle('is-hidden', !(authUsername && isSessionTok));
+  if (curWrap) curWrap.classList.toggle('is-hidden', !isSessionTok);
   const pinSt = document.getElementById('priv-pin-status');
   const rmBtn = document.getElementById('priv-pin-remove-btn');
   const hasPin = hasLocalPin();
@@ -1623,9 +1788,11 @@ function copyDevicePairingLink() {
 
 function wipeLocalSessionData(opts = {}) {
   abortPendingBiometric();
+  closeAllOpenDialogs({ skipHistoryBack: true });
   const keepApiUrl = !opts.wipeServerUrl;
   const savedUrl = keepApiUrl ? getSavedApiUrl() : '';
   if (_marksSyncTimer) { clearTimeout(_marksSyncTimer); _marksSyncTimer = null; }
+  _marksSyncPending = false;
   try {
     Object.keys(localStorage).forEach(k => {
       if (!k.startsWith('sb_')) return;
@@ -1635,17 +1802,16 @@ function wipeLocalSessionData(opts = {}) {
     Object.keys(sessionStorage).forEach(k => { if (k.startsWith('sb_')) sessionStorage.removeItem(k); });
     if (savedUrl) localStorage.setItem(SB_API_URL_KEY, savedUrl);
   } catch (e) {}
-  if (window.caches && caches.keys) {
-    caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
-  }
   DB = {};
   NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
+  if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
   doneMap = {}; doneDelMap = {};
   pinMap = {}; pinDelMap = {};
   marksDirty = false;
   noteSummariesMap = {};
   noteSummariesDirty = false;
   noteSummariesMutSeq = 0;
+  _cachedAutoLockMins = 0;
   lastDataStamp = '';
   lastSyncSource = 'unknown';
   authUsername = '';
@@ -1656,10 +1822,30 @@ function wipeLocalSessionData(opts = {}) {
   _openedGmailAt = 0;
   _lastGmailPullAt = 0;
   _gmailSyncAuthMissing = false;
+  [
+    'cap-cfg-token', 'auth-token', 'auth-pass', 'auth-pin-input',
+    'cred-cur-pass', 'cred-new-pass', 'pin-input-1', 'pin-input-2'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  [
+    'today-content', 'weekly-tbody', 'weekly-mobile',
+    'clinic-tbody', 'clinic-mobile',
+    'system-tbody', 'system-mobile', 'system-kanban',
+    'stock-tbody', 'stock-mobile',
+    'mail-tbody', 'mail-mobile',
+    'watchlist-tbody', 'watchlist-mobile',
+    'note-tbody', 'note-mobile', 'note-rediscovery-list'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+  if (typeof TAB_ORDER !== 'undefined' && typeof dirtyTabs !== 'undefined') {
+    TAB_ORDER.forEach(t => dirtyTabs.add(t));
+  }
   updateOfflineQueueUi();
   if (typeof syncMailHideReadBtn === 'function') syncMailHideReadBtn();
-  closeEditDialog({ fromHistory: true });
-  closeSettingsDialog({ fromHistory: true });
   applyPrivateMetadataUi();
 }
 
@@ -1675,14 +1861,31 @@ async function logoutAndWipeDevice(opts = {}) {
     danger: true
   });
   if (!ok) return;
+  let remoteLogoutFailed = false;
   if (isCaptureConfigured()) {
     try {
       await postToServerUrl(captureCfg.url, { token: captureCfg.token, action: 'logout', all_devices: allDevices }, { timeoutMs: 4000 });
-    } catch (e) {}
+    } catch (e) {
+      remoteLogoutFailed = true;
+    }
+  }
+  if (allDevices && remoteLogoutFailed) {
+    const proceed = await openConfirmDialog({
+      title: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ',
+      message: 'ไม่สามารถเพิกถอนเซสชันบนเครื่องอื่นได้ในขณะนี้ เซสชันอื่นอาจยังใช้งานได้จนกว่าจะลองใหม่ตอนออนไลน์ ต้องการล้างข้อมูลออกจากเครื่องนี้เลยหรือไม่?',
+      confirmLabel: 'ล้างเครื่องนี้เลย',
+      danger: true
+    });
+    if (!proceed) return;
   }
   wipeLocalSessionData(opts);
   showAuthGate('login');
-  showToast(allDevices ? '🚫 ออกจากระบบทุกเครื่องเรียบร้อยแล้ว' : '🚪 ออกจากระบบและล้างข้อมูลเครื่องนี้แล้ว', 2600);
+  showToast(
+    allDevices && remoteLogoutFailed
+      ? '⚠️ ล้างเครื่องนี้แล้ว แต่เซสชันเครื่องอื่นอาจยังทำงานอยู่ (กรุณาลองใหม่เมื่อออนไลน์)'
+      : (allDevices ? '🚫 ออกจากระบบทุกเครื่องเรียบร้อยแล้ว' : '🚪 ออกจากระบบและล้างข้อมูลเครื่องนี้แล้ว'),
+    allDevices && remoteLogoutFailed ? 4200 : 2600
+  );
 }
 
 async function loginWithPassword(url, username, password) {
@@ -1824,9 +2027,29 @@ async function handlePairingHash() {
     }
     try {
       const serverUrl = b64UrlToUtf8(encodedUrl).trim();
-      if (!/^https:\/\/script\.google\.com\//i.test(serverUrl)) throw new Error('ลิงก์เซิร์ฟเวอร์ไม่ถูกต้อง');
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/i.test(serverUrl)) {
+        throw new Error('ลิงก์เซิร์ฟเวอร์ไม่ถูกต้อง');
+      }
+      const prevUrl = getSavedApiUrl();
+      if (prevUrl && serverUrl === prevUrl) {
+        showAuthGate('login');
+        setAuthStatus('ok', '🔗 เชื่อมต่อเซิร์ฟเวอร์เดิมแล้ว');
+        return true;
+      }
+      if (prevUrl && serverUrl !== prevUrl) {
+        captureCfg.token = '';
+        showAuthGate('login');
+        const urlWrap = document.getElementById('auth-login-url-wrap');
+        const urlEl = document.getElementById('auth-login-url');
+        if (urlWrap) urlWrap.style.display = '';
+        if (urlEl) urlEl.value = serverUrl;
+        setAuthStatus('warn', '⚠️ ลิงก์นี้ขอเปลี่ยนเซิร์ฟเวอร์ปลายทาง — โปรดตรวจสอบ URL ด้านบนก่อนกรอกรหัสผ่าน');
+        return true;
+      }
       saveApiUrl(serverUrl);
       showAuthGate('login');
+      const urlEl = document.getElementById('auth-login-url');
+      if (urlEl) urlEl.value = serverUrl;
       setAuthStatus('ok', '🔗 เชื่อมต่อลิงก์เซิร์ฟเวอร์แล้ว — กรอก Username / Password เพื่อเข้าสู่ระบบ');
       return true;
     } catch (err) {
@@ -1836,25 +2059,35 @@ async function handlePairingHash() {
   }
   const m = h.match(/#pair=([A-Za-z0-9\-_]+)/);
   if (!m) return false;
-  const encoded = m[1];
-  // Immediately wipe token from URL bar and history
+  // Immediately wipe deprecated pairing token from URL bar and history
   if (window.history && window.history.replaceState) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
+  showAuthGate('login');
+  setAuthStatus('err', '⚠️ ลิงก์จับคู่แบบเก่า (#pair=) ถูกปิดใช้งานเพื่อความปลอดภัย — ใช้ลิงก์เปิดแอป (#server=) แล้วล็อกอินด้วย Username / Password แทน');
+  return false;
+}
+
+const SB_PIN_FAILS_KEY = 'sb_pin_fails_v1';
+function getPinFailState() {
   try {
-    const parsed = JSON.parse(b64UrlToUtf8(encoded));
-    if (!parsed || !parsed.u || !parsed.t) throw new Error('ลิงก์จับคู่ไม่สมบูรณ์');
-    _pairingActive = true;
-    showAuthGate('setup');
-    setAuthStatus('info', '⏳ กำลังยืนยันตัวตนจากลิงก์จับคู่อุปกรณ์...');
-    await verifyAndPairCredentials(parsed.u, parsed.t);
-    return true;
-  } catch (err) {
-    showAuthGate('login', '❌ ลิงก์จับคู่ไม่ถูกต้องหรือหมดอายุ: ' + (err.message || err));
-    return false;
-  } finally {
-    _pairingActive = false;
-  }
+    const raw = sessionStorage.getItem(SB_PIN_FAILS_KEY);
+    if (!raw) return { count: 0, lockedUntil: 0 };
+    const p = JSON.parse(raw);
+    return {
+      count: Math.max(0, Number(p && p.count) || 0),
+      lockedUntil: Math.max(0, Number(p && p.lockedUntil) || 0)
+    };
+  } catch (e) { return { count: 0, lockedUntil: 0 }; }
+}
+function savePinFailState(st) {
+  try {
+    if (!st || (st.count <= 0 && st.lockedUntil <= 0)) sessionStorage.removeItem(SB_PIN_FAILS_KEY);
+    else sessionStorage.setItem(SB_PIN_FAILS_KEY, JSON.stringify(st));
+  } catch (e) {}
+}
+function clearPinFailState() {
+  savePinFailState(null);
 }
 
 function initAuthGate() {
@@ -1910,16 +2143,37 @@ function initAuthGate() {
         enterUnlockedApp();
         return;
       }
+      const failSt = getPinFailState();
+      const now = Date.now();
+      if (failSt.lockedUntil && now < failSt.lockedUntil) {
+        const secs = Math.max(1, Math.ceil((failSt.lockedUntil - now) / 1000));
+        setAuthStatus('err', `⏳ กรอก PIN ผิดหลายครั้ง กรุณารออีก ${secs} วินาที`);
+        return;
+      }
       try {
         const hash = await derivePinHash(pin, b64ToBytes(rec.salt), rec.iter || 100000);
         if (hash === rec.hash) {
           abortPendingBiometric();
+          clearPinFailState();
           if (inp) inp.value = '';
           try { sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1'); } catch (err) {}
           enterUnlockedApp();
           showToast('🔓 ปลดล็อกเรียบร้อยแล้ว', 1800);
         } else {
-          setAuthStatus('err', '❌ รหัส PIN ไม่ถูกต้อง');
+          const nextCount = failSt.count + 1;
+          if (nextCount >= 10) {
+            wipeLocalSessionData();
+            clearPinFailState();
+            showAuthGate('login', '🔒 กรอก PIN ผิดครบ 10 ครั้ง — ล้างแคชเครื่องแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
+            return;
+          }
+          if (nextCount >= 5) {
+            savePinFailState({ count: nextCount, lockedUntil: Date.now() + 30000 });
+            setAuthStatus('err', `❌ รหัส PIN ไม่ถูกต้อง (${nextCount}/10) — ล็อกชั่วคราว 30 วินาที`);
+          } else {
+            savePinFailState({ count: nextCount, lockedUntil: 0 });
+            setAuthStatus('err', `❌ รหัส PIN ไม่ถูกต้อง (${nextCount}/10)`);
+          }
           if (inp) inp.select();
         }
       } catch (err) {
@@ -1932,9 +2186,10 @@ function initAuthGate() {
   });
   if (!_autoLockTimer) {
     _autoLockTimer = setInterval(() => {
-      if (!_appUnlocked || !hasDeviceLock()) return;
-      const mins = getAutoLockMinutes();
-      if (mins > 0 && Date.now() - _lastActivityAt >= mins * 60 * 1000) {
+      if (!_appUnlocked || (typeof document !== 'undefined' && document.hidden)) return;
+      const mins = _cachedAutoLockMins !== null ? _cachedAutoLockMins : getAutoLockMinutes();
+      if (mins <= 0 || !hasDeviceLock()) return;
+      if (Date.now() - _lastActivityAt >= mins * 60 * 1000) {
         try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
         showAuthGate('pin');
       }
@@ -1945,6 +2200,7 @@ function initAuthGate() {
 let _appBootedOnce = false;
 function enterUnlockedApp(opts = {}) {
   _lastActivityAt = Date.now();
+  clearPinFailState();
   setShellLocked(false);
   if (!lastDataStamp) {
     try {
@@ -1970,6 +2226,8 @@ function enterUnlockedApp(opts = {}) {
   applyTabTheme(activeTab, 0, false);
   syncWeeklyViewControls();
   TAB_ORDER.forEach(t => syncFilterDrawerUi(t));
+  if (typeof updateClock === 'function') updateClock();
+  if (typeof schedulePreloadOutfits === 'function') schedulePreloadOutfits();
   if (!_appBootedOnce) {
     _appBootedOnce = true;
   }
@@ -2054,7 +2312,7 @@ function updateDetailClinicTotal() {
 }
 
 function initDetailDialog() {
-  initDialogDismiss(document.getElementById('detail-dialog'), () => closeDetailDialog());
+  initDialogDismiss(document.getElementById('detail-dialog'), opts => closeDetailDialog(opts));
 }
 
 function closeDetailDialog(opts = {}) {
@@ -2079,10 +2337,10 @@ function cancelDetailInlineEdit() {
 function quickDetailProjectAction(kind) {
   if (kind === 'start') {
     const ph = document.getElementById('det-proj-phase');
-    if (ph) ph.value = 'in-progress';
+    if (ph) { ph.value = 'in-progress'; if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect(ph); }
   } else if (kind === 'done') {
     const ph = document.getElementById('det-proj-phase');
-    if (ph) ph.value = 'done';
+    if (ph) { ph.value = 'done'; if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect(ph); }
   } else if (kind === 'unblock') {
     const bl = document.getElementById('det-proj-blocker');
     if (bl) bl.value = '';
@@ -2266,6 +2524,7 @@ function editCurrentDetailItem() {
   }
 
   _detailEditMode = true;
+  if (typeof disconnectAdaptiveSelectObserversIn === 'function') disconnectAdaptiveSelectObserversIn(bodyEl);
   bodyEl.innerHTML = formHtml;
   setDetailStatus('', '');
   setDetailFooterMode(true);
@@ -2484,7 +2743,8 @@ function openDetailDialog(type, key, opts = {}) {
     `;
     _currentDetailPrompt = `ช่วยวิเคราะห์หุ้น ${s.ticker} (${s.name || ''}, ${s.market || ''}) ต่อจากข้อมูลล่าสุดใน Second Brain ของฉัน:\n- ราคาล่าสุด: ${v && v.isLive ? formatLivePrice(s.price_live, s.price_live_currency) : 'ยังไม่ซิงก์'} | ราคาตอนรีวิว: ${s.price_then || '-'} (${s.date_reviewed || '-'})\n- Fair Value: ${s.fair_value || '-'} | Entry Zone: ${s.entry_zone || '-'}\n- Verdict: ${s.verdict || '-'} (${s.conviction || '-'})\n- Thesis: ${s.thesis_1line || '-'}\n- Catalyst: ${s.catalyst || '-'}\n- ความเสี่ยงหลัก: ${s.key_risk || '-'}\n\nคำถาม: มีข่าว/ปัจจัยพื้นฐานใหม่ที่เปลี่ยน Thesis หรือควรปรับ Entry Zone / Fair Value หรือไม่?`;
   } else if (type === 'system') {
-    const p = (DB.project_board || []).find(r => r.proj_id === key);
+    const keyLow = String(key || '').toLowerCase();
+    const p = (DB.project_board || []).find(r => String(r.proj_id || '').toLowerCase() === keyLow);
     if (!p) return;
     const bl = getProjectBacklinks(p);
     titleEl.textContent = `🚀 ${p.proj_id} — ${p.name || ''}`;
@@ -2608,6 +2868,8 @@ function openDetailDialog(type, key, opts = {}) {
     const customSummary = String(n.custom_summary || '').trim();
     const baseSummary = String(n.base_summary || '').trim();
     const reviewed = isNoteSnoozed(pKey);
+    const showNblm = typeof isDrivePdfNote === 'function' && isDrivePdfNote(n);
+    const nblmDone = showNblm && isNblmSynced(pKey);
     const destText = String(n.links_to || (isNotion ? (n.category || n.collection) : '') || '').trim();
     const extUrl = safeUrl(n.external_url);
     titleEl.textContent = `${isNotion ? '📓' : '📂'} ${n.title || 'Note'}`;
@@ -2618,7 +2880,9 @@ function openDetailDialog(type, key, opts = {}) {
         ${destText ? `<span class="tag tag-gray">${esc(destText)}</span>` : ''}
         ${n.captured ? `<span class="det-due-pill">📅 ${esc(n.captured)}</span>` : ''}
         ${reviewed ? '<span class="tag tag-green">✓ ทบทวนแล้ว</span>' : ''}
+        ${showNblm ? `<span class="tag ${nblmDone ? 'tag-green' : 'tag-nblm'}">${nblmDone ? '🧠 เข้า NotebookLM แล้ว' : '🧠 รอเข้า NotebookLM'}</span>` : ''}
       </div>
+      ${showNblm ? `<div class="det-nblm-row"><button type="button" class="btn-sm nblm-toggle-btn${nblmDone ? ' is-done' : ''}" data-nblm-toggle="${esc(pKey)}" data-nblm-label="${esc(n.title || '')}">${nblmDone ? '✓ เข้า NotebookLM แล้ว (แตะเพื่อยกเลิก)' : '🧠 มาร์คว่าเพิ่มเข้า NotebookLM แล้ว'}</button></div>` : ''}
       ${extUrl && extUrl !== docUrl ? `<div class="det-info-block"><span class="det-info-lbl">🔗 ลิงก์ภายนอก</span><p><a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${esc(extUrl)}</a></p></div>` : ''}
       <div class="det-section det-note-desc-box" role="button" tabindex="0" onclick="editCurrentDetailItem()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editCurrentDetailItem();}" title="แตะเพื่อเพิ่มหรือแก้ไขคำอธิบายย่อ">
         <b><span>📝 คำอธิบายย่อ</span><span class="det-note-edit-hint">แตะเพื่อแก้ไข</span></b>
@@ -2638,6 +2902,7 @@ function openDetailDialog(type, key, opts = {}) {
     return;
   }
 
+  if (typeof disconnectAdaptiveSelectObserversIn === 'function') disconnectAdaptiveSelectObserversIn(bodyEl);
   bodyEl.innerHTML = html;
   _currentDetailDocUrl = docUrl;
   footerOpts.docUrl = docUrl;
@@ -2668,28 +2933,33 @@ const CMD_ACTIONS = [
   { id: 'act-diag', ico: '📋', title: 'ดูรายละเอียดการซิงก์ (Diagnostics)', sub: 'เช็คเวอร์ชันข้อมูล แหล่งที่มา และคำเตือน', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
   { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & จับคู่เครื่อง', sub: 'จัดการ PIN, ล็อกอัตโนมัติ และลิงก์จับคู่อุปกรณ์อื่น', badge: 'คำสั่ง', kw: 'privacy pin lock pair ล็อก ความเป็นส่วนตัว จับคู่', run: () => setTimeout(() => openSettingsDialog(), 80) },
   { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลดไฟล์สำรองข้อมูลส่วนตัว', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
-  { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', run: () => { const u = DB?.metadata?.links?.weekly_folder; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } },
-  { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', run: () => { const u = DB?.metadata?.links?.master_doc; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์เอกสาร (ซิงก์ข้อมูลก่อน)', 2200); } },
+  { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.weekly_folder); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } },
+  { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.master_doc); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์เอกสาร (ซิงก์ข้อมูลก่อน)', 2200); } },
   { id: 'ext-gmail', ico: '✉️', title: 'เปิดกล่องจดหมาย Gmail', sub: 'เปิด Gmail Inbox ในแท็บใหม่', badge: 'ลิงก์', kw: 'gmail inbox mail จดหมาย', url: 'https://mail.google.com/mail/u/0/#inbox' },
-  { id: 'ext-drive', ico: '📂', title: 'เปิดโฟลเดอร์ 00_Index (Drive)', sub: 'โฟลเดอร์เก็บฐานข้อมูลส่วนตัวบน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', run: () => { const u = DB?.metadata?.links?.index_folder; if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } }
+  { id: 'ext-drive', ico: '📂', title: 'เปิดโฟลเดอร์ 00_Index (Drive)', sub: 'โฟลเดอร์เก็บฐานข้อมูลส่วนตัวบน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.index_folder); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } }
 ];
 
 function escapeRegex(s) {
   return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function highlightEsc(text, tokens) {
-  const s = String(text ?? '');
-  if (!tokens || !tokens.length) return esc(s);
+function compileHighlightRegex(tokens) {
+  if (!tokens || !tokens.length) return null;
   const valid = tokens.filter(t => t.length > 0).map(escapeRegex);
-  if (!valid.length) return esc(s);
-  const re = new RegExp('(' + valid.join('|') + ')', 'gi');
+  if (!valid.length) return null;
+  return new RegExp('(' + valid.join('|') + ')', 'gi');
+}
+
+function highlightEsc(text, tokens, precompiledRe = null) {
+  const s = String(text ?? '');
+  const re = precompiledRe || compileHighlightRegex(tokens);
+  if (!re) return esc(s);
   return s.split(re).map((part, i) => (i % 2 === 1 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
 }
 
-function matchesAllTokens(haystack, tokens) {
+function matchesAllTokens(haystack, tokens, isLower = false) {
   if (!tokens.length) return true;
-  const h = String(haystack || '').toLowerCase();
+  const h = isLower ? String(haystack || '') : String(haystack || '').toLowerCase();
   return tokens.every(t => h.includes(t));
 }
 
@@ -2794,7 +3064,7 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'system') {
-    const matched = (DB.project_board || []).filter(p => matchesAllTokens(p._q, tokens)).slice(0, cap);
+    const matched = (DB.project_board || []).filter(p => matchesAllTokens(p._q, tokens, true)).slice(0, cap);
     if (matched.length) {
       groups.push({
         title: '🚀 System Projects',
@@ -2807,7 +3077,7 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'stock') {
-    const matched = (DB.stock_master || []).filter(s => matchesAllTokens(s._q, tokens)).slice(0, cap);
+    const matched = (DB.stock_master || []).filter(s => matchesAllTokens(s._q, tokens, true)).slice(0, cap);
     if (matched.length) {
       groups.push({
         title: '📈 Stock Master',
@@ -2820,7 +3090,7 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'watchlist') {
-    const matched = (DB.watchlist || []).filter(w => matchesAllTokens(w._q, tokens)).slice(0, cap);
+    const matched = (DB.watchlist || []).filter(w => matchesAllTokens(w._q, tokens, true)).slice(0, cap);
     if (matched.length) {
       groups.push({
         title: '🔭 Watchlist',
@@ -2833,7 +3103,7 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'mail') {
-    const matched = findMailList().filter(m => matchesAllTokens(m._q, tokens)).slice(0, cap);
+    const matched = findMailList().filter(m => matchesAllTokens(m._q, tokens, true)).slice(0, cap);
     if (matched.length) {
       groups.push({
         title: '📧 Email Digest',
@@ -2847,7 +3117,7 @@ function searchCommandPalette(query, scope) {
 
   if (scope === 'all' || scope === 'clinic') {
     const matchedSched = findWeeklySchedule().filter(r => matchesAllTokens([r.date, r.day_label, r.am_work, r.pm_work, r.overtime, r.issue_action].join(' '), tokens));
-    const matchedLog = (DB.brief_log || []).filter(b => matchesAllTokens(b._q, tokens)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const matchedLog = (DB.brief_log || []).filter(b => matchesAllTokens(b._q, tokens, true)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const seen = new Set();
     const combined = [];
     matchedSched.forEach(r => { if (r.date && !seen.has(r.date)) { seen.add(r.date); combined.push({ type: 'wk', r }); } });
@@ -2868,7 +3138,7 @@ function searchCommandPalette(query, scope) {
   }
 
   if (scope === 'all' || scope === 'note') {
-    const matched = getUnifiedNotes().filter(n => matchesAllTokens(n._q, tokens)).slice(0, cap);
+    const matched = getUnifiedNotes().filter(n => matchesAllTokens(n._q, tokens, true)).slice(0, cap);
     if (matched.length) {
       groups.push({
         title: '📥 Notes & Notion Knowledge',
@@ -2926,6 +3196,7 @@ function renderCmdResults() {
   const q = inp ? inp.value : '';
   if (clr) clr.style.display = q ? 'inline-flex' : 'none';
   const { groups, tokens } = searchCommandPalette(q, cmdScope);
+  const hlRe = compileHighlightRegex(tokens);
   cmdCurrentItems = [];
   if (!groups.length) {
     list.innerHTML = `<div class="cmd-empty">ไม่พบผลลัพธ์สำหรับ "${esc(q.trim())}" ลองเปลี่ยนคำค้นหรือหมวดหมู่ด้านบน</div>`;
@@ -2942,8 +3213,8 @@ function renderCmdResults() {
       return `<button type="button" id="cmd-opt-${i}" role="option" aria-selected="${i === cmdActiveIdx ? 'true' : 'false'}" class="cmd-item${i === cmdActiveIdx ? ' is-active' : ''}" data-cmd-idx="${i}">
         <span class="cmd-item-ico" aria-hidden="true">${it.ico}</span>
         <span class="cmd-item-body">
-          <div class="cmd-item-title">${highlightEsc(it.title, tokens)}</div>
-          <div class="cmd-item-sub">${highlightEsc(it.sub, tokens)}</div>
+          <div class="cmd-item-title">${highlightEsc(it.title, tokens, hlRe)}</div>
+          <div class="cmd-item-sub">${highlightEsc(it.sub, tokens, hlRe)}</div>
         </span>
         <span class="cmd-item-right"><span class="cmd-badge">${esc(it.badge)}</span></span>
       </button>`;
@@ -2967,6 +3238,7 @@ function executeCmdItem(idx) {
   if (inp) inp.blur();
   if (dialog && dialog.open) {
     dialog._closing = false;
+    dialog._closingViaApp = true;
     dialog.removeAttribute('data-closing');
     dialog.close();
   }
@@ -2981,13 +3253,14 @@ function executeCmdItem(idx) {
 
 function openCmdPalette(initialQuery = '') {
   if (Date.now() < _cmdCloseLockUntil) return;
+  const confirmDlg = document.getElementById('confirm-dialog');
+  const pinDlg = document.getElementById('pin-dialog');
+  const editDlg = document.getElementById('edit-dialog');
+  if ((confirmDlg && confirmDlg.open) || (pinDlg && pinDlg.open) || (editDlg && editDlg.open)) return;
   const dialog = document.getElementById('cmd-dialog');
   const inp = document.getElementById('cmd-input');
   if (!dialog || !inp) return;
-  closeMascotPopup({ skipHistoryBack: true });
-  closePagePicker({ skipHistoryBack: true });
-  const syncDlg = document.getElementById('sync-dialog');
-  if (syncDlg && syncDlg.open) closeSyncDialog({ skipHistoryBack: true });
+  closeAllOpenDialogs({ except: 'cmd-dialog', skipHistoryBack: true });
   cmdScope = 'all';
   cmdActiveIdx = 0;
   document.querySelectorAll('#cmd-scopes .cmd-scope-chip').forEach(btn => {
@@ -3013,7 +3286,7 @@ function initCmdPalette() {
   const scopes = document.getElementById('cmd-scopes');
   const list = document.getElementById('cmd-results');
   if (!dialog || !inp) return;
-  initDialogDismiss(dialog, () => closeCmdPalette());
+  initDialogDismiss(dialog, opts => closeCmdPalette(opts));
   let cmdDebounce = 0;
   inp.addEventListener('input', () => {
     clearTimeout(cmdDebounce);
@@ -3063,6 +3336,12 @@ function jumpToItem({ tab, query = '', rowKey = '', toastMsg = '' }) {
   if (!TAB_ORDER.includes(tab)) return;
   if (state[tab]) {
     state[tab].chip = '';
+    if (tab === 'stock') {
+      state.stock.tag = '';
+      const tagSel = document.getElementById('stock-tag');
+      if (tagSel) tagSel.value = '';
+      if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('stock-tag');
+    }
     if (tab === 'note') {
       state.note.source = '';
       state.note.collection = '';
@@ -3070,6 +3349,40 @@ function jumpToItem({ tab, query = '', rowKey = '', toastMsg = '' }) {
       state.note.dest = '';
       const destSel = document.getElementById('note-dest');
       if (destSel) destSel.value = '';
+      if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('note-dest');
+    }
+    if (tab === 'clinic' && clinicPeriod !== 'all' && rowKey) {
+      const dateMatch = String(rowKey).match(/(\d{4}-\d{2}-\d{2})/);
+      if (dateMatch && typeof isDateInClinicPeriod === 'function' ? !isDateInClinicPeriod(dateMatch[1]) : false) {
+        clinicPeriod = 'all';
+        const pSel = document.getElementById('clinic-period');
+        if (pSel) pSel.value = 'all';
+        if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('clinic-period');
+      } else if (dateMatch) {
+        const targetMs = Date.parse(dateMatch[1] + 'T00:00:00Z');
+        const todayIso = typeof getTodayBangkokIso === 'function' ? getTodayBangkokIso() : '';
+        const todayMs = todayIso ? Date.parse(todayIso + 'T00:00:00Z') : NaN;
+        const winDays = clinicPeriod === '7d' ? 7 : (clinicPeriod === '30d' ? 30 : (clinicPeriod === '90d' ? 90 : (clinicPeriod === '14d' ? 14 : 0)));
+        if (winDays > 0 && Number.isFinite(targetMs) && Number.isFinite(todayMs) && (todayMs - targetMs) > (winDays - 1) * 86400000) {
+          clinicPeriod = 'all';
+          const pSel = document.getElementById('clinic-period');
+          if (pSel) pSel.value = 'all';
+          if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('clinic-period');
+          document.querySelectorAll('[data-clinic-period]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-clinic-period') === 'all');
+          });
+        } else if (clinicPeriod === 'month' && todayIso && dateMatch[1].slice(0, 7) !== todayIso.slice(0, 7)) {
+          clinicPeriod = 'all';
+          const pSel = document.getElementById('clinic-period');
+          if (pSel) pSel.value = 'all';
+          if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('clinic-period');
+        }
+      }
+    }
+    if (tab === 'mail' && mailHideRead && rowKey && doneMap && doneMap[rowKey]) {
+      mailHideRead = false;
+      try { localStorage.setItem(SB_MAIL_HIDE_READ_KEY, '0'); } catch (e) {}
+      if (typeof syncMailHideReadBtn === 'function') syncMailHideReadBtn();
     }
     if (state[tab].page) state[tab].page = 1;
     const inp = document.getElementById(tab + '-search');
@@ -3083,14 +3396,19 @@ function jumpToItem({ tab, query = '', rowKey = '', toastMsg = '' }) {
   const delayMs = (isMobileMode() && !prefersReducedMotion()) ? 330 : 40;
   clearTimeout(window._jumpHighlightTimer);
   window._jumpHighlightTimer = setTimeout(() => {
-    const container = document.getElementById(isMobileMode() ? tab + '-mobile' : tab + '-tbody');
+    const isKanban = tab === 'system' && systemViewMode === 'kanban';
+    const container = document.getElementById(isKanban ? 'system-kanban' : (isMobileMode() ? tab + '-mobile' : tab + '-tbody'));
     let targetEl = null;
     if (container && rowKey) {
       const safeKey = (window.CSS && CSS.escape) ? CSS.escape(rowKey) : String(rowKey).replace(/["\\]/g, '\\$&');
-      targetEl = container.querySelector(`[data-row-key="${safeKey}"]`) || container.querySelector(`[data-proj-row="${safeKey.replace(/^system\\?:/, '')}"]`);
+      const bareId = String(rowKey).replace(/^system:/i, '');
+      const safeBareId = (window.CSS && CSS.escape) ? CSS.escape(bareId) : bareId.replace(/["\\]/g, '\\$&');
+      targetEl = container.querySelector(`[data-row-key="${safeKey}"]`)
+        || container.querySelector(`[data-proj-row="${safeBareId}"]`)
+        || (isKanban ? (container.querySelector(`[data-detail-key="${safeBareId}"]`) || container.querySelector(`[data-proj-id="${safeBareId}"]`)) : null);
     }
     if (!targetEl && container) {
-      targetEl = container.querySelector('tr, .m-card');
+      targetEl = container.querySelector(isKanban ? '.kanban-card' : 'tr, .m-card');
     }
     if (targetEl) {
       if (typeof targetEl.scrollIntoView === 'function') {

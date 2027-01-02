@@ -17,6 +17,7 @@
  *   - Pushes sanitized index to Apps Script Private Drive (`save_notion_index`).
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,23 +34,29 @@ const CONTAINER_BLOCK_TYPES = new Set([
   'synced_block',
   'bulleted_list_item',
   'numbered_list_item',
-  'quote',
-  'heading_1',
-  'heading_2',
-  'heading_3'
+  'quote'
 ]);
+
+export function redactNotionIds(str) {
+  return String(str || '')
+    .replace(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, '[REDACTED_ID]')
+    .replace(/\b[0-9a-fA-F]{32}\b/g, '[REDACTED_ID]');
+}
 
 export function normalizeNotionId(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const hexMatch = s.match(/([0-9a-fA-F]{32})/);
+  const base = s.split(/[?#]/)[0];
+  if (!base) return '';
+  const uuidMatch = base.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/);
+  if (uuidMatch) return uuidMatch[1].toLowerCase();
+  const hexMatch = base.match(/([0-9a-fA-F]{32})/);
   if (hexMatch) {
     const h = hexMatch[1].toLowerCase();
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
   }
-  const uuidMatch = s.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/);
-  if (uuidMatch) return uuidMatch[1].toLowerCase();
-  return s;
+  if (/[/\\?#\s]|\.\./.test(base)) return '';
+  return /^[A-Za-z0-9_-]+$/.test(base) ? base : '';
 }
 
 export function notionPageUrl(id, fallbackUrl = '') {
@@ -149,13 +156,19 @@ export async function notionFetch(endpoint, {
   notionVersion = DEFAULT_NOTION_VERSION,
   fetchImpl = globalThis.fetch,
   sleepImpl = defaultSleep,
-  maxRetries = 4
+  maxRetries = 4,
+  timeoutMs = 20000
 } = {}) {
   if (!token) throw new Error('Missing NOTION_TOKEN');
   if (typeof fetchImpl !== 'function') throw new Error('fetch implementation is required');
-  const url = endpoint.startsWith('http') ? endpoint : `${NOTION_API_BASE}${endpoint}`;
+  if (/^https?:\/\//i.test(endpoint) && !endpoint.startsWith('https://api.notion.com/')) {
+    throw new Error('Rejected non-Notion API URL');
+  }
+  const url = endpoint.startsWith('https://api.notion.com/') ? endpoint : `${NOTION_API_BASE}${endpoint}`;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = (ctrl && timeoutMs > 0) ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     let res;
     try {
       res = await fetchImpl(url, {
@@ -165,12 +178,18 @@ export async function notionFetch(endpoint, {
           'Notion-Version': notionVersion,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(ctrl ? { signal: ctrl.signal } : {})
       });
     } catch (err) {
-      if (attempt >= maxRetries) throw err;
+      if (attempt >= maxRetries) {
+        const msg = err && err.message ? redactNotionIds(err.message) : String(err);
+        throw new Error(`Notion API ${method} ${redactNotionIds(endpoint)} failed: ${msg}`);
+      }
       await sleepImpl(500 * (2 ** attempt));
       continue;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     if (res.ok) {
@@ -193,9 +212,12 @@ export async function notionFetch(endpoint, {
       const errBody = await res.text();
       detail = errBody.slice(0, 240);
     } catch {}
-    throw new Error(`Notion API ${method} ${endpoint} failed with HTTP ${status}${detail ? ': ' + detail : ''}`);
+    const safeMsg = redactNotionIds(`Notion API ${method} ${endpoint} failed with HTTP ${status}${detail ? ': ' + detail : ''}`);
+    const err = new Error(safeMsg);
+    err.status = status;
+    throw err;
   }
-  throw new Error(`Notion API ${method} ${endpoint} exhausted retries`);
+  throw new Error(redactNotionIds(`Notion API ${method} ${endpoint} exhausted retries`));
 }
 
 export async function queryAllDatabasePages(databaseId, { filter, ...opts } = {}) {
@@ -248,10 +270,13 @@ export async function crawlMedicalKnowledgePage(pageId, opts = {}) {
   const cleanId = normalizeNotionId(pageId);
   if (!cleanId) return [];
   const items = [];
-  const state = { currentH1: '', currentSub: '' };
+  const visited = new Set();
 
-  async function walk(parentId) {
-    const blocks = await listAllBlockChildren(parentId, opts);
+  async function walk(parentId, ctx) {
+    const normParent = normalizeNotionId(parentId);
+    if (!normParent || visited.has(normParent)) return;
+    visited.add(normParent);
+    const blocks = await listAllBlockChildren(normParent, opts);
     for (const block of blocks) {
       if (!block || typeof block !== 'object') continue;
       const type = block.type;
@@ -264,27 +289,27 @@ export async function crawlMedicalKnowledgePage(pageId, opts = {}) {
       if (type === 'heading_1') {
         const headingText = extractRichText(block.heading_1?.rich_text);
         if (headingText) {
-          state.currentH1 = headingText;
-          state.currentSub = '';
+          ctx.currentH1 = headingText;
+          ctx.currentSub = '';
         }
-        if (block.has_children) await walk(block.id);
+        if (block.has_children) await walk(block.id, { ...ctx });
         continue;
       }
 
       if (type === 'heading_2' || type === 'heading_3') {
         const subText = extractRichText(block[type]?.rich_text);
         if (subText) {
-          state.currentSub = subText;
+          ctx.currentSub = subText;
         }
-        if (block.has_children) await walk(block.id);
+        if (block.has_children) await walk(block.id, { ...ctx });
         continue;
       }
 
       if (type === 'child_page') {
         const title = String(block.child_page?.title || '').trim() || 'Untitled';
-        const category = state.currentH1 || 'General';
-        const subCategory = state.currentSub || '';
-        const tags = [state.currentH1, subCategory].filter(Boolean);
+        const category = ctx.currentH1 || 'General';
+        const subCategory = ctx.currentSub || '';
+        const tags = [ctx.currentH1, subCategory].filter(Boolean);
         items.push({
           id: String(block.id || '').trim(),
           title,
@@ -306,12 +331,18 @@ export async function crawlMedicalKnowledgePage(pageId, opts = {}) {
       }
 
       if (block.has_children && CONTAINER_BLOCK_TYPES.has(type)) {
-        await walk(block.id);
+        const targetId = (type === 'synced_block' && block.synced_block?.synced_from?.block_id)
+          ? block.synced_block.synced_from.block_id
+          : block.id;
+        const scopedCtx = (type === 'column_list' || type === 'column' || type === 'toggle')
+          ? { ...ctx }
+          : ctx;
+        await walk(targetId, scopedCtx);
       }
     }
   }
 
-  await walk(cleanId);
+  await walk(cleanId, { currentH1: '', currentSub: '' });
   return items;
 }
 
@@ -323,7 +354,14 @@ export async function syncDatabaseCollection(collection, databaseId, opts = {}) 
     ? { property: 'Archives', checkbox: { equals: false } }
     : undefined;
 
-  const pages = await queryAllDatabasePages(cleanId, { ...opts, filter });
+  let pages;
+  try {
+    pages = await queryAllDatabasePages(cleanId, { ...opts, filter });
+  } catch (err) {
+    const is400 = collection === 'Resource' && (err?.status === 400 || /\bHTTP 400\b/.test(String(err?.message || '')));
+    if (!is400) throw err;
+    pages = await queryAllDatabasePages(cleanId, { ...opts, filter: undefined });
+  }
   const items = [];
 
   for (const page of pages) {
@@ -401,8 +439,6 @@ export async function buildNotionIndex(config = {}, opts = {}) {
   if (!token) throw new Error('Missing NOTION_TOKEN');
 
   const reqOpts = { ...opts, token };
-  const collected = [];
-  const countsByCollection = {};
 
   const jobs = [
     { name: 'Inbox', enabled: Boolean(inboxDbId), run: () => syncDatabaseCollection('Inbox', inboxDbId, reqOpts) },
@@ -417,10 +453,20 @@ export async function buildNotionIndex(config = {}, opts = {}) {
     throw new Error('No Notion source IDs configured (set at least one NOTION_DB_*/NOTION_PAGE_* env var)');
   }
 
-  for (const job of enabledJobs) {
-    const rows = await job.run();
-    countsByCollection[job.name] = rows.length;
-    collected.push(...rows);
+  const jobResults = new Array(enabledJobs.length);
+  let nextIdx = 0;
+  const workerCount = Math.min(2, enabledJobs.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIdx < enabledJobs.length) {
+      const idx = nextIdx++;
+      jobResults[idx] = await enabledJobs[idx].run();
+    }
+  });
+  await Promise.all(workers);
+
+  const collected = [];
+  for (const rows of jobResults) {
+    if (Array.isArray(rows)) collected.push(...rows);
   }
 
   // Deduplicate by id while preserving order.
@@ -436,8 +482,11 @@ export async function buildNotionIndex(config = {}, opts = {}) {
     finalCounts[item.collection] = (finalCounts[item.collection] || 0) + 1;
   }
 
+  const itemsHash = createHash('sha256').update(JSON.stringify(items)).digest('hex');
+
   return {
     generated_at: new Date().toISOString(),
+    items_hash: itemsHash,
     counts: {
       total: items.length,
       by_collection: finalCounts
@@ -449,7 +498,10 @@ export async function buildNotionIndex(config = {}, opts = {}) {
 export async function pushNotionIndexToAppsScript(payload, {
   webappUrl,
   captureToken,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  sleepImpl = defaultSleep,
+  maxAttempts = 3,
+  timeoutMs = 30000
 } = {}) {
   const cleanUrl = String(webappUrl || '').trim();
   const cleanToken = String(captureToken || '').trim();
@@ -458,31 +510,65 @@ export async function pushNotionIndexToAppsScript(payload, {
   }
   if (!cleanToken) throw new Error('Missing CAPTURE_TOKEN');
 
-  const res = await fetchImpl(cleanUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    redirect: 'follow',
-    body: JSON.stringify({
-      action: 'save_notion_index',
-      token: cleanToken,
-      notion_index: payload
-    })
+  const bodyStr = JSON.stringify({
+    action: 'save_notion_index',
+    token: cleanToken,
+    notion_index: payload
   });
 
-  if (!res.ok) {
-    throw new Error(`Apps Script push failed with HTTP ${res.status}`);
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = (ctrl && timeoutMs > 0) ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    let res;
+    try {
+      res = await fetchImpl(cleanUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        body: bodyStr,
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      });
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        await sleepImpl(500 * (2 ** (attempt - 1)));
+        continue;
+      }
+      throw lastErr;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+
+    if (!res.ok) {
+      const err = new Error(`Apps Script push failed with HTTP ${res.status}`);
+      if (RETRYABLE_STATUSES.has(res.status) && attempt < maxAttempts) {
+        lastErr = err;
+        await sleepImpl(500 * (2 ** (attempt - 1)));
+        continue;
+      }
+      throw err;
+    }
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`Apps Script returned non-JSON response (${text.slice(0, 120)})`);
+    }
+    if (!json || !json.ok) {
+      const msg = String(json?.error || 'unknown error');
+      const err = new Error(`Apps Script rejected notion_index: ${msg}`);
+      if (/กำลังทำงานอื่นอยู่|locked/i.test(msg) && attempt < maxAttempts) {
+        lastErr = err;
+        await sleepImpl(500 * (2 ** (attempt - 1)));
+        continue;
+      }
+      throw err;
+    }
+    return json;
   }
-  const text = await res.text();
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error(`Apps Script returned non-JSON response (${text.slice(0, 120)})`);
-  }
-  if (!json || !json.ok) {
-    throw new Error(`Apps Script rejected notion_index: ${json?.error || 'unknown error'}`);
-  }
-  return json;
+  throw lastErr || new Error('Apps Script push failed');
 }
 
 function parseArgs(argv) {

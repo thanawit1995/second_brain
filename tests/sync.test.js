@@ -132,11 +132,15 @@ function makeEnv({
   lockFree = true,
   props = {},
   gmailThreads = null,
-  gmailAuthError = null
+  gmailAuthError = null,
+  refFolders = null,
+  inboxTree = null
 }) {
   const INDEX_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';
   const WEEKLY_FOLDER = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';
-  const calls = { docsGet: [], fetch: [], yahooFetch: [], sleeps: [], logs: [], puts: [], deletes: [], driveWrites: [], emails: [], triggers: [] };
+  const REF_FOLDER_ID = '12fmRlkY1_kRQz83f0B3IaaIM6JNl9azN';
+  const INBOX_FOLDER_ID = '1-ETDwNAFQKQPggpyhqr2Er2D0U3bmx7H';
+  const calls = { docsGet: [], fetch: [], yahooFetch: [], sleeps: [], logs: [], puts: [], deletes: [], driveWrites: [], emails: [], triggers: [], refScans: 0 };
   const store = Object.assign({ GITHUB_TOKEN: 'test-token', SYNC_TARGET_MODE: 'github_legacy' }, props);
   let remoteSha = 'sha-1';
   let fetchCount = 0;
@@ -231,16 +235,54 @@ function makeEnv({
         if (!files[id]) throw new Error('Drive mock: unknown file ' + id);
         return files[id];
       },
-      getFolderById: id => ({
-        getId: () => id,
-        createFile: (name, content, mimeType) => {
-          const nid = 'drive-created-' + (++createdSeq);
-          const f = makeFile(nid, name, new Date().toISOString(), content, id);
-          files[nid] = f;
-          calls.driveWrites.push({ id: nid, name, content: String(content), mimeType, mode: 'create' });
-          return f;
+      getFolderById: id => {
+        const makeIter = arr => {
+          let idx = 0;
+          return { hasNext: () => idx < arr.length, next: () => arr[idx++] };
+        };
+        const wrapMockFile = f => ({
+          getId: () => f.id,
+          getName: () => f.name,
+          getMimeType: () => f.mimeType || 'application/pdf',
+          isTrashed: () => Boolean(f.trashed),
+          getDateCreated: () => new Date(f.created || f.updated || '2027-01-01T00:00:00Z'),
+          getLastUpdated: () => new Date(f.updated || f.created || '2027-01-01T00:00:00Z')
+        });
+        const wrapMockFolder = fld => ({
+          getId: () => fld.id || fld.name,
+          getName: () => fld.name || '',
+          isTrashed: () => Boolean(fld.trashed),
+          getFiles: () => makeIter((fld.files || []).map(wrapMockFile)),
+          getFolders: () => makeIter((fld.subfolders || []).map(wrapMockFolder))
+        });
+        if (id === REF_FOLDER_ID && Array.isArray(refFolders)) {
+          return {
+            getId: () => id,
+            getFolders: () => {
+              calls.refScans++;
+              return makeIter(refFolders.map(wrapMockFolder));
+            },
+            getFiles: () => makeIter([])
+          };
         }
-      }),
+        if (id === INBOX_FOLDER_ID && inboxTree) {
+          return {
+            getId: () => id,
+            getFiles: () => makeIter((inboxTree.files || []).map(wrapMockFile)),
+            getFolders: () => makeIter((inboxTree.subfolders || []).map(wrapMockFolder))
+          };
+        }
+        return {
+          getId: () => id,
+          createFile: (name, content, mimeType) => {
+            const nid = 'drive-created-' + (++createdSeq);
+            const f = makeFile(nid, name, new Date().toISOString(), content, id);
+            files[nid] = f;
+            calls.driveWrites.push({ id: nid, name, content: String(content), mimeType, mode: 'create' });
+            return f;
+          }
+        };
+      },
       searchFiles: q => {
         const pm = String(q || '').match(/'([^']+)'\s+in\s+parents/);
         const folderId = pm ? pm[1] : null;
@@ -577,12 +619,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.8-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.10-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.8.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.10.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1122,7 +1164,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.8.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.10.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1258,7 +1300,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.8.0');
+  assert.strictEqual(ping.version, '6.10.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1446,7 +1488,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.8-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.10-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1852,7 +1894,7 @@ test('v6.6.0: ping returns health status for Gmail auth and installed triggers',
     postData: { contents: JSON.stringify({ token: 'tok-hlth', action: 'ping' }) }
   }).body);
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.8.0');
+  assert.strictEqual(ping.version, '6.10.0');
   assert.ok(ping.health, 'ping must include health object');
   assert.strictEqual(ping.health.gmail_auth_ready, true);
   assert.strictEqual(ping.health.triggers.ok, true);
@@ -2139,6 +2181,518 @@ test('v6.8.0: save_note_summary persists NOTE_SUMMARIES_LIVE.json privately, mer
   assert.strictEqual(sClear.note_summaries['note:notion:med-1'].text, '');
   assert.strictEqual(sClear.note_summaries['note:notion:med-1'].ts, 1700000300000);
 });
+
+test('v6.9.0: auth hardening — transparent hash migration, set_credentials lockout, and doPost JSON/size guards', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { SYNC_TARGET_MODE: 'private_drive' }
+  });
+  const postRaw = raw => JSON.parse(env.sandbox.doPost({ postData: { contents: raw } }).body);
+  const post = payload => postRaw(JSON.stringify(payload));
+
+  // Non-object JSON & oversized payload rejected cleanly
+  assert.strictEqual(postRaw('null').ok, false);
+  assert.strictEqual(postRaw('[1,2]').ok, false);
+  assert.strictEqual(postRaw('"' + 'a'.repeat(15 * 1024 * 1024 + 10) + '"').ok, false);
+
+  // Seed legacy iter=1000 credential directly
+  const oldSalt = 'legacy-salt-1';
+  const oldHash = env.sandbox.hashPassword_('LegacyPass123!', oldSalt, 1000);
+  env.store.AUTH_CRED_JSON = JSON.stringify({
+    username: 'docowner',
+    salt: oldSalt,
+    hash: oldHash,
+    iter: 1000,
+    updated_at: '2026-11-01 00:00:00'
+  });
+
+  // Login succeeds and transparently upgrades iter to 10000 with a new salt
+  const l1 = post({ action: 'login', username: 'docowner', password: 'LegacyPass123!' });
+  assert.strictEqual(l1.ok, true);
+  const upgraded = JSON.parse(env.store.AUTH_CRED_JSON);
+  assert.strictEqual(upgraded.iter, 10000);
+  assert.notStrictEqual(upgraded.salt, oldSalt);
+
+  // Subsequent login with upgraded credential still succeeds
+  const l2 = post({ action: 'login', username: 'docowner', password: 'LegacyPass123!' });
+  assert.strictEqual(l2.ok, true);
+
+  // set_credentials rate-limits after 10 wrong current_password attempts
+  let lastRes = null;
+  for (let i = 0; i < 10; i++) {
+    if (i === 5) {
+      const p = post({ token: l2.session_token, action: 'ping' });
+      assert.strictEqual(p.ok, true);
+    }
+    lastRes = post({
+      token: l2.session_token,
+      action: 'set_credentials',
+      current_password: 'WrongPassword-' + i,
+      new_password: 'NewPassword999!'
+    });
+    assert.strictEqual(lastRes.ok, false);
+  }
+  assert.strictEqual(lastRes.rate_limited, true);
+  const blocked = post({
+    token: l2.session_token,
+    action: 'set_credentials',
+    current_password: 'LegacyPass123!',
+    new_password: 'NewPassword999!'
+  });
+  assert.strictEqual(blocked.ok, false);
+  assert.strictEqual(blocked.rate_limited, true);
+});
+
+test('v6.9.0: prototype-pollution keys and unsafe URLs are sanitized across maps, links, email digest, and capture actions', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'tok-sec', SYNC_TARGET_MODE: 'private_drive' }
+  });
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // Dangerous keys stripped in sanitizeMarkMap_ & sanitizeNoteSummariesMap_
+  const dirtyMarks = JSON.parse('{"__proto__":123,"constructor":456,"prototype":789,"ok:1":1700000000000}');
+  const cleanMarks = env.sandbox.sanitizeMarkMap_(dirtyMarks);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(cleanMarks, '__proto__'), false);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(cleanMarks, 'constructor'), false);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(cleanMarks, 'prototype'), false);
+  assert.strictEqual(cleanMarks['ok:1'], 1700000000000);
+
+  const dirtySums = JSON.parse('{"__proto__":{"text":"x","ts":1700000000000},"constructor":{"text":"y","ts":1700000000000},"prototype":{"text":"z","ts":1700000000000},"note:ok":{"text":"good","ts":1700000000000}}');
+  const cleanSums = env.sandbox.sanitizeNoteSummariesMap_(dirtySums);
+  assert.deepStrictEqual(Object.keys(cleanSums), ['note:ok']);
+
+  // Single dangerous key rejected by save_note_summary
+  assert.strictEqual(post({ token: 'tok-sec', action: 'save_note_summary', key: '__proto__', summary: 'bad' }).ok, false);
+
+  // resolveLink_ strips javascript: / data: schemes
+  assert.strictEqual(env.sandbox.resolveLink_({ text: 'javascript:alert(1)', links: [] }), '');
+  assert.strictEqual(env.sandbox.resolveLink_({ text: 'data:text/html,<h1>x</h1>', links: [] }), '');
+  assert.strictEqual(env.sandbox.resolveLink_({ text: 'Safe Label', links: ['javascript:alert(1)'] }), 'Safe Label');
+  assert.strictEqual(env.sandbox.resolveLink_({ text: 'Safe Label', links: ['https://example.com/a'] }), 'https://example.com/a');
+
+  // normalizeEmailDigest_ restricts fallback gmail_url to https://mail.google.com/
+  const emails = env.sandbox.normalizeEmailDigest_([
+    { thread_id: '-', date: '2026-12-10', gmail_url: 'https://evil.example/phish', subject: 'Hi' },
+    { thread_id: '-', date: '2026-12-10', gmail_url: 'http://mail.google.com/mail/u/0/#inbox', subject: 'Http' },
+    { thread_id: '-', date: '2026-12-10', gmail_url: 'https://mail.google.com/mail/u/0/#starred', subject: 'Ok' }
+  ]);
+  assert.strictEqual(emails[0].gmail_url, 'https://mail.google.com/mail/u/0/#inbox');
+  assert.strictEqual(emails[1].gmail_url, 'https://mail.google.com/mail/u/0/#inbox');
+  assert.strictEqual(emails[2].gmail_url, 'https://mail.google.com/mail/u/0/#starred');
+
+  // capture_note rejects javascript:-only URL with empty title/topic
+  const badNote = post({ token: 'tok-sec', action: 'capture_note', doc_url: 'javascript:alert(1)', sync: false });
+  assert.strictEqual(badNote.ok, false);
+
+  // capture_project normalizes domain, phase, impact, and strips javascript: doc_url
+  const projRes = post({
+    token: 'tok-sec',
+    action: 'capture_project',
+    proj_id: 'HA-001',
+    domain: 'telemed',
+    phase: 'กำลังดำเนินการ',
+    impact: 'high',
+    blocker: 'ไม่มี',
+    doc_url: 'javascript:alert(1)',
+    sync: false
+  });
+  assert.strictEqual(projRes.ok, true);
+  assert.strictEqual(projRes.row.domain, 'telemedicine');
+  assert.strictEqual(projRes.row.phase, 'in-progress');
+  assert.strictEqual(projRes.row.impact, 'High');
+  assert.strictEqual(projRes.row.blocker, '-');
+  assert.strictEqual(projRes.row.doc_url, undefined);
+});
+
+test('v6.9.0: save_note_summary accepts note_summaries, save_notion_index hashes & skips unchanged, get_data/ping use Drive meta fast-path', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { CAPTURE_TOKEN: 'tok-fast', SYNC_TARGET_MODE: 'private_drive' }
+  });
+  env.sandbox.runSync_({ force: true, trigger: 'seed' });
+  env.sandbox.setupOwnerLogin('docowner', 'SecretPass123!');
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // save_note_summary accepts Phase 1 frontend's body.note_summaries and skips redundant writes
+  const ns1 = post({
+    token: 'tok-fast',
+    action: 'save_note_summary',
+    note_summaries: { 'note:notion:p1': { text: 'Phase 1 summary', ts: 1700000500000 } }
+  });
+  assert.strictEqual(ns1.ok, true);
+  assert.strictEqual(ns1.unchanged, false);
+  assert.strictEqual(ns1.note_summaries['note:notion:p1'].text, 'Phase 1 summary');
+  const writesAfterNs1 = env.calls.driveWrites.length;
+  const nsSame = post({
+    token: 'tok-fast',
+    action: 'save_note_summary',
+    note_summaries: { 'note:notion:p1': { text: 'Phase 1 summary', ts: 1700000500000 } }
+  });
+  assert.strictEqual(nsSame.ok, true);
+  assert.strictEqual(nsSame.unchanged, true);
+  assert.strictEqual(env.calls.driveWrites.length, writesAfterNs1);
+
+  // save_notion_index stores 64-hex items_hash and skips rewrite when identical
+  const notionItems = [{ id: 'n-1', title: 'Alpha', collection: 'Medical knowledge', category: 'MED', notion_url: 'https://www.notion.so/n1' }];
+  const ni1 = post({
+    token: 'tok-fast',
+    action: 'save_notion_index',
+    notion_index: { generated_at: '2027-01-01T10:00:00.000Z', items: notionItems }
+  });
+  assert.strictEqual(ni1.ok, true);
+  assert.strictEqual(ni1.unchanged, false);
+  assert.match(ni1.saved.items_hash, /^[0-9a-f]{64}$/);
+  const writesAfterNi1 = env.calls.driveWrites.length;
+  const niSame = post({
+    token: 'tok-fast',
+    action: 'save_notion_index',
+    notion_index: { generated_at: '2027-01-01T12:00:00.000Z', items: notionItems }
+  });
+  assert.strictEqual(niSame.ok, true);
+  assert.strictEqual(niSame.unchanged, true);
+  assert.strictEqual(niSame.saved.generated_at, '2027-01-01T10:00:00.000Z');
+  assert.strictEqual(env.calls.driveWrites.length, writesAfterNi1);
+
+  // force: true still writes even when items_hash matches
+  const niForce = post({
+    token: 'tok-fast',
+    action: 'save_notion_index',
+    force: true,
+    notion_index: { generated_at: '2027-01-01T13:00:00.000Z', items: notionItems }
+  });
+  assert.strictEqual(niForce.ok, true);
+  assert.strictEqual(niForce.unchanged, false);
+  assert.strictEqual(niForce.saved.generated_at, '2027-01-01T13:00:00.000Z');
+
+  // Wrap getBlob on live JSON & notion index files to verify metadata fast-path skips reading blobs
+  const liveFile = env.files[env.store.LIVE_DATA_FILE_ID];
+  const notionFile = env.files[env.store.NOTION_INDEX_FILE_ID];
+  let liveReads = 0;
+  let notionReads = 0;
+  const origLiveBlob = liveFile.getBlob.bind(liveFile);
+  const origNotionBlob = notionFile.getBlob.bind(notionFile);
+  liveFile.getBlob = () => { liveReads++; return origLiveBlob(); };
+  notionFile.getBlob = () => { notionReads++; return origNotionBlob(); };
+
+  const loginRes = post({ action: 'login', username: 'docowner', password: 'SecretPass123!' });
+  assert.strictEqual(loginRes.ok, true);
+  liveReads = 0;
+  notionReads = 0;
+
+  // get_data with matching known_updated & known_notion_updated skips BOTH blob reads
+  const gFast = post({
+    token: loginRes.session_token,
+    action: 'get_data',
+    known_updated: loginRes.last_updated,
+    known_notion_updated: '2027-01-01T13:00:00.000Z'
+  });
+  assert.strictEqual(gFast.ok, true);
+  assert.strictEqual(gFast.unchanged, true);
+  assert.strictEqual(gFast.notion_index, undefined);
+  assert.strictEqual(liveReads, 0, 'fast-path must skip reading 00_MASTER_DATA_LIVE.json blob');
+  assert.strictEqual(notionReads, 0, 'fast-path must skip reading NOTION_INDEX_LIVE.json blob');
+
+  // ping also skips reading NOTION_INDEX_LIVE.json blob
+  const ping = post({ token: loginRes.session_token, action: 'ping' });
+  assert.strictEqual(ping.notion_sync.count, 1);
+  assert.strictEqual(ping.notion_sync.generated_at, '2027-01-01T13:00:00.000Z');
+  assert.strictEqual(notionReads, 0, 'ping fast-path must skip reading NOTION_INDEX_LIVE.json blob');
+
+  // Updating Notion index refreshes meta and forces get_data to read the new index
+  post({
+    token: 'tok-fast',
+    action: 'save_notion_index',
+    notion_index: {
+      generated_at: '2027-01-01T15:00:00.000Z',
+      items: [{ id: 'n-2', title: 'Beta', collection: 'Book Tracker', category: 'Books', notion_url: 'https://www.notion.so/n2' }]
+    }
+  });
+  const gUpdated = post({
+    token: loginRes.session_token,
+    action: 'get_data',
+    known_updated: loginRes.last_updated,
+    known_notion_updated: '2027-01-01T13:00:00.000Z'
+  });
+  assert.strictEqual(gUpdated.unchanged, true);
+  assert.strictEqual(liveReads, 0);
+  assert.strictEqual(notionReads, 1);
+  assert.strictEqual(gUpdated.notion_index.items[0].title, 'Beta');
+});
+
+test('v6.9.0: GAS 9KB limits — saveStoredMarks_ trims oldest entries and syncAssetPrices_ spills cache to Drive', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { SYNC_TARGET_MODE: 'private_drive', DISABLE_PRICE_FAILURE_EMAIL: 'true' }
+  });
+
+  // 1) saveStoredMarks_ trims oversized tombstones/done to stay safely under 8500 bytes
+  const done = {};
+  const done_del = {};
+  for (let i = 0; i < 160; i++) {
+    const k = 'note:notion:very-long-identifier-padding-' + String(i).padStart(4, '0') + '-' + 'x'.repeat(50);
+    done[k] = 1700000000000 + i;
+    done_del['del:' + k] = 1700000000000 + i;
+  }
+  const savedMarks = env.sandbox.saveStoredMarks_(env.sandbox.PropertiesService.getScriptProperties(), { done, done_del, pins: {}, pins_del: {} });
+  const marksBytes = Buffer.byteLength(env.store.USER_MARKS_JSON, 'utf8');
+  assert.ok(marksBytes <= 8500, 'USER_MARKS_JSON must stay under 8500 bytes, got ' + marksBytes);
+  assert.ok(Object.keys(savedMarks.done).length > 0, 'newest done entries should be kept');
+
+  // 2) syncAssetPrices_ spills cache to Drive when > 8000 bytes and reloads it transparently
+  const manyStocks = [];
+  for (let i = 0; i < 60; i++) {
+    manyStocks.push({ ticker: 'TICK' + String(i).padStart(2, '0'), market: 'US' });
+  }
+  const payload = { stock_master: manyStocks, watchlist: [] };
+  const rep1 = env.sandbox.syncAssetPrices_(payload, env.sandbox.PropertiesService.getScriptProperties(), { refreshAll: true });
+  assert.strictEqual(rep1.total, 60);
+  assert.strictEqual(env.store.ASSET_PRICE_CACHE_V1, '__DRIVE__');
+  assert.ok(env.store.PRICE_CACHE_FILE_ID);
+  const spilled = JSON.parse(env.files[env.store.PRICE_CACHE_FILE_ID].getBlob().getDataAsString('UTF-8'));
+  assert.strictEqual(Object.keys(spilled).length, 60);
+
+  // Second run without refreshAll loads Drive cache and performs zero new Yahoo fetches
+  env.calls.yahooFetch.length = 0;
+  const rep2 = env.sandbox.syncAssetPrices_(payload, env.sandbox.PropertiesService.getScriptProperties(), { refreshAll: false });
+  assert.strictEqual(rep2.newly_fetched, 0);
+  assert.strictEqual(env.calls.yahooFetch.length, 0);
+});
+
+test('v6.9.0: Yahoo fetchAll parallel batching, Retry-After header, HTTPS webhook, masked setupPrivateMode log, and trigger timezone', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile,
+    props: { SYNC_TARGET_MODE: 'private_drive', ALERT_WEBHOOK_URL: 'http://insecure.example/hook', DISABLE_PRICE_FAILURE_EMAIL: 'true' }
+  });
+
+  // fetchAll batching with fallback for failed primary ticker
+  let fetchAllBatches = 0;
+  env.sandbox.UrlFetchApp.fetchAll = reqs => {
+    fetchAllBatches++;
+    return reqs.map(r => {
+      if (r.url.includes('/AAPL?')) {
+        return {
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({
+            chart: { result: [{ meta: { regularMarketPrice: 205, chartPreviousClose: 200, currency: 'USD' }, indicators: { quote: [{ close: [200, 205] }] } }] }
+          })
+        };
+      }
+      return { getResponseCode: () => 404, getContentText: () => '{}' };
+    });
+  };
+  const payload = { stock_master: [{ ticker: 'AAPL', market: 'US' }, { ticker: 'MSFT', market: 'US' }], watchlist: [] };
+  const rep = env.sandbox.syncAssetPrices_(payload, env.sandbox.PropertiesService.getScriptProperties(), { refreshAll: true });
+  assert.strictEqual(fetchAllBatches, 1);
+  assert.strictEqual(rep.ok, 2);
+  assert.strictEqual(payload.stock_master[0].price_live, 205);
+  assert.ok(env.calls.yahooFetch.includes('MSFT'), 'failed primary in fetchAll must fall back to fetchYahooQuote_');
+
+  // fetchWithRetry_ honors numeric Retry-After header on HTTP 429
+  env.calls.sleeps.length = 0;
+  let attempts = 0;
+  const origFetch = env.sandbox.UrlFetchApp.fetch;
+  env.sandbox.UrlFetchApp.fetch = (url, opts) => {
+    attempts++;
+    if (attempts === 1) {
+      return { getResponseCode: () => 429, getContentText: () => 'rate limit', getAllHeaders: () => ({ 'Retry-After': '3' }) };
+    }
+    return { getResponseCode: () => 200, getContentText: () => 'ok', getAllHeaders: () => ({}) };
+  };
+  const raRes = env.sandbox.fetchWithRetry_('https://example.com/test', { method: 'get' }, Date.now() + 20000, 2);
+  assert.strictEqual(raRes.getResponseCode(), 200);
+  assert.deepStrictEqual(env.calls.sleeps, [3000]);
+  env.sandbox.UrlFetchApp.fetch = origFetch;
+
+  // notifyPriceSyncFailure_ ignores http:// webhook and accepts https://
+  env.calls.fetch.length = 0;
+  env.sandbox.notifyPriceSyncFailure_({ ok: 0, total: 1, failed: 1, failed_items: [{ ticker: 'BAD', market: 'US', error: '404' }] }, env.sandbox.PropertiesService.getScriptProperties());
+  assert.strictEqual(env.calls.fetch.length, 0);
+  env.store.ALERT_WEBHOOK_URL = 'https://secure.example/hook';
+  env.sandbox.notifyPriceSyncFailure_({ ok: 0, total: 1, failed: 1, failed_items: [{ ticker: 'BAD', market: 'US', error: '404' }] }, env.sandbox.PropertiesService.getScriptProperties());
+  assert.strictEqual(env.calls.fetch.length, 1);
+  assert.strictEqual(env.calls.fetch[0].url, 'https://secure.example/hook');
+
+  // setupPrivateMode masks CAPTURE_TOKEN in Logger.log while returning full token
+  env.calls.logs.length = 0;
+  const priv = env.sandbox.setupPrivateMode();
+  assert.ok(priv.token && priv.token.length >= 32);
+  assert.ok(!env.calls.logs.some(line => line.includes(priv.token)), 'full CAPTURE_TOKEN must not appear in Logger.log');
+
+  // installWeeklyInitTrigger pins Asia/Bangkok timezone
+  env.sandbox.installWeeklyInitTrigger();
+  const wkTrig = env.calls.triggers.find(t => t.handler === 'createCurrentWeekDoc');
+  assert.ok(wkTrig);
+  assert.strictEqual(wkTrig.tz, 'Asia/Bangkok');
+});
+
+test('v6.9.0: normalizeIsoDate_ calendar check, weekday-based weekend detection, and formatWeeklyOvertimeCell_ count replace', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile
+  });
+  const warnings = [];
+  assert.strictEqual(env.sandbox.normalizeIsoDate_('2026-02-30', warnings, 't'), '');
+  assert.strictEqual(env.sandbox.normalizeIsoDate_('2026-13-45', warnings, 't'), '');
+  assert.strictEqual(env.sandbox.normalizeIsoDate_('31/04/2026', warnings, 't'), '');
+  assert.strictEqual(warnings.length, 3);
+  assert.strictEqual(env.sandbox.normalizeIsoDate_('2024-02-29', warnings, 't'), '2024-02-29');
+
+  assert.strictEqual(env.sandbox.formatWeeklyOvertimeCell_('เวรนอกเวลา (7 ราย)', 9), 'เวรนอกเวลา (9 ราย)');
+  assert.strictEqual(env.sandbox.formatWeeklyOvertimeCell_('คลินิกเสริม 3 เคส', 5), 'คลินิกเสริม 5 เคส');
+
+  // Row >= 6 with a Monday ISO date must NOT be flagged as weekend
+  const customWeekly = doc('2026-12-11_SYS_Weekly-Work-W50', [
+    table([
+      ['วัน/วันที่', 'งานเช้า', 'ยอดเช้า', 'งานบ่าย', 'ยอดบ่าย', 'นอกเวลา/OT', 'Home Ward / Palliative', 'Issue / Action'],
+      ['วัน 2026-12-07', 'OPD', '10', '-', '-', 'ไม่มี', '-', '-'],
+      ['วัน 2026-12-08', 'OPD', '10', '-', '-', 'ไม่มี', '-', '-'],
+      ['วัน 2026-12-09', 'OPD', '10', '-', '-', 'ไม่มี', '-', '-'],
+      ['วัน 2026-12-10', 'OPD', '10', '-', '-', 'ไม่มี', '-', '-'],
+      ['วัน 2026-12-11', 'OPD', '10', '-', '-', 'ไม่มี', '-', '-'],
+      ['วัน 2026-12-14', '-', '-', '-', '-', 'ไม่มี', '-', '-']
+    ])
+  ]);
+  const wkData = env.sandbox.extractWeeklyData_(customWeekly, { getId: () => 'w', getName: () => '2026-12-11_SYS_Weekly-Work-W50', getUrl: () => 'https://docs.google.com/document/d/w/edit' }, []);
+  const monRow = wkData.schedule.find(r => r.date === '2026-12-14');
+  assert.ok(monRow);
+  assert.strictEqual(monRow.am_work, '-', 'Monday at row index 6 must not be turned into วันหยุดสุดสัปดาห์');
+});
+
+test('v6.10.0: 05_Reference auto-indexer, topic preservation, ghost cleanup, 04_Inbox-Notes pending count, and 20-min throttle', () => {
+  const refFolders = [
+    {
+      name: 'Medical guideline',
+      files: [
+        { id: 'f-existing', name: 'DM_CPG_2026_Renamed.pdf', mimeType: 'application/pdf', created: '2026-12-01T00:00:00Z' },
+        { id: 'f-new', name: 'Notability_HTN_2027.pdf', mimeType: 'application/pdf', created: '2027-01-02T03:00:00Z' }
+      ],
+      subfolders: [
+        {
+          name: 'Cardio',
+          files: [
+            { id: 'f-nested', name: 'ACC_HF_Guideline.pdf', mimeType: 'application/pdf', created: '2026-12-28T03:00:00Z' }
+          ]
+        }
+      ]
+    },
+    {
+      name: 'ENT',
+      files: [
+        { id: 'f-ent', name: 'Vertigo_Slide.pdf', mimeType: 'application/pdf', created: '2026-12-30T03:00:00Z' }
+      ]
+    }
+  ];
+  const inboxTree = {
+    files: [{ id: 'in-1', name: 'Quick_Scan.pdf', mimeType: 'application/pdf', updated: '2027-01-02T02:00:00Z' }],
+    subfolders: [
+      { name: 'FAMMED', files: [{ id: 'in-2', name: 'Case_Note.pdf', mimeType: 'application/pdf', updated: '2027-01-02T01:00:00Z' }] }
+    ]
+  };
+  const baseWithExisting = syntheticBase();
+  baseWithExisting.note_inbox = [
+    {
+      captured: '2026-11-10',
+      source_file: 'DM_CPG_2026.pdf',
+      origin: 'literature',
+      topic: 'Rich curated AI summary for DM CPG',
+      processed: 'Y',
+      links_to: 'Fammed knowledge',
+      doc_url: 'https://drive.google.com/file/d/f-existing/view?usp=drivesdk'
+    }
+  ];
+  const remoteWithGhost = {
+    note_inbox: [
+      {
+        captured: '2026-12-20',
+        source_file: 'Deleted_Auto_PDF.pdf',
+        origin: 'pdf',
+        topic: '-',
+        processed: 'Y',
+        links_to: 'ENT',
+        doc_url: 'https://drive.google.com/file/d/f-gone/view?usp=drivesdk',
+        auto_indexed: true
+      }
+    ]
+  };
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: baseWithExisting,
+    remoteJson: remoteWithGhost,
+    weeklyFile,
+    refFolders,
+    inboxTree
+  });
+
+  const st1 = env.sandbox.forceSyncNow();
+  assert.strictEqual(st1.status, 'ok');
+  const out1 = decodePut(env.calls.puts[0]);
+
+  // Metadata links and inbox_pending populated
+  assert.ok(out1.metadata.links.reference_folder.includes('12fmRlkY1_kRQz83f0B3IaaIM6JNl9azN'));
+  assert.ok(out1.metadata.links.inbox_folder.includes('1-ETDwNAFQKQPggpyhqr2Er2D0U3bmx7H'));
+  assert.strictEqual(out1.metadata.inbox_pending.count, 2);
+  assert.strictEqual(out1.metadata.inbox_pending.sample.length, 2);
+  assert.strictEqual(out1.metadata.sync.drive_scan.ref_files, 4);
+  assert.strictEqual(out1.metadata.sync.drive_scan.ref_categories, 2);
+
+  // Auto-indexed new files + nested depth-1 file appear in note_inbox
+  const newNote = out1.note_inbox.find(n => n.doc_url.includes('/d/f-new/'));
+  assert.ok(newNote);
+  assert.strictEqual(newNote.links_to, 'Medical guideline');
+  assert.strictEqual(newNote.origin, 'notability');
+  assert.strictEqual(newNote.processed, 'Y');
+  assert.strictEqual(newNote.mime_type, 'application/pdf');
+  assert.strictEqual(newNote.in_reference, true);
+  assert.strictEqual(newNote.auto_indexed, true);
+  const nestedNote = out1.note_inbox.find(n => n.doc_url.includes('/d/f-nested/'));
+  assert.ok(nestedNote && nestedNote.links_to === 'Medical guideline');
+  assert.strictEqual(nestedNote.origin, 'literature');
+
+  // Existing curated note keeps topic/captured/origin, updates folder links_to & source_file
+  const existingNote = out1.note_inbox.find(n => n.doc_url.includes('/d/f-existing/'));
+  assert.ok(existingNote);
+  assert.strictEqual(existingNote.topic, 'Rich curated AI summary for DM CPG');
+  assert.strictEqual(existingNote.captured, '2026-11-10');
+  assert.strictEqual(existingNote.origin, 'literature');
+  assert.strictEqual(existingNote.links_to, 'Medical guideline');
+  assert.strictEqual(existingNote.source_file, 'DM_CPG_2026_Renamed.pdf');
+  assert.strictEqual(existingNote.in_reference, true);
+
+  // Removed auto_indexed ghost note is cleanly dropped
+  assert.strictEqual(out1.note_inbox.some(n => n.doc_url.includes('/d/f-gone/')), false);
+
+  // Non-forced tick within 20 minutes skips Drive folder scans (cached signature -> unchanged)
+  const scanMeta = JSON.parse(env.store.REF_SCAN_META_V1);
+  assert.ok(scanMeta.ref_sig && scanMeta.inbox_sig);
+  const refCallsBefore = env.calls.refScans;
+  refFolders[1].files.push({ id: 'f-brand-new', name: 'New_ENT.pdf', mimeType: 'application/pdf', created: '2027-01-02T04:00:00Z' });
+  const stThrottled = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(stThrottled.status, 'unchanged');
+  assert.strictEqual(env.calls.refScans, refCallsBefore, 'throttled 10-min tick must not re-scan 05_Reference');
+
+  // Forcing a sync (or aging REF_SCAN_META_V1 past 20 min) picks up the new file and invalidates signature
+  scanMeta.ts = Date.now() - 25 * 60 * 1000;
+  env.store.REF_SCAN_META_V1 = JSON.stringify(scanMeta);
+  const stRescan = env.sandbox.checkAndSyncToGitHub();
+  assert.strictEqual(stRescan.status, 'ok');
+  assert.ok(env.calls.refScans > refCallsBefore);
+  const out2 = decodePut(env.calls.puts[1]);
+  assert.ok(out2.note_inbox.some(n => n.doc_url.includes('/d/f-brand-new/')));
+});
+
+
 
 if (process.env.FIXTURE_DIR) {
   test('real-data fixture (FIXTURE_DIR)', () => {

@@ -26,16 +26,20 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.8.0';
-const SCHEMA_VERSION = '6.8-Private-PWA';
+const SYNC_VERSION = '6.10.0';
+const SCHEMA_VERSION = '6.10-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
 const WEEKLY_FOLDER_ID = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';          // โฟลเดอร์ weekly_work
+const INBOX_NOTES_FOLDER_ID = '1-ETDwNAFQKQPggpyhqr2Er2D0U3bmx7H';     // โฟลเดอร์ 04_Inbox-Notes
+const REFERENCE_FOLDER_ID = '12fmRlkY1_kRQz83f0B3IaaIM6JNl9azN';       // โฟลเดอร์ 05_Reference
+const ARCHIVE_FOLDER_ID = '1YdpgDfsj3lYnem83N6Iji7FR3XNNA5cl';         // โฟลเดอร์ 99_Archive
 const BASE_JSON_FILE_ID = '1jjp_xCjNBF-rlS-Z6fpMq7RzqrkNRoC4';         // 00_MASTER_DATA_BASE.json
 const LIVE_DATA_FILE_NAME = '00_MASTER_DATA_LIVE.json';                // ไฟล์ live JSON ส่วนตัวในโฟลเดอร์ 00_Index
 const NOTION_INDEX_FILE_NAME = 'NOTION_INDEX_LIVE.json';               // ดัชนี Notion ส่วนตัวในโฟลเดอร์ 00_Index
 const NOTE_SUMMARIES_FILE_NAME = 'NOTE_SUMMARIES_LIVE.json';           // คำอธิบายย่อโน้ตส่วนตัวในโฟลเดอร์ 00_Index
+const PRICE_CACHE_FILE_NAME = 'ASSET_PRICE_CACHE_LIVE.json';           // แคชราคาสินทรัพย์ส่วนเกิน 9KB ในโฟลเดอร์ 00_Index
 const SCHEDULE_SHEET_ID = '1RaR4JBKmPKo4ga9eV1FVLxng34YQOr8ICvWXJnNqCw4'; // ตารางงาน FM Sukhothai 2569
 const EMAIL_DIGEST_DOC_NAME = '00_EMAIL_DIGEST_LATEST';
 const DOCTOR_NAME_MATCH = 'ธนวิชญ์';
@@ -47,17 +51,23 @@ const GITHUB_BRANCH = 'main';
 const GITHUB_FILE_PATH = '00_MASTER_DATA.json';
 
 const SYNC_INTERVAL_MINUTES = 10;            // ค่าที่ ScriptApp รองรับ: 1, 5, 10, 15, 30
+const REF_SCAN_INTERVAL_MS = 20 * 60 * 1000; // สแกน 05_Reference & 04_Inbox-Notes ทุก 20 นาทีเมื่อไม่บังคับ
+const REF_SCAN_MAX_FILES = 2000;
+const INBOX_SCAN_MAX_FILES = 200;
 const PRICE_REFRESH_HOUR_BKK = 4;            // อัปเดตราคาสินทรัพย์ทุกวัน 04:00 น. (Asia/Bangkok)
 const PRICE_FAILED_RETRY_MS = 30 * 60 * 1000; // retry สินทรัพย์ที่ดึงราคาพลาดหลังผ่านไป 30 นาที
+const PRICE_FETCH_BATCH_SIZE = 8;            // ขนาด batch สำหรับ UrlFetchApp.fetchAll
 const SOFT_TIME_LIMIT_MS = 4.5 * 60 * 1000;  // ห้ามเริ่ม Push หลังเวลานี้
 const HARD_DEADLINE_MS = 5.3 * 60 * 1000;    // ห้าม retry/sleep เลยเวลานี้ (GAS ตัดที่ 6 นาที)
 const LOCK_WAIT_MS = 10 * 1000;
+const MAX_DOPOST_BYTES = 15 * 1024 * 1024;
+const PROP_VALUE_SOFT_LIMIT = 8000;          // margin ปลอดภัยต่ำกว่าลิมิต 9KB ของ PropertiesService
 const RETRYABLE_HTTP = [408, 429, 500, 502, 503, 504];
 const TZ = 'Asia/Bangkok';
 
 const AUTH_MAX_FAILS = 10;
 const AUTH_LOCKOUT_MS = 15 * 60 * 1000;
-const PASSWORD_HASH_ITER = 1000;
+const PASSWORD_HASH_ITER = 10000;
 const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 const MAX_ACTIVE_SESSIONS = 8;
 const MARKS_TTL_MS = 60 * 24 * 3600 * 1000;
@@ -68,10 +78,15 @@ const PROP_STATUS = 'LAST_SYNC_STATUS';
 const PROP_TOKEN = 'GITHUB_TOKEN';
 const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
 const PROP_LIVE_DATA_FILE_ID = 'LIVE_DATA_FILE_ID';
+const PROP_LIVE_META = 'LIVE_DATA_META_V1';
 const PROP_NOTION_INDEX_FILE_ID = 'NOTION_INDEX_FILE_ID';
+const PROP_NOTION_META = 'NOTION_INDEX_META_V1';
 const PROP_NOTE_SUMMARIES_FILE_ID = 'NOTE_SUMMARIES_FILE_ID';
+const PROP_PRICE_CACHE_FILE_ID = 'PRICE_CACHE_FILE_ID';
+const PROP_REF_SCAN_META = 'REF_SCAN_META_V1';
 const PROP_SYNC_TARGET = 'SYNC_TARGET_MODE';
 const PROP_AUTH_FAILS = 'AUTH_FAIL_TRACKER';
+const PROP_PASS_CHANGE_FAILS = 'AUTH_PASS_CHANGE_FAIL_TRACKER';
 const PROP_AUTH_CRED = 'AUTH_CRED_JSON';
 const PROP_AUTH_SESSIONS = 'AUTH_SESSIONS_JSON';
 const PROP_PRICE_CACHE = 'ASSET_PRICE_CACHE_V1';
@@ -148,7 +163,8 @@ function setupCaptureToken() {
   if (!tok || !tok.trim()) {
     tok = generateSecureToken_('').slice(0, 32);
     props.setProperty(PROP_CAPTURE_TOKEN, tok);
-    Logger.log('สร้าง CAPTURE_TOKEN ใหม่แล้ว: ' + tok);
+    const masked = tok.length > 8 ? (tok.slice(0, 4) + '…' + tok.slice(-4)) : '****';
+    Logger.log('สร้าง CAPTURE_TOKEN ใหม่แล้ว: ' + masked + ' (ดูค่าเต็มได้ใน Project Settings → Script Properties → CAPTURE_TOKEN)');
   } else {
     Logger.log('มี CAPTURE_TOKEN ตั้งค่าไว้อยู่แล้ว (ความยาว ' + tok.length + ' ตัวอักษร)');
   }
@@ -192,8 +208,9 @@ function setupPrivateMode() {
     ghDelete = { deleted: false, error: String(err && err.message || err) };
     Logger.log('หมายเหตุ: ลบไฟล์ 00_MASTER_DATA.json บน GitHub ไม่สำเร็จ (' + ghDelete.error + ') — ตรวจสอบหรือลบด้วยตนเองได้');
   }
+  const maskedTok = tok && tok.length > 8 ? (tok.slice(0, 4) + '…' + tok.slice(-4)) : '****';
   Logger.log('=== ตั้งค่าโหมดส่วนตัว (Private Mode v' + SYNC_VERSION + ') สำเร็จ ===');
-  Logger.log('CAPTURE_TOKEN: ' + tok);
+  Logger.log('CAPTURE_TOKEN: ' + maskedTok + ' (ดูค่าเต็มได้ใน Project Settings → Script Properties → CAPTURE_TOKEN หรือค่า return)');
   Logger.log('ซิงก์เข้า Private Drive: ' + JSON.stringify(syncRes));
   Logger.log('สถานะการลบไฟล์ Public GitHub: ' + JSON.stringify(ghDelete));
   Logger.log('ขั้นตอนถัดไป: Deploy → Manage deployments → Edit → Version: New version → Execute as: Me / Who has access: Anyone แล้วเข้าสู่ระบบในแอปเพื่อตั้ง Username / Password');
@@ -216,10 +233,19 @@ function sha256B64_(text) {
   return Utilities.base64Encode(digest);
 }
 
+function sha256Hex_(text) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text == null ? '' : text), Utilities.Charset.UTF_8);
+  return digest.map(function (b) {
+    return ('0' + ((b + 256) % 256).toString(16)).slice(-2);
+  }).join('');
+}
+
 function generateSecureToken_(prefix) {
-  const seed = [Utilities.getUuid(), Utilities.getUuid(), Date.now(), Math.random()].join(':');
-  const b64 = sha256B64_(seed).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const b64b = sha256B64_('tok2:' + seed).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const u1 = Utilities.getUuid();
+  const u2 = Utilities.getUuid();
+  const u3 = Utilities.getUuid();
+  const b64 = sha256B64_(u1 + ':' + u2 + ':' + Date.now()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64b = sha256B64_('tok2:' + u2 + ':' + u3 + ':' + Math.random()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return String(prefix || '') + b64 + b64b.slice(0, 10);
 }
 
@@ -349,9 +375,10 @@ function constantTimeEqual_(a, b) {
   return diff === 0;
 }
 
-function readAuthFailTracker_(props) {
+function readAuthFailTracker_(props, propKey) {
+  const key = propKey || PROP_AUTH_FAILS;
   try {
-    const raw = props.getProperty(PROP_AUTH_FAILS);
+    const raw = props.getProperty(key);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -362,34 +389,36 @@ function readAuthFailTracker_(props) {
   return { count: 0, lockedUntil: 0 };
 }
 
-function checkAuthLockout_(props) {
+function checkAuthLockout_(props, propKey) {
   props = props || PropertiesService.getScriptProperties();
-  const tracker = readAuthFailTracker_(props);
+  const tracker = readAuthFailTracker_(props, propKey);
   if (tracker.lockedUntil && Date.now() < tracker.lockedUntil) {
     return { ok: false, rateLimited: true, error: 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่' };
   }
   return { ok: true };
 }
 
-function recordAuthFailure_(props) {
+function recordAuthFailure_(props, propKey) {
   props = props || PropertiesService.getScriptProperties();
+  const key = propKey || PROP_AUTH_FAILS;
   const now = Date.now();
-  const tracker = readAuthFailTracker_(props);
+  const tracker = readAuthFailTracker_(props, key);
   const prevCount = (tracker.lockedUntil && now >= tracker.lockedUntil) ? 0 : tracker.count;
   const nextCount = prevCount + 1;
   const nextTracker = {
     count: nextCount,
     lockedUntil: nextCount >= AUTH_MAX_FAILS ? now + AUTH_LOCKOUT_MS : 0
   };
-  props.setProperty(PROP_AUTH_FAILS, JSON.stringify(nextTracker));
+  props.setProperty(key, JSON.stringify(nextTracker));
   return Boolean(nextTracker.lockedUntil);
 }
 
-function clearAuthFailures_(props) {
+function clearAuthFailures_(props, propKey) {
   props = props || PropertiesService.getScriptProperties();
-  const tracker = readAuthFailTracker_(props);
+  const key = propKey || PROP_AUTH_FAILS;
+  const tracker = readAuthFailTracker_(props, key);
   if (tracker.count || tracker.lockedUntil) {
-    try { props.deleteProperty(PROP_AUTH_FAILS); } catch (e) { props.setProperty(PROP_AUTH_FAILS, '{}'); }
+    try { props.deleteProperty(key); } catch (e) { props.setProperty(key, '{}'); }
   }
 }
 
@@ -506,19 +535,54 @@ function runSync_(opts) {
     } catch (e) {
       Logger.log('ไม่พบ 00_MASTER_DATA_BASE.json เพื่อตรวจสอบเวลาแก้ไข: ' + e);
     }
+    const prevRefMeta = parseJsonObjectSafe_(props.getProperty(PROP_REF_SCAN_META));
+    const shouldScanDrive = Boolean(opts.force) || !prevRefMeta.ts || (Date.now() - Number(prevRefMeta.ts) >= REF_SCAN_INTERVAL_MS);
+    let refScan;
+    let inboxPending;
+    let refSigPart = '';
+    let inboxSigPart = '';
+    if (shouldScanDrive) {
+      refScan = scanReferenceDriveNotes_(started + SOFT_TIME_LIMIT_MS, warnings);
+      inboxPending = scanInboxPending_(started + SOFT_TIME_LIMIT_MS);
+      if (refScan || inboxPending) {
+        refSigPart = refScan ? refScan.sig : '';
+        inboxSigPart = inboxPending ? (inboxPending.count + ':' + inboxPending.sig) : '';
+        try {
+          props.setProperty(PROP_REF_SCAN_META, JSON.stringify({ ts: Date.now(), ref_sig: refSigPart, inbox_sig: inboxSigPart }));
+        } catch (e) {}
+      }
+    } else if (prevRefMeta.ref_sig || prevRefMeta.inbox_sig) {
+      refSigPart = prevRefMeta.ref_sig || '';
+      inboxSigPart = prevRefMeta.inbox_sig || '';
+    }
     mark('drive_lookup_ms', t);
 
-    signature = [
+    const sigParts = [
       SYNC_VERSION,
       masterUpdated,
       weeklyFile ? weeklyFile.getName() + ':' + weeklyFile.getLastUpdated().toISOString() : 'no-weekly',
       emailFile ? emailFile.getId() + ':' + emailFile.getLastUpdated().toISOString() : 'email-in-master',
       'base:' + baseUpdated
-    ].join('|');
+    ];
+    if (refSigPart) sigParts.push('ref:' + refSigPart);
+    if (inboxSigPart) sigParts.push('inbox:' + inboxSigPart);
+    signature = sigParts.join('|');
 
     if (!opts.force && props.getProperty(PROP_SIGNATURE) === signature) {
       Logger.log('ไม่มีการแก้ไขใหม่ (' + signature + ')');
       return { status: 'unchanged', at: nowBangkok_(), signature: signature };
+    }
+
+    if (refScan === undefined) {
+      refScan = scanReferenceDriveNotes_(started + SOFT_TIME_LIMIT_MS, warnings);
+      inboxPending = scanInboxPending_(started + SOFT_TIME_LIMIT_MS);
+      if (refScan || inboxPending) {
+        refSigPart = refScan ? refScan.sig : '';
+        inboxSigPart = inboxPending ? (inboxPending.count + ':' + inboxPending.sig) : '';
+        try {
+          props.setProperty(PROP_REF_SCAN_META, JSON.stringify({ ts: Date.now(), ref_sig: refSigPart, inbox_sig: inboxSigPart }));
+        } catch (e) {}
+      }
     }
 
     t = Date.now();
@@ -572,7 +636,10 @@ function runSync_(opts) {
       }
     }
     const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
-    const payload = buildPayload_(base, live, weekly, remote);
+    const payload = buildPayload_(base, live, weekly, remote, {
+      refNotes: refScan ? refScan.notes : null,
+      inboxPending: inboxPending || null
+    });
     validatePayload_(payload, live, opts, prevStatus, warnings);
     mark('parse_merge_ms', t);
 
@@ -604,6 +671,13 @@ function runSync_(opts) {
       price_sync: priceSync,
       warnings: uniqueWarnings
     };
+    if (refScan || inboxPending) {
+      payload.metadata.sync.drive_scan = {
+        ref_files: refScan ? refScan.notes.length : 0,
+        ref_categories: refScan ? refScan.categories : 0,
+        inbox_pending: inboxPending ? inboxPending.count : 0
+      };
+    }
 
     if (syncTarget !== 'github_legacy') {
       payload.metadata.architecture = 'Private Google Drive + Authenticated Apps Script';
@@ -761,6 +835,13 @@ function pad2_(n) {
   return n < 10 ? '0' + n : String(n);
 }
 
+function isValidCalendarYmd_(y, m, d) {
+  if (!isFinite(y) || !isFinite(m) || !isFinite(d)) return false;
+  if (y < 1900 || y > 2399 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d;
+}
+
 /** แปลงวันที่ให้เป็น YYYY-MM-DD (ค.ศ.) รองรับ พ.ศ. 25xx, D/M/YYYY, และข้อความที่ครอบ ISO */
 function normalizeIsoDate_(raw, warnings, ctx) {
   const s = cleanDocValue_(raw);
@@ -771,8 +852,13 @@ function normalizeIsoDate_(raw, warnings, ctx) {
     let y = Number(isoExact[1]);
     const m = Number(isoExact[2]);
     const d = Number(isoExact[3]);
-    if (y >= 2400) {
-      y -= 543;
+    const wasBe = y >= 2400;
+    if (wasBe) y -= 543;
+    if (!isValidCalendarYmd_(y, m, d)) {
+      if (warnings) warnings.push((ctx || 'วันที่') + ': วันที่ไม่อยู่ในปฏิทิน "' + s + '"');
+      return '';
+    }
+    if (wasBe) {
       const fixed = y + '-' + pad2_(m) + '-' + pad2_(d);
       if (warnings) warnings.push((ctx || 'วันที่') + ': แปลงปี พ.ศ. "' + s + '" → "' + fixed + '"');
       return fixed;
@@ -788,8 +874,14 @@ function normalizeIsoDate_(raw, warnings, ctx) {
   const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (dmy) {
     let y = Number(dmy[3]);
+    const m = Number(dmy[2]);
+    const d = Number(dmy[1]);
     if (y >= 2400) y -= 543;
-    const fixed = y + '-' + pad2_(dmy[2]) + '-' + pad2_(dmy[1]);
+    if (!isValidCalendarYmd_(y, m, d)) {
+      if (warnings) warnings.push((ctx || 'วันที่') + ': วันที่ไม่อยู่ในปฏิทิน "' + s + '"');
+      return '';
+    }
+    const fixed = y + '-' + pad2_(m) + '-' + pad2_(d);
     if (warnings) warnings.push((ctx || 'วันที่') + ': แปลงรูปแบบ "' + s + '" → "' + fixed + '"');
     return fixed;
   }
@@ -797,6 +889,7 @@ function normalizeIsoDate_(raw, warnings, ctx) {
   const embedded = s.match(/(\d{4}-\d{2}-\d{2})/);
   if (embedded) {
     const fixed = normalizeIsoDate_(embedded[1], warnings, ctx);
+    if (!fixed) return '';
     if (fixed !== s && warnings) warnings.push((ctx || 'วันที่') + ': ดึงวันที่จาก "' + s + '" → "' + fixed + '"');
     return fixed;
   }
@@ -999,11 +1092,21 @@ function isLinkColumn_(header) {
 function resolveLink_(cell) {
   const raw = cell.text;
   if (!raw || raw === '-' || raw === 'ไม่มี') return '';
-  const md = raw.match(/\((https?:\/\/[^\s)]+)\)/);
-  if (md) return md[1];
-  const plain = raw.match(/(https?:\/\/[^\s\]]+)/);
-  if (plain) return plain[1];
-  if (cell.links.length) return cell.links[0];
+  if (/^(?:javascript|data|vbscript):/i.test(String(raw).trim())) return '';
+  const md = raw.match(/\((https?:\/\/[^\s)]+)\)/i);
+  if (md) {
+    const safeMd = sanitizeHttpUrl_(md[1]);
+    if (safeMd) return safeMd;
+  }
+  const plain = raw.match(/(https?:\/\/[^\s\]]+)/i);
+  if (plain) {
+    const safePlain = sanitizeHttpUrl_(plain[1]);
+    if (safePlain) return safePlain;
+  }
+  if (cell.links && cell.links.length) {
+    const safeRich = sanitizeHttpUrl_(cell.links[0]);
+    if (safeRich) return safeRich;
+  }
   return raw;
 }
 
@@ -1111,7 +1214,7 @@ function normalizeEmailDigest_(rows, warnings, opts) {
   return filtered.map(function (e) {
     const tid = cleanDocValue_(e.thread_id);
     const rawUrl = cleanDocValue_(e.gmail_url);
-    const fallbackUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://mail.google.com/mail/u/0/#inbox';
+    const fallbackUrl = sanitizeHttpUrl_(rawUrl, { httpsOnly: true, hostRe: /^mail\.google\.com$/i }) || 'https://mail.google.com/mail/u/0/#inbox';
     return {
       thread_id: tid,
       date: e.date || '',
@@ -1308,7 +1411,13 @@ function extractWeeklyData_(doc, file, warnings) {
       const dayLabel = cellAt(row, col.day);
       const dm = dayLabel.match(/(\d{4}-\d{2}-\d{2})/);
       const iso = dm ? normalizeIsoDate_(dm[1], warnings, weekCode + '.date') : '';
-      const isWeekend = dayLabel.indexOf('สุดสัปดาห์') !== -1 || dayLabel.indexOf('เสาร์') !== -1 || dayLabel.indexOf('อาทิตย์') !== -1 || r >= 6;
+      let isWeekend = false;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+        const dow = parseUtcYmd_(iso).getUTCDay();
+        isWeekend = dow === 0 || dow === 6;
+      } else {
+        isWeekend = dayLabel.indexOf('สุดสัปดาห์') !== -1 || dayLabel.indexOf('เสาร์') !== -1 || dayLabel.indexOf('อาทิตย์') !== -1 || r >= 6;
+      }
 
       let amWork = cellAt(row, col.am_work);
       if (!amWork || amWork === '-') amWork = isWeekend ? 'วันหยุดสุดสัปดาห์' : '-';
@@ -1468,6 +1577,166 @@ function noteMergeKey_(row) {
   return fn ? ('file:' + fn + (cap ? '|' + cap : '')) : '';
 }
 
+function inferDriveNoteOrigin_(name, mime) {
+  const n = String(name || '');
+  const m = String(mime || '');
+  if (/notability/i.test(n)) return 'notability';
+  if (/(?:^|[^a-zA-Z0-9])(?:cpg|guideline|protocol)(?:[^a-zA-Z0-9]|$)|แนวทางเวชปฏิบัติ/i.test(n)) return 'literature';
+  if (/slide|lecture|ppt/i.test(n) || /presentation/i.test(m)) return 'lecture';
+  if (/pdf/i.test(m) || /\.pdf$/i.test(n)) return 'pdf';
+  return 'drive';
+}
+
+function scanReferenceDriveNotes_(deadlineMs, warnings) {
+  let refRoot;
+  try {
+    refRoot = DriveApp.getFolderById(REFERENCE_FOLDER_ID);
+  } catch (e) {
+    return null;
+  }
+  if (!refRoot || typeof refRoot.getFolders !== 'function') return null;
+
+  const notes = [];
+  const sigPairs = [];
+  const seenIds = Object.create(null);
+  let catCount = 0;
+
+  try {
+    const catIter = refRoot.getFolders();
+    const visitFolder = function (folder, catName, depth) {
+      if (notes.length >= REF_SCAN_MAX_FILES || (deadlineMs && Date.now() >= deadlineMs)) return;
+      if (typeof folder.getFiles === 'function') {
+        const fIter = folder.getFiles();
+        while (fIter.hasNext() && notes.length < REF_SCAN_MAX_FILES) {
+          if (deadlineMs && Date.now() >= deadlineMs) break;
+          const f = fIter.next();
+          if (!f || (f.isTrashed && f.isTrashed())) continue;
+          const mime = f.getMimeType ? String(f.getMimeType() || '') : '';
+          if (mime === 'application/vnd.google-apps.folder') continue;
+          const id = f.getId ? String(f.getId() || '') : '';
+          if (!id || seenIds[id]) continue;
+          seenIds[id] = true;
+          const name = String(f.getName ? f.getName() : '').trim() || 'Untitled';
+          const dt = (f.getDateCreated && f.getDateCreated()) || (f.getLastUpdated && f.getLastUpdated()) || new Date();
+          const captured = Utilities.formatDate(dt, TZ, 'yyyy-MM-dd');
+          notes.push({
+            captured: captured,
+            source_file: name,
+            origin: inferDriveNoteOrigin_(name, mime),
+            topic: '-',
+            processed: 'Y',
+            links_to: catName,
+            doc_url: 'https://drive.google.com/file/d/' + id + '/view?usp=drivesdk',
+            mime_type: mime,
+            auto_indexed: true,
+            in_reference: true
+          });
+          sigPairs.push(id + ':' + catName + ':' + name);
+        }
+      }
+      if (depth < 1 && typeof folder.getFolders === 'function') {
+        const subIter = folder.getFolders();
+        while (subIter.hasNext() && notes.length < REF_SCAN_MAX_FILES) {
+          if (deadlineMs && Date.now() >= deadlineMs) break;
+          const sub = subIter.next();
+          if (!sub || (sub.isTrashed && sub.isTrashed())) continue;
+          const subName = String(sub.getName ? sub.getName() : '').trim();
+          if (!subName || subName.charAt(0) === '.') continue;
+          visitFolder(sub, catName, depth + 1);
+        }
+      }
+    };
+
+    while (catIter.hasNext() && notes.length < REF_SCAN_MAX_FILES) {
+      if (deadlineMs && Date.now() >= deadlineMs) break;
+      const catFolder = catIter.next();
+      if (!catFolder || (catFolder.isTrashed && catFolder.isTrashed())) continue;
+      const catName = String(catFolder.getName ? catFolder.getName() : '').trim();
+      if (!catName || catName.charAt(0) === '.') continue;
+      catCount++;
+      visitFolder(catFolder, catName, 0);
+    }
+  } catch (e) {
+    if (warnings) warnings.push('สแกนโฟลเดอร์ 05_Reference ไม่สำเร็จ: ' + truncate_(e && e.message || e, 100));
+    return null;
+  }
+
+  sigPairs.sort();
+  return {
+    notes: notes,
+    categories: catCount,
+    sig: sha256Hex_(sigPairs.join('\n')).slice(0, 16)
+  };
+}
+
+function scanInboxPending_(deadlineMs) {
+  let inboxRoot;
+  try {
+    inboxRoot = DriveApp.getFolderById(INBOX_NOTES_FOLDER_ID);
+  } catch (e) {
+    return null;
+  }
+  if (!inboxRoot || typeof inboxRoot.getFiles !== 'function') return null;
+
+  let count = 0;
+  const sample = [];
+  const ids = [];
+
+  try {
+    const walk = function (folder, relPath, depth) {
+      if (count >= INBOX_SCAN_MAX_FILES || (deadlineMs && Date.now() >= deadlineMs)) return;
+      if (typeof folder.getFiles === 'function') {
+        const fIter = folder.getFiles();
+        while (fIter.hasNext() && count < INBOX_SCAN_MAX_FILES) {
+          if (deadlineMs && Date.now() >= deadlineMs) break;
+          const f = fIter.next();
+          if (!f || (f.isTrashed && f.isTrashed())) continue;
+          const mime = f.getMimeType ? String(f.getMimeType() || '') : '';
+          if (mime === 'application/vnd.google-apps.folder') continue;
+          const id = f.getId ? String(f.getId() || '') : '';
+          if (!id) continue;
+          count++;
+          ids.push(id);
+          if (sample.length < 10) {
+            sample.push({
+              id: id,
+              name: String(f.getName ? f.getName() : '').trim() || 'Untitled',
+              folder: relPath,
+              mime_type: mime,
+              updated: fileUpdatedIso_(f),
+              url: 'https://drive.google.com/file/d/' + id + '/view?usp=drivesdk'
+            });
+          }
+        }
+      }
+      if (depth < 4 && typeof folder.getFolders === 'function') {
+        const subIter = folder.getFolders();
+        while (subIter.hasNext() && count < INBOX_SCAN_MAX_FILES) {
+          if (deadlineMs && Date.now() >= deadlineMs) break;
+          const sub = subIter.next();
+          if (!sub || (sub.isTrashed && sub.isTrashed())) continue;
+          const subName = String(sub.getName ? sub.getName() : '').trim();
+          if (!subName || subName.charAt(0) === '.') continue;
+          walk(sub, relPath ? (relPath + '/' + subName) : subName, depth + 1);
+        }
+      }
+    };
+    walk(inboxRoot, '', 0);
+  } catch (e) {
+    Logger.log('หมายเหตุ: สแกน 04_Inbox-Notes ไม่สำเร็จ: ' + e);
+    return null;
+  }
+
+  ids.sort();
+  return {
+    count: count,
+    scanned_at: nowBangkok_(),
+    folder_url: 'https://drive.google.com/drive/folders/' + INBOX_NOTES_FOLDER_ID,
+    sample: sample.slice(0, 10),
+    sig: sha256Hex_(ids.join(',')).slice(0, 12)
+  };
+}
+
 /** อัปเดตฟิลด์ของโน้ตที่มีอยู่แล้วด้วยค่าที่ไม่ว่าง/ไม่ใช่ placeholder จากแถวใหม่ */
 function upsertNoteFields_(target, incoming) {
   const out = Object.assign({}, target);
@@ -1477,21 +1746,31 @@ function upsertNoteFields_(target, incoming) {
   return out;
 }
 
-/** รวม note_inbox แบบ doc_url-keyed upsert: live (ล่าสุดก่อน) + remote + base (คงประวัติ base เดิมทั้งหมด) */
-function mergeNotes_(baseNotes, liveNotes, remoteNotes) {
+/** รวม note_inbox แบบ doc_url-keyed upsert: auto-ref + live (ล่าสุดก่อน) + remote + base (คงประวัติ base เดิมทั้งหมด) */
+function mergeNotes_(baseNotes, liveNotes, remoteNotes, refDriveNotes) {
   const baseOut = (baseNotes || []).map(function (n) { return Object.assign({}, n); });
-  const keyToBaseIdx = {};
+  const keyToBaseIdx = Object.create(null);
   baseOut.forEach(function (n, idx) {
     const k = noteMergeKey_(n);
     if (k && !(k in keyToBaseIdx)) keyToBaseIdx[k] = idx;
   });
 
+  const hasRefScan = Array.isArray(refDriveNotes);
+  const refMap = Object.create(null);
+  if (hasRefScan) {
+    refDriveNotes.forEach(function (rn) {
+      const k = noteMergeKey_(rn);
+      if (k && !(k in refMap)) refMap[k] = rn;
+    });
+  }
+
   const fromRemote = [];
-  const keyToRemoteIdx = {};
+  const keyToRemoteIdx = Object.create(null);
   (remoteNotes || []).forEach(function (r) {
     if (!r) return;
     const nr = normalizeNoteRow_(r);
     const k = noteMergeKey_(nr);
+    if (hasRefScan && nr.auto_indexed === true && (!k || !(k in refMap))) return;
     if (k && ((k in keyToBaseIdx) || (k in keyToRemoteIdx))) return;
     if (k) keyToRemoteIdx[k] = fromRemote.length;
     fromRemote.push(nr);
@@ -1506,7 +1785,7 @@ function mergeNotes_(baseNotes, liveNotes, remoteNotes) {
   });
 
   const fresh = [];
-  const seenLive = {};
+  const seenLive = Object.create(null);
   live.forEach(function (x) {
     const k = noteMergeKey_(x.n);
     if (k && (k in keyToBaseIdx)) {
@@ -1530,11 +1809,49 @@ function mergeNotes_(baseNotes, liveNotes, remoteNotes) {
     fresh.push(x.n);
   });
 
-  return fresh.concat(fromRemote, baseOut);
+  const merged = fresh.concat(fromRemote, baseOut);
+  if (!hasRefScan) return merged;
+
+  const mergedByKey = Object.create(null);
+  merged.forEach(function (item, idx) {
+    const k = noteMergeKey_(item);
+    if (k && !(k in mergedByKey)) mergedByKey[k] = idx;
+  });
+
+  const autoNew = [];
+  const seenRef = Object.create(null);
+  refDriveNotes.forEach(function (rn) {
+    const k = noteMergeKey_(rn);
+    if (!k || seenRef[k]) return;
+    seenRef[k] = true;
+    if (k in mergedByKey) {
+      const existing = Object.assign({}, merged[mergedByKey[k]]);
+      existing.links_to = rn.links_to;
+      existing.processed = 'Y';
+      if (rn.source_file) existing.source_file = rn.source_file;
+      if (rn.mime_type) existing.mime_type = rn.mime_type;
+      existing.in_reference = true;
+      if (isPlaceholder_(existing.captured) && rn.captured) existing.captured = rn.captured;
+      if (isPlaceholder_(existing.origin) && rn.origin) existing.origin = rn.origin;
+      merged[mergedByKey[k]] = existing;
+    } else {
+      autoNew.push(Object.assign({}, rn, { auto_indexed: true, in_reference: true }));
+    }
+  });
+
+  autoNew.sort(function (a, b) {
+    const ca = a.captured || '';
+    const cb = b.captured || '';
+    if (ca !== cb) return ca < cb ? 1 : -1;
+    return String(a.source_file || '').localeCompare(String(b.source_file || ''));
+  });
+
+  return autoNew.concat(merged);
 }
 
-function buildPayload_(base, live, weekly, remote) {
+function buildPayload_(base, live, weekly, remote, driveExtra) {
   const pick = function (liveRows, baseRows) { return (liveRows && liveRows.length) ? liveRows : (baseRows || []); };
+  const refNotes = (driveExtra && Array.isArray(driveExtra.refNotes)) ? driveExtra.refNotes : null;
   const payload = {
     metadata: {
       title: '00_MASTER_DATA (Second Brain Master Database)',
@@ -1545,7 +1862,9 @@ function buildPayload_(base, live, weekly, remote) {
       links: {
         master_doc: 'https://docs.google.com/document/d/' + MASTER_DB_DOC_ID + '/edit',
         weekly_folder: 'https://drive.google.com/drive/folders/' + WEEKLY_FOLDER_ID,
-        index_folder: 'https://drive.google.com/drive/folders/' + INDEX_FOLDER_ID
+        index_folder: 'https://drive.google.com/drive/folders/' + INDEX_FOLDER_ID,
+        inbox_folder: 'https://drive.google.com/drive/folders/' + INBOX_NOTES_FOLDER_ID,
+        reference_folder: 'https://drive.google.com/drive/folders/' + REFERENCE_FOLDER_ID
       }
     },
     config: base.config || {},
@@ -1553,9 +1872,18 @@ function buildPayload_(base, live, weekly, remote) {
     project_board: pick(live.project_board, base.project_board),
     stock_master: pick(live.stock_master, base.stock_master),
     watchlist: pick(live.watchlist, base.watchlist),
-    note_inbox: mergeNotes_(base.note_inbox, live.note_inbox_recent, remote && remote.note_inbox),
+    note_inbox: mergeNotes_(base.note_inbox, live.note_inbox_recent, remote && remote.note_inbox, refNotes),
     email_digest: live.email_digest || []
   };
+
+  if (driveExtra && driveExtra.inboxPending) {
+    payload.metadata.inbox_pending = {
+      count: driveExtra.inboxPending.count,
+      scanned_at: driveExtra.inboxPending.scanned_at,
+      folder_url: driveExtra.inboxPending.folder_url,
+      sample: driveExtra.inboxPending.sample
+    };
+  }
 
   if (weekly && weekly.meta) {
     payload.weekly_meta = weekly.meta;
@@ -2040,15 +2368,29 @@ function fetchWithRetry_(url, options, deadlineMs, maxAttempts) {
   maxAttempts = maxAttempts || 4;
   let lastErr = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let retryAfterMs = 0;
     try {
       const res = UrlFetchApp.fetch(url, options);
       const code = res.getResponseCode();
       if (RETRYABLE_HTTP.indexOf(code) === -1) return res;
       lastErr = new Error('HTTP ' + code + ': ' + truncate_(res.getContentText(), 200));
+      if (res.getAllHeaders) {
+        const hdrs = res.getAllHeaders() || {};
+        Object.keys(hdrs).forEach(function (k) {
+          if (k.toLowerCase() === 'retry-after') {
+            const sec = Number(String(hdrs[k] || '').trim());
+            if (isFinite(sec) && sec > 0) {
+              retryAfterMs = Math.min(15000, Math.ceil(sec * 1000));
+            }
+          }
+        });
+      }
     } catch (e) {
       lastErr = e;
     }
-    const waitMs = Math.min(20000, 1000 * Math.pow(2, attempt)) + Math.floor(Math.random() * 500);
+    const waitMs = retryAfterMs > 0
+      ? retryAfterMs
+      : (Math.min(20000, 1000 * Math.pow(2, attempt)) + Math.floor(Math.random() * 500));
     if (attempt === maxAttempts || Date.now() + waitMs > deadlineMs) break;
     Logger.log('Retry ' + attempt + '/' + (maxAttempts - 1) + ' ใน ' + waitMs + 'ms (' + options.method + ' ' + url + '): ' + lastErr);
     Utilities.sleep(waitMs);
@@ -2158,6 +2500,34 @@ function resolveLiveDataFile_(props) {
   return null;
 }
 
+function saveLiveMeta_(file, lastUpdated, props) {
+  if (!file) return;
+  props = props || PropertiesService.getScriptProperties();
+  const meta = {
+    file_id: file.getId(),
+    file_updated: fileUpdatedIso_(file),
+    last_updated: String(lastUpdated || '')
+  };
+  try { props.setProperty(PROP_LIVE_META, JSON.stringify(meta)); } catch (e) {}
+}
+
+function readLiveMeta_(file, props) {
+  if (!file) return null;
+  props = props || PropertiesService.getScriptProperties();
+  const raw = props.getProperty(PROP_LIVE_META);
+  if (!raw) return null;
+  try {
+    const meta = JSON.parse(raw);
+    if (!meta || typeof meta !== 'object') return null;
+    if (meta.file_id !== file.getId()) return null;
+    const curUpdated = fileUpdatedIso_(file);
+    if (!meta.file_updated || !curUpdated || meta.file_updated !== curUpdated) return null;
+    return meta;
+  } catch (e) {
+    return null;
+  }
+}
+
 function readDriveLiveMasterJson_(props) {
   props = props || PropertiesService.getScriptProperties();
   const file = resolveLiveDataFile_(props);
@@ -2166,7 +2536,10 @@ function readDriveLiveMasterJson_(props) {
     const text = file.getBlob().getDataAsString('UTF-8');
     if (!text) return null;
     const parsed = JSON.parse(text);
-    return (parsed && typeof parsed === 'object') ? parsed : null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const lastUpdated = (parsed.metadata && parsed.metadata.last_updated) ? String(parsed.metadata.last_updated) : '';
+    if (lastUpdated) saveLiveMeta_(file, lastUpdated, props);
+    return parsed;
   } catch (e) {
     Logger.log('อ่าน ' + LIVE_DATA_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
     return null;
@@ -2185,6 +2558,8 @@ function writeDriveLiveMasterJson_(payload, props) {
     file = folder.createFile(LIVE_DATA_FILE_NAME, json, 'application/json');
     props.setProperty(PROP_LIVE_DATA_FILE_ID, file.getId());
   }
+  const lastUpdated = (payload && payload.metadata && payload.metadata.last_updated) ? String(payload.metadata.last_updated) : '';
+  saveLiveMeta_(file, lastUpdated, props);
   return { target: 'private_drive', file_id: file.getId(), bytes: bytes };
 }
 
@@ -2207,6 +2582,40 @@ function resolveNotionIndexFile_(props) {
   return null;
 }
 
+function computeNotionItemsHash_(items) {
+  return sha256Hex_(JSON.stringify(Array.isArray(items) ? items : []));
+}
+
+function saveNotionMeta_(file, generatedAt, count, itemsHash, props) {
+  if (!file) return;
+  props = props || PropertiesService.getScriptProperties();
+  const meta = {
+    file_id: file.getId(),
+    file_updated: fileUpdatedIso_(file),
+    generated_at: String(generatedAt || ''),
+    count: Number(count || 0),
+    items_hash: String(itemsHash || '')
+  };
+  try { props.setProperty(PROP_NOTION_META, JSON.stringify(meta)); } catch (e) {}
+}
+
+function readNotionMeta_(file, props) {
+  if (!file) return null;
+  props = props || PropertiesService.getScriptProperties();
+  const raw = props.getProperty(PROP_NOTION_META);
+  if (!raw) return null;
+  try {
+    const meta = JSON.parse(raw);
+    if (!meta || typeof meta !== 'object') return null;
+    if (meta.file_id !== file.getId()) return null;
+    const curUpdated = fileUpdatedIso_(file);
+    if (!meta.file_updated || !curUpdated || meta.file_updated !== curUpdated) return null;
+    return meta;
+  } catch (e) {
+    return null;
+  }
+}
+
 function readDriveNotionIndex_(props) {
   props = props || PropertiesService.getScriptProperties();
   const file = resolveNotionIndexFile_(props);
@@ -2216,6 +2625,10 @@ function readDriveNotionIndex_(props) {
     if (!text) return null;
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) return null;
+    const itemsHash = /^[0-9a-f]{64}$/i.test(String(parsed.items_hash || ''))
+      ? String(parsed.items_hash).toLowerCase()
+      : computeNotionItemsHash_(parsed.items);
+    saveNotionMeta_(file, parsed.generated_at || '', parsed.items.length, itemsHash, props);
     return parsed;
   } catch (e) {
     Logger.log('อ่าน ' + NOTION_INDEX_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
@@ -2225,8 +2638,6 @@ function readDriveNotionIndex_(props) {
 
 function sanitizeNotionIndexItem_(item) {
   const it = (item && typeof item === 'object') ? item : {};
-  const extUrl = String(it.external_url || '').trim();
-  const notionUrl = String(it.notion_url || '').trim();
   return {
     id: String(it.id || '').trim(),
     title: String(it.title || '').trim() || 'Untitled',
@@ -2236,8 +2647,8 @@ function sanitizeNotionIndexItem_(item) {
     sub_category: String(it.sub_category || '').trim(),
     tags: Array.isArray(it.tags) ? it.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [],
     status: String(it.status || '').trim(),
-    external_url: /^https?:\/\//i.test(extUrl) ? extUrl : '',
-    notion_url: /^https?:\/\//i.test(notionUrl) ? notionUrl : '',
+    external_url: sanitizeHttpUrl_(it.external_url),
+    notion_url: sanitizeHttpUrl_(it.notion_url, { httpsOnly: true }),
     last_edited_time: String(it.last_edited_time || '').trim(),
     authors: String(it.authors || '').trim(),
     type: String(it.type || '').trim(),
@@ -2245,14 +2656,13 @@ function sanitizeNotionIndexItem_(item) {
   };
 }
 
-function writeDriveNotionIndex_(payload, props) {
-  props = props || PropertiesService.getScriptProperties();
+function prepareNotionIndexDoc_(payload) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
     throw new Error('ข้อมูล notion_index ไม่ถูกต้อง (ต้องมี array items)');
   }
-  const seen = {};
+  const seen = Object.create(null);
   const items = [];
-  const byCollection = {};
+  const byCollectionCounts = Object.create(null);
   payload.items.forEach(function (raw) {
     const clean = sanitizeNotionIndexItem_(raw);
     if (clean.id) {
@@ -2260,19 +2670,32 @@ function writeDriveNotionIndex_(payload, props) {
       seen[clean.id] = true;
     }
     items.push(clean);
-    const col = clean.collection || 'Other';
-    byCollection[col] = (byCollection[col] || 0) + 1;
+    const rawCol = clean.collection || 'Other';
+    const col = isDangerousKey_(rawCol) ? 'Other' : rawCol;
+    byCollectionCounts[col] = (byCollectionCounts[col] || 0) + 1;
   });
+  const byCollection = {};
+  Object.keys(byCollectionCounts).forEach(function (k) {
+    byCollection[k] = byCollectionCounts[k];
+  });
+  const computedHash = computeNotionItemsHash_(items);
   const generatedAt = String(payload.generated_at || '').trim() || nowBangkok_();
   const docObj = {
     generated_at: generatedAt,
+    items_hash: computedHash,
     counts: {
       total: items.length,
       by_collection: byCollection
     },
     items: items
   };
-  const json = JSON.stringify(docObj);
+  return { docObj: docObj, items: items, itemsHash: computedHash, generatedAt: generatedAt };
+}
+
+function writeDriveNotionIndex_(payload, props, precomputed) {
+  props = props || PropertiesService.getScriptProperties();
+  const prepared = precomputed || prepareNotionIndexDoc_(payload);
+  const json = JSON.stringify(prepared.docObj);
   const bytes = Utilities.newBlob(json).getBytes().length;
   if (bytes > 50 * 1024 * 1024) {
     throw new Error(NOTION_INDEX_FILE_NAME + ' ใหญ่เกินไป (' + bytes + ' bytes)');
@@ -2285,12 +2708,14 @@ function writeDriveNotionIndex_(payload, props) {
     file = folder.createFile(NOTION_INDEX_FILE_NAME, json, 'application/json');
     props.setProperty(PROP_NOTION_INDEX_FILE_ID, file.getId());
   }
+  saveNotionMeta_(file, prepared.generatedAt, prepared.items.length, prepared.itemsHash, props);
   return {
     target: 'private_drive',
     file_id: file.getId(),
     bytes: bytes,
-    item_count: items.length,
-    generated_at: generatedAt
+    item_count: prepared.items.length,
+    generated_at: prepared.generatedAt,
+    items_hash: prepared.itemsHash
   };
 }
 
@@ -2300,7 +2725,7 @@ function sanitizeNoteSummariesMap_(obj) {
   const entries = [];
   Object.keys(obj).forEach(function (rawKey) {
     const key = String(rawKey || '').trim();
-    if (!key || key.length > 240) return;
+    if (!key || key.length > 240 || isDangerousKey_(key)) return;
     const rawVal = obj[rawKey];
     let text = '';
     let ts = 0;
@@ -2328,7 +2753,9 @@ function mergeNoteSummaries_(serverMap, clientMap) {
   const a = sanitizeNoteSummariesMap_(serverMap);
   const b = sanitizeNoteSummariesMap_(clientMap);
   const merged = {};
-  const keys = Object.assign({}, a, b);
+  const keys = Object.create(null);
+  Object.keys(a).forEach(function (k) { keys[k] = true; });
+  Object.keys(b).forEach(function (k) { keys[k] = true; });
   Object.keys(keys).forEach(function (k) {
     const ea = a[k];
     const eb = b[k];
@@ -2530,6 +2957,62 @@ function resolveYahooSymbolCandidates_(ticker, market, overrides) {
   return out;
 }
 
+function parseYahooChartResponse_(code, text, sym) {
+  if (code === 404) {
+    return { ok: false, status: code, error: 'HTTP 404 (ไม่พบ ' + sym + ')' };
+  }
+  if (code !== 200) {
+    return { ok: false, status: code, error: 'HTTP ' + code + ' (' + sym + ')' };
+  }
+  try {
+    const json = JSON.parse(text);
+    const result = json && json.chart && json.chart.result && json.chart.result[0];
+    if (!result) {
+      const apiErr = json && json.chart && json.chart.error && json.chart.error.description;
+      return { ok: false, status: code, terminal: true, error: apiErr || ('ไม่มีข้อมูลราคา (' + sym + ')') };
+    }
+    const meta = result.meta || {};
+    const quoteObj = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
+    const closes = Array.isArray(quoteObj.close)
+      ? quoteObj.close.filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })
+      : [];
+    const price = (typeof meta.regularMarketPrice === 'number' && isFinite(meta.regularMarketPrice) && meta.regularMarketPrice > 0)
+      ? meta.regularMarketPrice
+      : (closes.length ? closes[closes.length - 1] : null);
+    if (price === null || !isFinite(price) || price <= 0) {
+      return { ok: false, status: code, error: 'ราคาที่ได้ไม่ถูกต้อง (' + sym + ')' };
+    }
+    let prevClose = (typeof meta.chartPreviousClose === 'number' && isFinite(meta.chartPreviousClose) && meta.chartPreviousClose > 0)
+      ? meta.chartPreviousClose
+      : ((typeof meta.previousClose === 'number' && isFinite(meta.previousClose) && meta.previousClose > 0)
+        ? meta.previousClose
+        : (closes.length >= 2 ? closes[closes.length - 2] : null));
+    // ถ้าใช้ range=5d และมีปิดวันก่อนหน้าใน series ใช้ค่าปิดวันก่อนหน้าจะแม่นยำกว่า chartPreviousClose (ซึ่งมักเป็น 5 วันก่อน)
+    if (closes.length >= 2) {
+      const lastClose = closes[closes.length - 1];
+      const prevSeries = closes[closes.length - 2];
+      if (Math.abs(price - lastClose) / price < 0.001) {
+        prevClose = prevSeries;
+      } else {
+        prevClose = lastClose;
+      }
+    }
+    const chgPct = (prevClose && prevClose > 0) ? round2_(((price - prevClose) / prevClose) * 100) : null;
+    return {
+      ok: true,
+      price: round2_(price),
+      prev_close: prevClose ? round2_(prevClose) : null,
+      chg_pct: chgPct,
+      currency: meta.currency || '',
+      symbol: sym,
+      market_state: meta.marketState || '',
+      fetched_at: nowBangkok_()
+    };
+  } catch (e) {
+    return { ok: false, status: code, error: truncate_(String(e && e.message || e), 120) };
+  }
+}
+
 function fetchYahooQuote_(candidates, deadlineMs) {
   const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
   let lastErr = 'ไม่พบ symbol ที่รองรับ';
@@ -2548,68 +3031,77 @@ function fetchYahooQuote_(candidates, deadlineMs) {
         const res = fetchWithRetry_(url, {
           method: 'get',
           muteHttpExceptions: true,
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecondBrainSync/6.2)' }
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecondBrainSync/' + SYNC_VERSION + ')' }
         }, deadlineMs || (Date.now() + 25000), 2);
-        const code = res.getResponseCode();
-        if (code === 404) {
-          lastErr = 'HTTP 404 (ไม่พบ ' + sym + ')';
-          break; // 404 ไม่ต้องลอง host สำรองซ้ำสำหรับ symbol เดิม
-        }
-        if (code !== 200) {
-          lastErr = 'HTTP ' + code + ' (' + sym + ')';
-          continue;
-        }
-        const json = JSON.parse(res.getContentText());
-        const result = json && json.chart && json.chart.result && json.chart.result[0];
-        if (!result) {
-          const apiErr = json && json.chart && json.chart.error && json.chart.error.description;
-          lastErr = apiErr || ('ไม่มีข้อมูลราคา (' + sym + ')');
-          break;
-        }
-        const meta = result.meta || {};
-        const quoteObj = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
-        const closes = Array.isArray(quoteObj.close)
-          ? quoteObj.close.filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })
-          : [];
-        let price = (typeof meta.regularMarketPrice === 'number' && isFinite(meta.regularMarketPrice) && meta.regularMarketPrice > 0)
-          ? meta.regularMarketPrice
-          : (closes.length ? closes[closes.length - 1] : null);
-        if (price === null || !isFinite(price) || price <= 0) {
-          lastErr = 'ราคาที่ได้ไม่ถูกต้อง (' + sym + ')';
-          continue;
-        }
-        let prevClose = (typeof meta.chartPreviousClose === 'number' && isFinite(meta.chartPreviousClose) && meta.chartPreviousClose > 0)
-          ? meta.chartPreviousClose
-          : ((typeof meta.previousClose === 'number' && isFinite(meta.previousClose) && meta.previousClose > 0)
-            ? meta.previousClose
-            : (closes.length >= 2 ? closes[closes.length - 2] : null));
-        // ถ้าใช้ range=5d และมีปิดวันก่อนหน้าใน series ใช้ค่าปิดวันก่อนหน้าจะแม่นยำกว่า chartPreviousClose (ซึ่งมักเป็น 5 วันก่อน)
-        if (closes.length >= 2) {
-          const lastClose = closes[closes.length - 1];
-          const prevSeries = closes[closes.length - 2];
-          if (Math.abs(price - lastClose) / price < 0.001) {
-            prevClose = prevSeries;
-          } else {
-            prevClose = lastClose;
-          }
-        }
-        const chgPct = (prevClose && prevClose > 0) ? round2_(((price - prevClose) / prevClose) * 100) : null;
-        return {
-          ok: true,
-          price: round2_(price),
-          prev_close: prevClose ? round2_(prevClose) : null,
-          chg_pct: chgPct,
-          currency: meta.currency || '',
-          symbol: sym,
-          market_state: meta.marketState || '',
-          fetched_at: nowBangkok_()
-        };
+        const parsed = parseYahooChartResponse_(res.getResponseCode(), res.getContentText(), sym);
+        if (parsed.ok) return parsed;
+        lastErr = parsed.error || lastErr;
+        if (parsed.status === 404 || parsed.terminal) break;
       } catch (e) {
         lastErr = truncate_(String(e && e.message || e), 120);
       }
     }
   }
   return { ok: false, tried: candidates, error: lastErr, fetched_at: nowBangkok_() };
+}
+
+function resolvePriceCacheFile_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cachedId = props.getProperty(PROP_PRICE_CACHE_FILE_ID);
+  if (cachedId) {
+    try {
+      const f = DriveApp.getFileById(cachedId);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const q = "'" + INDEX_FOLDER_ID + "' in parents and title = '" + PRICE_CACHE_FILE_NAME + "' and trashed = false";
+  const it = DriveApp.searchFiles(q);
+  if (it.hasNext()) {
+    const f = it.next();
+    props.setProperty(PROP_PRICE_CACHE_FILE_ID, f.getId());
+    return f;
+  }
+  return null;
+}
+
+function loadPriceCache_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const raw = props.getProperty(PROP_PRICE_CACHE);
+  if (raw === '__DRIVE__' || (!raw && props.getProperty(PROP_PRICE_CACHE_FILE_ID))) {
+    const file = resolvePriceCacheFile_(props);
+    if (!file) return {};
+    try {
+      return parseJsonObjectSafe_(file.getBlob().getDataAsString('UTF-8'));
+    } catch (e) {
+      Logger.log('อ่าน ' + PRICE_CACHE_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
+      return {};
+    }
+  }
+  return parseJsonObjectSafe_(raw);
+}
+
+function savePriceCache_(cache, props, warnings) {
+  props = props || PropertiesService.getScriptProperties();
+  const json = JSON.stringify(cache || {});
+  if (utf8ByteLength_(json) <= PROP_VALUE_SOFT_LIMIT) {
+    props.setProperty(PROP_PRICE_CACHE, json);
+    return { target: 'properties', bytes: utf8ByteLength_(json) };
+  }
+  try {
+    let file = resolvePriceCacheFile_(props);
+    if (file) {
+      file.setContent(json);
+    } else {
+      const folder = DriveApp.getFolderById(INDEX_FOLDER_ID);
+      file = folder.createFile(PRICE_CACHE_FILE_NAME, json, 'application/json');
+      props.setProperty(PROP_PRICE_CACHE_FILE_ID, file.getId());
+    }
+    props.setProperty(PROP_PRICE_CACHE, '__DRIVE__');
+    return { target: 'drive', file_id: file.getId(), bytes: utf8ByteLength_(json) };
+  } catch (e) {
+    if (warnings) warnings.push('บันทึกแคชราคาลง Drive ไม่สำเร็จ: ' + truncate_(e && e.message || e, 80));
+    return { target: 'error', error: String(e && e.message || e) };
+  }
 }
 
 function attachPriceFields_(row, entry) {
@@ -2636,14 +3128,14 @@ function syncAssetPrices_(payload, props, opts) {
   opts = opts || {};
   props = props || PropertiesService.getScriptProperties();
   const warnings = opts.warnings || [];
-  const cache = parseJsonObjectSafe_(props.getProperty(PROP_PRICE_CACHE));
+  const cache = loadPriceCache_(props);
   const overrides = parseJsonObjectSafe_(props.getProperty(PROP_PRICE_OVERRIDES));
   const refreshAll = Boolean(opts.refreshAll);
   const nowMs = Date.now();
   const deadlineMs = opts.deadlineMs || (nowMs + 120000);
 
   // รวมสินทรัพย์ไม่ซ้ำจากทั้ง stock_master และ watchlist
-  const uniqueMap = {};
+  const uniqueMap = Object.create(null);
   const uniqueList = [];
   const addRow = function (r) {
     if (!r || !r.ticker) return;
@@ -2659,22 +3151,65 @@ function syncAssetPrices_(payload, props, opts) {
   (payload.stock_master || []).forEach(addRow);
   (payload.watchlist || []).forEach(addRow);
 
+  const toFetch = [];
+  const fetchMetaByKey = Object.create(null);
+  for (let i = 0; i < uniqueList.length; i++) {
+    const item = uniqueList[i];
+    const existing = cache[item.key];
+    const shouldFetch = refreshAll
+      || !existing
+      || (existing.status === 'error' && (!existing.failed_ms || (nowMs - existing.failed_ms) >= PRICE_FAILED_RETRY_MS));
+    if (shouldFetch) {
+      const candidates = resolveYahooSymbolCandidates_(item.ticker, item.market, overrides);
+      const meta = { item: item, existing: existing, candidates: candidates };
+      toFetch.push(meta);
+      fetchMetaByKey[item.key] = meta;
+    }
+  }
+
+  const batchQuotes = Object.create(null);
+  if (typeof UrlFetchApp !== 'undefined' && typeof UrlFetchApp.fetchAll === 'function' && toFetch.length > 1) {
+    const reqEntries = toFetch.filter(function (e) { return e.candidates && e.candidates.length > 0; });
+    for (let start = 0; start < reqEntries.length; start += PRICE_FETCH_BATCH_SIZE) {
+      if (Date.now() >= deadlineMs) break;
+      const chunk = reqEntries.slice(start, start + PRICE_FETCH_BATCH_SIZE);
+      const reqs = chunk.map(function (e) {
+        return {
+          url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(e.candidates[0]) + '?range=5d&interval=1d',
+          method: 'get',
+          muteHttpExceptions: true,
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecondBrainSync/' + SYNC_VERSION + ')' }
+        };
+      });
+      try {
+        const responses = UrlFetchApp.fetchAll(reqs);
+        if (Array.isArray(responses)) {
+          for (let j = 0; j < chunk.length && j < responses.length; j++) {
+            const res = responses[j];
+            if (!res) continue;
+            const parsed = parseYahooChartResponse_(res.getResponseCode(), res.getContentText(), chunk[j].candidates[0]);
+            if (parsed.ok) batchQuotes[chunk[j].item.key] = parsed;
+          }
+        }
+      } catch (batchErr) {
+        Logger.log('หมายเหตุ: ดึงราคาแบบ batch ไม่สำเร็จ จะสลับใช้ทีละตัว (' + truncate_(batchErr && batchErr.message || batchErr, 120) + ')');
+      }
+    }
+  }
+
   let fetchedCount = 0;
   let lastUpdatedAt = '';
-  const activeKeys = {};
+  const activeKeys = Object.create(null);
 
   for (let i = 0; i < uniqueList.length; i++) {
     const item = uniqueList[i];
     activeKeys[item.key] = true;
     const existing = cache[item.key];
-    const shouldFetch = refreshAll
-      || !existing
-      || (existing.status === 'error' && (!existing.failed_ms || (nowMs - existing.failed_ms) >= PRICE_FAILED_RETRY_MS));
+    const fetchMeta = fetchMetaByKey[item.key];
 
-    if (shouldFetch) {
+    if (fetchMeta) {
       fetchedCount++;
-      const candidates = resolveYahooSymbolCandidates_(item.ticker, item.market, overrides);
-      const q = fetchYahooQuote_(candidates, deadlineMs);
+      const q = batchQuotes[item.key] || fetchYahooQuote_(fetchMeta.candidates, deadlineMs);
       if (q.ok) {
         cache[item.key] = {
           status: 'ok',
@@ -2758,10 +3293,23 @@ function syncAssetPrices_(payload, props, opts) {
     failed_items: failedItems
   };
 
-  try { props.setProperty(PROP_PRICE_CACHE, JSON.stringify(cache)); } catch (e) {
+  try {
+    savePriceCache_(cache, props, warnings);
+  } catch (e) {
     warnings.push('บันทึกแคชราคาไม่สำเร็จ: ' + truncate_(e.message || e, 80));
   }
-  try { props.setProperty(PROP_PRICE_STATUS, JSON.stringify(report)); } catch (e) {}
+  try {
+    let statusJson = JSON.stringify(report);
+    if (utf8ByteLength_(statusJson) > PROP_VALUE_SOFT_LIMIT) {
+      const cappedReport = Object.assign({}, report, { failed_items: failedItems.slice(0, 20) });
+      statusJson = JSON.stringify(cappedReport);
+      while (utf8ByteLength_(statusJson) > PROP_VALUE_SOFT_LIMIT && cappedReport.failed_items.length > 0) {
+        cappedReport.failed_items = cappedReport.failed_items.slice(0, Math.floor(cappedReport.failed_items.length / 2));
+        statusJson = JSON.stringify(cappedReport);
+      }
+    }
+    props.setProperty(PROP_PRICE_STATUS, statusJson);
+  } catch (e) {}
 
   if (failedItems.length > 0 && (refreshAll || fetchedCount > 0)) {
     notifyPriceSyncFailure_(report, props);
@@ -2788,11 +3336,12 @@ function notifyPriceSyncFailure_(report, props) {
   lines.push('คำแนะนำ: หากชื่อหุ้น/ตลาดไม่ตรงกับ Yahoo Finance สามารถตั้งค่า Script Property ชื่อ PRICE_SYMBOL_OVERRIDES เช่น {"GOLD":"GC=F","BTC":"BTC-USD"} ได้');
   const textBody = lines.join('\n');
 
-  // Optional Webhook (เช่น Telegram/Discord/n8n proxy)
+  // Optional Webhook (เช่น Telegram/Discord/n8n proxy — ต้องเป็น https:// เท่านั้น)
   const webhook = props.getProperty(PROP_ALERT_WEBHOOK);
-  if (webhook && /^https?:\/\//i.test(webhook.trim())) {
+  const safeWebhook = sanitizeHttpUrl_(webhook, { httpsOnly: true });
+  if (safeWebhook) {
     try {
-      UrlFetchApp.fetch(webhook.trim(), {
+      UrlFetchApp.fetch(safeWebhook, {
         method: 'post',
         contentType: 'application/json',
         payload: JSON.stringify({ text: textBody, report: report }),
@@ -2861,7 +3410,7 @@ function formatWeeklyOvertimeCell_(otWork, otVol) {
   const hasNum = isFinite(otNum) && otNum > 0;
   if (hasNum) {
     if (!isNonEmptyVal_(w) || w === 'ไม่มี') return 'OT (' + otNum + ' ราย)';
-    if (/\d+\s*(?:ราย|เคส)/.test(w)) return w;
+    if (/\d+\s*(?:ราย|เคส)/.test(w)) return w.replace(/(\d+)\s*(ราย|เคส)/, otNum + ' $2');
     return w + ' (' + otNum + ' ราย)';
   }
   return (isNonEmptyVal_(w) && w !== 'ไม่มี') ? w : 'ไม่มี';
@@ -3106,8 +3655,9 @@ function sanitizeMarkMap_(obj) {
   const out = {};
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
   Object.keys(obj).forEach(function (k) {
+    if (!k || k.length > 240 || isDangerousKey_(k)) return;
     const n = Number(obj[k]);
-    if (k && isFinite(n) && n > 0) out[k] = n;
+    if (isFinite(n) && n > 0) out[k] = n;
   });
   return out;
 }
@@ -3123,13 +3673,25 @@ function capTombstones_(delObj) {
   return capped;
 }
 
+function trimOldestEntries_(mapObj, maxEntries) {
+  const src = (mapObj && typeof mapObj === 'object') ? mapObj : {};
+  const keys = Object.keys(src);
+  const target = Math.max(0, Math.floor(Number(maxEntries || 0)));
+  if (keys.length <= target) return src;
+  if (target === 0) return {};
+  keys.sort(function (a, b) { return Number(src[b] || 0) - Number(src[a] || 0); });
+  const out = {};
+  for (let i = 0; i < target; i++) out[keys[i]] = src[keys[i]];
+  return out;
+}
+
 function mergeMarkMaps_(aVal, aDel, bVal, bDel, ttlMs) {
   const av = sanitizeMarkMap_(aVal);
   const ad = sanitizeMarkMap_(aDel);
   const bv = sanitizeMarkMap_(bVal);
   const bd = sanitizeMarkMap_(bDel);
   const now = Date.now();
-  const keys = {};
+  const keys = Object.create(null);
   Object.keys(av).forEach(function (k) { keys[k] = true; });
   Object.keys(ad).forEach(function (k) { keys[k] = true; });
   Object.keys(bv).forEach(function (k) { keys[k] = true; });
@@ -3170,6 +3732,25 @@ function saveStoredMarks_(props, marks) {
     pins_del: capTombstones_(sanitizeMarkMap_(marks.pins_del)),
     updated_at: nowBangkok_()
   };
+  while (utf8ByteLength_(JSON.stringify(saved)) > PROP_VALUE_SOFT_LIMIT) {
+    const ddLen = Object.keys(saved.done_del).length;
+    const pdLen = Object.keys(saved.pins_del).length;
+    const dLen = Object.keys(saved.done).length;
+    const pLen = Object.keys(saved.pins).length;
+    if (ddLen > 0) {
+      saved.done_del = trimOldestEntries_(saved.done_del, Math.floor(ddLen / 2));
+    } else if (pdLen > 0) {
+      saved.pins_del = trimOldestEntries_(saved.pins_del, Math.floor(pdLen / 2));
+    } else if (dLen > 0) {
+      const drop = Math.max(1, Math.ceil(dLen * 0.2));
+      saved.done = trimOldestEntries_(saved.done, dLen - drop);
+    } else if (pLen > 0) {
+      const drop = Math.max(1, Math.ceil(pLen * 0.2));
+      saved.pins = trimOldestEntries_(saved.pins, pLen - drop);
+    } else {
+      break;
+    }
+  }
   props.setProperty(PROP_USER_MARKS, JSON.stringify(saved));
   return saved;
 }
@@ -3316,43 +3897,68 @@ function updateWeekly3x3InDoc_(bottlenecks, wins, actions) {
 function doPost(e) {
   let body;
   try {
-    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const raw = (e && e.postData && e.postData.contents) ? String(e.postData.contents) : '{}';
+    if (raw.length > MAX_DOPOST_BYTES) {
+      return jsonOut_({ ok: false, error: 'ขนาดข้อมูลใหญ่เกินกำหนด' });
+    }
     body = JSON.parse(raw);
   } catch (err) {
     return jsonOut_({ ok: false, error: 'รูปแบบ JSON ไม่ถูกต้อง: ' + String(err && err.message || err) });
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonOut_({ ok: false, error: 'รูปแบบ JSON ต้องเป็น Object' });
   }
 
   const props = PropertiesService.getScriptProperties();
   const action = String((body && body.action) || '').trim();
 
   if (action === 'login') {
-    const lockChk = checkAuthLockout_(props);
-    if (!lockChk.ok) {
-      return jsonOut_({ ok: false, action: 'login', error: lockChk.error, rate_limited: true });
+    const authLock = LockService.getScriptLock();
+    if (!authLock.tryLock(LOCK_WAIT_MS)) {
+      return jsonOut_({ ok: false, action: 'login', error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
     }
-    const cred = loadAuthCred_(props);
-    if (!cred) {
-      return jsonOut_({
-        ok: false,
-        action: 'login',
-        error: 'ยังไม่ได้ตั้งค่า Username / Password (เข้าสู่ระบบครั้งแรกด้วย CAPTURE_TOKEN เพื่อตั้งในเมนูความปลอดภัย หรือรัน setupOwnerLogin() ใน Apps Script)'
-      });
+    let sess = null;
+    let authedUsername = '';
+    try {
+      const lockChk = checkAuthLockout_(props);
+      if (!lockChk.ok) {
+        return jsonOut_({ ok: false, action: 'login', error: lockChk.error, rate_limited: true });
+      }
+      const cred = loadAuthCred_(props);
+      if (!cred) {
+        return jsonOut_({
+          ok: false,
+          action: 'login',
+          error: 'ยังไม่ได้ตั้งค่า Username / Password (เข้าสู่ระบบครั้งแรกด้วย CAPTURE_TOKEN เพื่อตั้งในเมนูความปลอดภัย หรือรัน setupOwnerLogin() ใน Apps Script)'
+        });
+      }
+      const u = String(body.username || '').trim().toLowerCase();
+      const p = String(body.password || '').trim();
+      const userOk = constantTimeEqual_(u, String(cred.username || '').trim().toLowerCase());
+      const passOk = constantTimeEqual_(hashPassword_(p, cred.salt, cred.iter), cred.hash);
+      if (!userOk || !passOk) {
+        const locked = recordAuthFailure_(props);
+        return jsonOut_({
+          ok: false,
+          action: 'login',
+          error: locked ? 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+          rate_limited: locked
+        });
+      }
+      if (Number(cred.iter || 0) < PASSWORD_HASH_ITER) {
+        try {
+          saveAuthCred_(cred.username, p, props);
+        } catch (upErr) {
+          Logger.log('หมายเหตุ: อัปเกรด hash รหัสผ่านไม่สำเร็จ: ' + upErr);
+        }
+      }
+      clearAuthFailures_(props);
+      sess = issueSession_(props, body.device_label || 'web');
+      authedUsername = cred.username;
+    } finally {
+      // ปล่อย Lock ก่อนอ่าน Drive หรือเรียก runSync_() เพื่อป้องกัน deadlock!
+      authLock.releaseLock();
     }
-    const u = String(body.username || '').trim().toLowerCase();
-    const p = String(body.password || '').trim();
-    const userOk = constantTimeEqual_(u, String(cred.username || '').trim().toLowerCase());
-    const passOk = constantTimeEqual_(hashPassword_(p, cred.salt, cred.iter), cred.hash);
-    if (!userOk || !passOk) {
-      const locked = recordAuthFailure_(props);
-      return jsonOut_({
-        ok: false,
-        action: 'login',
-        error: locked ? 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
-        rate_limited: locked
-      });
-    }
-    clearAuthFailures_(props);
-    const sess = issueSession_(props, body.device_label || 'web');
     const marks = loadStoredMarks_(props);
     let noteSummaries = {};
     try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
@@ -3370,7 +3976,7 @@ function doPost(e) {
           action: 'login',
           session_token: sess.token,
           expires_at: sess.expires_at,
-          username: cred.username,
+          username: authedUsername,
           marks: marks,
           note_summaries: noteSummaries,
           notion_updated: notionUpdated,
@@ -3385,7 +3991,7 @@ function doPost(e) {
       action: 'login',
       session_token: sess.token,
       expires_at: sess.expires_at,
-      username: cred.username,
+      username: authedUsername,
       last_updated: lastUpdated,
       notion_updated: notionUpdated,
       data: data,
@@ -3404,9 +4010,17 @@ function doPost(e) {
     const cred = loadAuthCred_(props);
     let notionSync = null;
     try {
-      const ni = readDriveNotionIndex_(props);
-      if (ni && Array.isArray(ni.items)) {
-        notionSync = { generated_at: ni.generated_at || '', count: ni.items.length };
+      const notionFile = resolveNotionIndexFile_(props);
+      if (notionFile) {
+        const notionMeta = readNotionMeta_(notionFile, props);
+        if (notionMeta && typeof notionMeta.count === 'number') {
+          notionSync = { generated_at: notionMeta.generated_at || '', count: notionMeta.count };
+        } else {
+          const ni = readDriveNotionIndex_(props);
+          if (ni && Array.isArray(ni.items)) {
+            notionSync = { generated_at: ni.generated_at || '', count: ni.items.length };
+          }
+        }
       }
     } catch (e) {}
     return jsonOut_({
@@ -3424,8 +4038,16 @@ function doPost(e) {
   }
 
   if (action === 'logout') {
-    const rev = revokeSession_(body.token, Boolean(body.all_devices), props);
-    return jsonOut_({ ok: true, action: 'logout', all_devices: Boolean(body.all_devices), revoked: rev.revoked });
+    const lLock = LockService.getScriptLock();
+    if (!lLock.tryLock(LOCK_WAIT_MS)) {
+      return jsonOut_({ ok: false, action: 'logout', error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
+    }
+    try {
+      const rev = revokeSession_(body.token, Boolean(body.all_devices), props);
+      return jsonOut_({ ok: true, action: 'logout', all_devices: Boolean(body.all_devices), revoked: rev.revoked });
+    } finally {
+      lLock.releaseLock();
+    }
   }
 
   if (action === 'set_credentials') {
@@ -3434,18 +4056,29 @@ function doPost(e) {
       return jsonOut_({ ok: false, action: 'set_credentials', error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
     }
     try {
+      const lockChk = checkAuthLockout_(props, PROP_PASS_CHANGE_FAILS);
+      if (!lockChk.ok) {
+        return jsonOut_({ ok: false, action: 'set_credentials', error: lockChk.error, rate_limited: true });
+      }
       const existing = loadAuthCred_(props);
       if (existing && auth.authType !== 'capture_token') {
         const curPass = String(body.current_password || '').trim();
         const curOk = curPass && constantTimeEqual_(hashPassword_(curPass, existing.salt, existing.iter), existing.hash);
         if (!curOk) {
-          return jsonOut_({ ok: false, action: 'set_credentials', error: 'รหัสผ่านเดิมไม่ถูกต้อง' });
+          const locked = recordAuthFailure_(props, PROP_PASS_CHANGE_FAILS);
+          return jsonOut_({
+            ok: false,
+            action: 'set_credentials',
+            error: locked ? 'ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' : 'รหัสผ่านเดิมไม่ถูกต้อง',
+            rate_limited: locked
+          });
         }
       }
       const saved = saveAuthCred_(body.username || (existing ? existing.username : ''), body.new_password || body.password || '', props);
       const newSess = issueSession_(props, body.device_label || 'web');
       revokeOtherSessions_(newSess.id, props);
       clearAuthFailures_(props);
+      clearAuthFailures_(props, PROP_PASS_CHANGE_FAILS);
       return jsonOut_({
         ok: true,
         action: 'set_credentials',
@@ -3482,9 +4115,11 @@ function doPost(e) {
       let incoming = null;
       if (body.summaries && typeof body.summaries === 'object' && !Array.isArray(body.summaries)) {
         incoming = body.summaries;
+      } else if (body.note_summaries && typeof body.note_summaries === 'object' && !Array.isArray(body.note_summaries)) {
+        incoming = body.note_summaries;
       } else {
         const key = String(body.key || '').trim();
-        if (!key || key.length > 240) {
+        if (!key || key.length > 240 || isDangerousKey_(key)) {
           return jsonOut_({ ok: false, action: 'save_note_summary', error: 'รหัสโน้ตไม่ถูกต้อง' });
         }
         const text = String(body.summary == null ? '' : body.summary).trim().slice(0, 1000);
@@ -3495,8 +4130,11 @@ function doPost(e) {
       }
       const cur = readDriveNoteSummaries_(props);
       const merged = mergeNoteSummaries_(cur, incoming);
+      if (resolveNoteSummariesFile_(props) && stableNoteSummariesSig_(merged) === stableNoteSummariesSig_(cur)) {
+        return jsonOut_({ ok: true, action: 'save_note_summary', unchanged: true, note_summaries: cur });
+      }
       const saved = writeDriveNoteSummaries_(merged, props);
-      return jsonOut_({ ok: true, action: 'save_note_summary', note_summaries: saved });
+      return jsonOut_({ ok: true, action: 'save_note_summary', unchanged: false, note_summaries: saved });
     } catch (err) {
       return jsonOut_({ ok: false, action: 'save_note_summary', error: String(err && err.message || err) });
     } finally {
@@ -3525,45 +4163,79 @@ function doPost(e) {
       }
     }
     let noteSummaries = {};
-    try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
     if (body.note_summaries && typeof body.note_summaries === 'object' && !Array.isArray(body.note_summaries)) {
       const nLock = LockService.getScriptLock();
       if (nLock.tryLock(LOCK_WAIT_MS)) {
         try {
           const curSum = readDriveNoteSummaries_(props);
-          const prevSig = JSON.stringify(curSum);
+          const prevSig = stableNoteSummariesSig_(curSum);
           const mergedSum = mergeNoteSummaries_(curSum, body.note_summaries);
-          if (JSON.stringify(mergedSum) !== prevSig) {
+          if (stableNoteSummariesSig_(mergedSum) !== prevSig || !resolveNoteSummariesFile_(props)) {
             noteSummaries = writeDriveNoteSummaries_(mergedSum, props);
           } else {
             noteSummaries = curSum;
           }
         } catch (sumErr) {
           Logger.log('หมายเหตุ: ซิงก์ note_summaries ใน get_data ไม่สำเร็จ: ' + sumErr);
+          try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
         } finally {
           nLock.releaseLock();
         }
+      } else {
+        try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
       }
+    } else {
+      try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
     }
-    let data = readDriveLiveMasterJson_(props);
-    if (!data) {
-      try {
-        runSync_({ force: true, trigger: 'first_fetch' });
-        data = readDriveLiveMasterJson_(props);
-      } catch (err) {
-        return jsonOut_({ ok: false, action: 'get_data', error: String(err && err.message || err) });
+
+    const liveFile = resolveLiveDataFile_(props);
+    const liveMeta = readLiveMeta_(liveFile, props);
+    let data = null;
+    let lastUpdated = '';
+    let masterUnchanged = false;
+    if (body.known_updated && liveMeta && liveMeta.last_updated && liveMeta.last_updated === String(body.known_updated)) {
+      lastUpdated = liveMeta.last_updated;
+      masterUnchanged = true;
+    } else {
+      data = readDriveLiveMasterJson_(props);
+      if (!data) {
+        try {
+          runSync_({ force: true, trigger: 'first_fetch' });
+          data = readDriveLiveMasterJson_(props);
+        } catch (err) {
+          return jsonOut_({ ok: false, action: 'get_data', error: String(err && err.message || err) });
+        }
       }
+      if (!data) {
+        return jsonOut_({ ok: false, action: 'get_data', error: 'ไม่พบข้อมูล ' + LIVE_DATA_FILE_NAME + ' ใน Private Drive' });
+      }
+      lastUpdated = (data.metadata && data.metadata.last_updated) ? String(data.metadata.last_updated) : '';
+      masterUnchanged = Boolean(body.known_updated && lastUpdated && lastUpdated === String(body.known_updated));
     }
-    if (!data) {
-      return jsonOut_({ ok: false, action: 'get_data', error: 'ไม่พบข้อมูล ' + LIVE_DATA_FILE_NAME + ' ใน Private Drive' });
-    }
-    const lastUpdated = (data.metadata && data.metadata.last_updated) ? String(data.metadata.last_updated) : '';
+
     let notionIndex = null;
-    try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
-    const notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
-    const masterUnchanged = Boolean(body.known_updated && lastUpdated && lastUpdated === String(body.known_updated));
-    const notionUnchanged = (!notionUpdated && !body.known_notion_updated) ||
-      (Boolean(notionUpdated) && String(body.known_notion_updated || '') === notionUpdated);
+    let notionUpdated = '';
+    let notionUnchanged = false;
+    const notionFile = resolveNotionIndexFile_(props);
+    if (!notionFile) {
+      notionUpdated = '';
+      notionUnchanged = !body.known_notion_updated;
+    } else if (masterUnchanged) {
+      const notionMeta = readNotionMeta_(notionFile, props);
+      if (notionMeta && notionMeta.generated_at && String(body.known_notion_updated || '') === notionMeta.generated_at) {
+        notionUpdated = notionMeta.generated_at;
+        notionUnchanged = true;
+      } else {
+        try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
+        notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
+        notionUnchanged = Boolean(notionUpdated) && String(body.known_notion_updated || '') === notionUpdated;
+      }
+    } else {
+      try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
+      notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
+      notionUnchanged = Boolean(notionUpdated) && String(body.known_notion_updated || '') === notionUpdated;
+    }
+
     if (masterUnchanged) {
       const resp = {
         ok: true,
@@ -3639,23 +4311,53 @@ function doPost(e) {
           });
         }
       }
-      const saved = writeDriveNotionIndex_(incoming, props);
-      return jsonOut_({ ok: true, action: 'save_notion_index', saved: saved });
+      const prepared = prepareNotionIndexDoc_(incoming);
+      const existingFile = resolveNotionIndexFile_(props);
+      if (existingFile && !body.force) {
+        const existingMeta = readNotionMeta_(existingFile, props);
+        let existingHash = existingMeta ? String(existingMeta.items_hash || '') : '';
+        let existingGen = existingMeta ? String(existingMeta.generated_at || '') : '';
+        if (!existingHash) {
+          const existingDoc = readDriveNotionIndex_(props);
+          if (existingDoc && Array.isArray(existingDoc.items)) {
+            existingHash = existingDoc.items_hash || computeNotionItemsHash_(existingDoc.items);
+            existingGen = String(existingDoc.generated_at || '');
+          }
+        }
+        if (existingHash && existingHash === prepared.itemsHash) {
+          return jsonOut_({
+            ok: true,
+            action: 'save_notion_index',
+            unchanged: true,
+            saved: {
+              target: 'private_drive',
+              file_id: existingFile.getId(),
+              bytes: 0,
+              item_count: prepared.items.length,
+              generated_at: existingGen || prepared.generatedAt,
+              items_hash: prepared.itemsHash,
+              unchanged: true
+            }
+          });
+        }
+      }
+      const saved = writeDriveNotionIndex_(incoming, props, prepared);
+      return jsonOut_({ ok: true, action: 'save_notion_index', unchanged: false, saved: saved });
     }
 
     const todayIso = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
 
     if (action === 'capture_note') {
-      const sourceFile = String(body.source_file || body.title || '').trim();
-      const topic = String(body.topic || '').trim();
-      const docUrl = String(body.doc_url || body.url || '').trim() || '-';
+      const sourceFile = sanitizeDocCell_(body.source_file || body.title);
+      const topic = sanitizeDocCell_(body.topic);
+      const docUrl = sanitizeHttpUrl_(body.doc_url || body.url) || '-';
       if (!sourceFile && !topic && docUrl === '-') {
         return jsonOut_({ ok: false, error: 'กรุณาระบุชื่อเรื่อง หัวข้อ หรือลิงก์อย่างน้อย 1 ช่อง' });
       }
       const captured = normalizeIsoDate_(body.captured || todayIso, null, 'capture_note.captured') || todayIso;
-      const origin = String(body.origin || (docUrl !== '-' ? 'web' : 'quick')).trim() || 'quick';
+      const origin = sanitizeDocCell_(body.origin || (docUrl !== '-' ? 'web' : 'quick'), 100) || 'quick';
       const processed = normalizeYesNo_(body.processed || 'N', 'N');
-      const linksTo = String(body.links_to || '-').trim() || '-';
+      const linksTo = sanitizeDocCell_(body.links_to || '-') || '-';
       const finalSource = sourceFile || (topic ? truncate_(topic, 60) : 'quick-note-' + todayIso);
 
       const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
@@ -3683,7 +4385,7 @@ function doPost(e) {
       if (!tables.length) return jsonOut_({ ok: false, error: 'ไม่พบตาราง BRIEF_LOG ใน 00_MASTER_LOG_DB' });
 
       const hasVolInput = function (v) { return v !== undefined && v !== null && String(v).trim() !== ''; };
-      const cleanStr = function (v) { return String(v == null ? '' : v).trim(); };
+      const cleanStr = function (v) { return sanitizeDocCell_(v); };
 
       const rowMap = replaceMode ? {
         date: dateStr,
@@ -3713,7 +4415,8 @@ function doPost(e) {
         link_proj: cleanStr(body.link_proj)
       };
       if (body.doc_url !== undefined && isNonEmptyVal_(body.doc_url)) {
-        rowMap.doc_url = cleanStr(body.doc_url);
+        const safeUrl = sanitizeHttpUrl_(body.doc_url);
+        if (safeUrl) rowMap.doc_url = safeUrl;
       }
 
       let matchTbl = null;
@@ -3757,42 +4460,46 @@ function doPost(e) {
       shouldSync = body.sync !== false;
       result = { ok: true, action: 'capture_clinic', mode: mode, date: dateStr, weekly_updated: weeklyUpdated, row: rowMap };
     } else if (action === 'capture_project') {
-      const projId = String(body.proj_id || '').trim().toUpperCase();
+      const projId = sanitizeDocCell_(body.proj_id, 60).toUpperCase();
       if (!projId) return jsonOut_({ ok: false, error: 'กรุณาระบุรหัสโครงการ (proj_id)' });
       const replaceMode = Boolean(body.replace);
       const doc = DocumentApp.openById(MASTER_DB_DOC_ID);
       const tables = findAllEditableTablesByHeaders_(doc.getBody(), ['proj_id', 'name']);
       if (!tables.length) return jsonOut_({ ok: false, error: 'ไม่พบตาราง PROJECT_BOARD ใน 00_MASTER_LOG_DB' });
 
-      const cleanStr = function (v) { return String(v == null ? '' : v).trim(); };
-      const rawPhase = cleanStr(body.phase).toLowerCase();
+      const cleanStr = function (v) { return sanitizeDocCell_(v); };
+      const rawDomain = cleanStr(body.domain);
+      const rawPhase = cleanStr(body.phase);
+      const rawImpact = cleanStr(body.impact);
+      const rawBlocker = cleanStr(body.blocker);
       const rawDue = cleanStr(body.due);
 
       const rowMap = replaceMode ? {
         proj_id: projId,
         name: cleanStr(body.name) || '-',
-        domain: cleanStr(body.domain) || '-',
-        phase: rawPhase || 'planning',
+        domain: rawDomain ? normalizeProjectDomain_(rawDomain) : '-',
+        phase: rawPhase ? normalizeProjectPhase_(rawPhase) : 'planning',
         stakeholder: cleanStr(body.stakeholder) || '-',
-        blocker: cleanStr(body.blocker) || '-',
+        blocker: normalizeProjectBlocker_(rawBlocker),
         next_action: cleanStr(body.next_action) || '-',
         due: rawDue && rawDue !== '-' ? (normalizeIsoDate_(rawDue, null, 'due') || '-') : '-',
         last_update: todayIso,
-        impact: cleanStr(body.impact).toLowerCase() || '-'
+        impact: rawImpact ? normalizeProjectImpact_(rawImpact) : '-'
       } : {
         proj_id: projId,
         name: cleanStr(body.name),
-        domain: cleanStr(body.domain),
-        phase: rawPhase,
+        domain: rawDomain ? normalizeProjectDomain_(rawDomain) : '',
+        phase: rawPhase ? normalizeProjectPhase_(rawPhase) : '',
         stakeholder: cleanStr(body.stakeholder),
-        blocker: cleanStr(body.blocker),
+        blocker: rawBlocker ? normalizeProjectBlocker_(rawBlocker) : '',
         next_action: cleanStr(body.next_action),
         due: rawDue ? normalizeIsoDate_(rawDue, null, 'due') : '',
         last_update: todayIso,
-        impact: cleanStr(body.impact).toLowerCase()
+        impact: rawImpact ? normalizeProjectImpact_(rawImpact) : ''
       };
       if (body.doc_url !== undefined && isNonEmptyVal_(body.doc_url)) {
-        rowMap.doc_url = cleanStr(body.doc_url);
+        const safeUrl = sanitizeHttpUrl_(body.doc_url);
+        if (safeUrl) rowMap.doc_url = safeUrl;
       }
 
       let matchTbl = null;
@@ -3875,8 +4582,8 @@ function installWeeklyInitTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'createCurrentWeekDoc') { ScriptApp.deleteTrigger(t); removed++; }
   });
-  ScriptApp.newTrigger('createCurrentWeekDoc').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).create();
-  Logger.log('ลบ Weekly Init Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุกวันจันทร์ 06:00 น.');
+  ScriptApp.newTrigger('createCurrentWeekDoc').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).inTimezone(TZ).create();
+  Logger.log('ลบ Weekly Init Trigger เดิม ' + removed + ' ตัว และสร้างใหม่ทุกวันจันทร์ 06:00 น. (' + TZ + ')');
 }
 
 /** ลบ Trigger ของ dailyPriceRefresh ทั้งหมดแล้วสร้างใหม่ทุกวันเวลา 04:00 น. (Asia/Bangkok) */
@@ -3909,11 +4616,13 @@ function listSyncTriggers() {
 function diagnoseSync() {
   const t0 = Date.now();
   const warnings = [];
+  const props = PropertiesService.getScriptProperties();
+  const syncTarget = String(props.getProperty(PROP_SYNC_TARGET) || 'private_drive').trim();
   const lap = function (label, t) { Logger.log(label + ': ' + (Date.now() - t) + ' ms'); return Date.now(); };
   let t = Date.now();
   const weeklyFile = getLatestWeeklyFile_();
   t = lap('ค้นหาไฟล์ Weekly ล่าสุด (' + (weeklyFile ? weeklyFile.getName() : 'ไม่พบ') + ')', t);
-  const emailFile = resolveEmailDigestFile_();
+  const emailFile = resolveEmailDigestFile_(props);
   t = lap('ค้นหาไฟล์ Email Digest (' + (emailFile ? emailFile.getName() : 'ใช้ Section 7 ใน Master DB') + ')', t);
   const masterDoc = readDocument_(MASTER_DB_DOC_ID, Date.now() + 60 * 1000);
   t = lap('อ่าน 00_MASTER_LOG_DB ด้วย Docs API', t);
@@ -3924,11 +4633,20 @@ function diagnoseSync() {
   const base = readBaseJson_();
   t = lap('อ่าน 00_MASTER_DATA_BASE.json', t);
   let remote = null;
-  try {
-    remote = readRemoteMasterJson_(Date.now() + 30 * 1000);
-    t = lap('อ่าน remote 00_MASTER_DATA.json จาก GitHub', t);
-  } catch (e) {
-    Logger.log('หมายเหตุ: ข้ามการอ่าน remote 00_MASTER_DATA.json (' + truncate_(e && e.message || e, 120) + ')');
+  if (syncTarget === 'github_legacy') {
+    try {
+      remote = readRemoteMasterJson_(Date.now() + 30 * 1000);
+      t = lap('อ่าน remote 00_MASTER_DATA.json จาก GitHub', t);
+    } catch (e) {
+      Logger.log('หมายเหตุ: ข้ามการอ่าน remote 00_MASTER_DATA.json (' + truncate_(e && e.message || e, 120) + ')');
+    }
+  } else {
+    try {
+      remote = readDriveLiveMasterJson_(props);
+      t = lap('อ่าน ' + LIVE_DATA_FILE_NAME + ' จาก Private Drive', t);
+    } catch (e) {
+      Logger.log('หมายเหตุ: ข้ามการอ่าน ' + LIVE_DATA_FILE_NAME + ' (' + truncate_(e && e.message || e, 120) + ')');
+    }
   }
   const live = extractMasterData_(masterDoc, warnings);
   if (emailDoc) {
@@ -3938,7 +4656,18 @@ function diagnoseSync() {
   const weekly = weeklyDoc ? extractWeeklyData_(weeklyDoc, weeklyFile, warnings) : { meta: null, schedule: [], summary3x3: null };
   const payload = buildPayload_(base, live, weekly, remote);
   lap('Parse + Merge', t);
-  Logger.log('ตารางที่รู้จัก: ' + live.table_count + ' | live brief_log: ' + live.brief_log.length + ' | counts: ' + JSON.stringify(countsOf_(payload)));
+  let notionCount = 0;
+  let noteSumCount = 0;
+  try {
+    const ni = readDriveNotionIndex_(props);
+    notionCount = (ni && Array.isArray(ni.items)) ? ni.items.length : 0;
+  } catch (e) {}
+  try {
+    const ns = readDriveNoteSummaries_(props);
+    noteSumCount = ns ? Object.keys(ns).length : 0;
+  } catch (e) {}
+  Logger.log('โหมดซิงก์: ' + syncTarget + ' | ตารางที่รู้จัก: ' + live.table_count + ' | live brief_log: ' + live.brief_log.length + ' | counts: ' + JSON.stringify(countsOf_(payload)));
+  Logger.log('Notion Index: ' + notionCount + ' รายการ | Note Summaries: ' + noteSumCount + ' รายการ');
   Logger.log('สัปดาห์: ' + JSON.stringify(payload.weekly_meta || null));
   if (warnings.length) Logger.log('Warnings: ' + JSON.stringify(uniqueStrings_(warnings)));
   Logger.log('ขนาด JSON: ' + JSON.stringify(payload, null, 2).length + ' ตัวอักษร | รวม ' + (Date.now() - t0) + ' ms');
@@ -3975,7 +4704,7 @@ function resetSyncSignature() {
  * ========================================================================== */
 
 function uniqueStrings_(arr) {
-  const seen = {};
+  const seen = Object.create(null);
   const out = [];
   (arr || []).forEach(function (s) {
     const k = String(s || '').trim();
@@ -3984,6 +4713,50 @@ function uniqueStrings_(arr) {
     out.push(k);
   });
   return out;
+}
+
+function isDangerousKey_(key) {
+  return key === '__proto__' || key === 'constructor' || key === 'prototype';
+}
+
+function utf8ByteLength_(str) {
+  return Utilities.newBlob(String(str == null ? '' : str)).getBytes().length;
+}
+
+function sanitizeHttpUrl_(raw, opts) {
+  opts = opts || {};
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || /[\s\u0000-\u001f\u007f]/.test(s)) return '';
+  const schemeRe = opts.httpsOnly ? /^https:\/\//i : /^https?:\/\//i;
+  if (!schemeRe.test(s)) return '';
+  if (opts.hostRe) {
+    const m = s.match(/^https?:\/\/([^\/?#]+)/i);
+    if (!m || !opts.hostRe.test(m[1])) return '';
+  }
+  return s;
+}
+
+function sanitizeDocCell_(val, maxLen) {
+  const cleaned = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ').trim();
+  const limit = Number(maxLen) > 0 ? Number(maxLen) : 2000;
+  return cleaned.length > limit ? cleaned.substring(0, limit) : cleaned;
+}
+
+function stableNoteSummariesSig_(mapObj) {
+  const src = (mapObj && typeof mapObj === 'object') ? mapObj : {};
+  const rows = Object.keys(src).sort().map(function (k) {
+    const entry = src[k] || {};
+    return [k, String(entry.text == null ? '' : entry.text), Number(entry.ts || 0)];
+  });
+  return JSON.stringify(rows);
+}
+
+function fileUpdatedIso_(file) {
+  try {
+    return (file && file.getLastUpdated) ? file.getLastUpdated().toISOString() : '';
+  } catch (e) {
+    return '';
+  }
 }
 
 function nowBangkok_() {

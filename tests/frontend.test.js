@@ -804,8 +804,10 @@ test('Biometric unlock: hasDeviceLock, derToP1363Signature, and WebCrypto ECDSA 
   const challengeBytes = nodeCrypto.randomBytes(32);
   const challengeB64Url = sandbox.bytesToB64Url(new Uint8Array(challengeBytes));
   const origin = 'https://example.github.io';
+  const rpIdHash = nodeCrypto.createHash('sha256').update('example.github.io').digest();
   const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: challengeB64Url, origin }));
   const authData = Buffer.alloc(37);
+  rpIdHash.copy(authData, 0);
   authData[32] = 0x05; // UP | UV
   const cdHash = Buffer.from(await subtle.digest('SHA-256', clientDataJSON));
   const signedData = Buffer.concat([authData, cdHash]);
@@ -839,6 +841,20 @@ test('Biometric unlock: hasDeviceLock, derToP1363Signature, and WebCrypto ECDSA 
   const badOrigin = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, stored, 'https://evil.example');
   assert.strictEqual(badOrigin.ok, false);
 
+  // Wrong rpIdHash fails
+  const badRpAuth = Buffer.from(authData);
+  badRpAuth[0] ^= 0xff;
+  const badRpAssertion = {
+    id: 'cred-1',
+    response: {
+      clientDataJSON: validAssertion.response.clientDataJSON,
+      authenticatorData: badRpAuth.buffer.slice(badRpAuth.byteOffset, badRpAuth.byteOffset + badRpAuth.byteLength),
+      signature: validAssertion.response.signature
+    }
+  };
+  const badRpRes = await sandbox.verifyBiometricAssertion(badRpAssertion, challengeB64Url, stored, origin);
+  assert.strictEqual(badRpRes.ok, false);
+
   // Wrong credential ID fails
   const badId = await sandbox.verifyBiometricAssertion(Object.assign({}, validAssertion, { id: 'other-cred' }), challengeB64Url, stored, origin);
   assert.strictEqual(badId.ok, false);
@@ -871,7 +887,41 @@ test('Biometric unlock: hasDeviceLock, derToP1363Signature, and WebCrypto ECDSA 
   const badSigRes = await sandbox.verifyBiometricAssertion(badSigAssertion, challengeB64Url, stored, origin);
   assert.strictEqual(badSigRes.ok, false);
 
-  // Fallback without SPKI still passes when challenge, origin, and UP/UV are valid
+  // RS256 (-257) valid and tampered signatures
+  const rsaPair = await subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify']
+  );
+  const rsaSpki = sandbox.bytesToB64(new Uint8Array(await subtle.exportKey('spki', rsaPair.publicKey)));
+  const rsaSig = Buffer.from(await subtle.sign({ name: 'RSASSA-PKCS1-v1_5' }, rsaPair.privateKey, signedData));
+  const rsaStored = { id: 'cred-rsa', rawId: 'cred-rsa', spki: rsaSpki, alg: -257 };
+  const rsaAssertion = {
+    id: 'cred-rsa',
+    response: {
+      clientDataJSON: validAssertion.response.clientDataJSON,
+      authenticatorData: validAssertion.response.authenticatorData,
+      signature: rsaSig.buffer.slice(rsaSig.byteOffset, rsaSig.byteOffset + rsaSig.byteLength)
+    }
+  };
+  assert.strictEqual((await sandbox.verifyBiometricAssertion(rsaAssertion, challengeB64Url, rsaStored, origin)).ok, true);
+  const badRsaSig = Buffer.from(rsaSig);
+  badRsaSig[0] ^= 0xff;
+  const badRsaAssertion = {
+    id: 'cred-rsa',
+    response: {
+      clientDataJSON: validAssertion.response.clientDataJSON,
+      authenticatorData: validAssertion.response.authenticatorData,
+      signature: badRsaSig.buffer.slice(badRsaSig.byteOffset, badRsaSig.byteOffset + badRsaSig.byteLength)
+    }
+  };
+  assert.strictEqual((await sandbox.verifyBiometricAssertion(badRsaAssertion, challengeB64Url, rsaStored, origin)).ok, false);
+
+  // Unsupported algorithm fails closed when SPKI is present
+  const unsupRes = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, { id: 'cred-1', rawId: 'cred-1', spki: spkiB64, alg: -999 }, origin);
+  assert.strictEqual(unsupRes.ok, false);
+
+  // Fallback without SPKI still passes when challenge, origin, rpIdHash, and UP/UV are valid
   const fallbackRes = await sandbox.verifyBiometricAssertion(validAssertion, challengeB64Url, { id: 'cred-1', rawId: 'cred-1', spki: '', alg: -7 }, origin);
   assert.strictEqual(fallbackRes.ok, true);
 });
@@ -1197,7 +1247,7 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.ok(!briefCardSlice.includes('exportClinicCsv()'), 'Brief Log header must not contain CSV button');
   assert.ok(!briefCardSlice.includes('printClinicReport()'), 'Brief Log header must not contain Print button');
   assert.ok(briefCardSlice.includes('id="clinic-filter-btn"'), 'Brief Log header must keep filter button');
-  assert.ok(indexHtml.includes('Second Brain v9.24.6'), 'footer must show v9.24.6');
+  assert.ok(indexHtml.includes('Second Brain v9.26.0'), 'footer must show v9.26.0');
   assert.ok(indexHtml.includes('id="theme-seg"') && indexHtml.includes("setThemePreference('system')"), 'mascot popup must include 3-state system theme control');
   const cssText = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   const toastBlock = cssText.slice(cssText.indexOf('.toast {'), cssText.indexOf('/* Native Sync Diagnostics Dialog'));
@@ -1350,6 +1400,332 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.strictEqual(sandbox.getThemePreference(), 'system');
   assert.strictEqual(getEl('mp-theme-hint').textContent, 'ตามระบบ (มืด)');
 });
+
+test('Phase 1 (v9.25.0): security escaping, URL allowlists, auth/pairing, concurrency, UI fixes, CSS checks, and memoization', async () => {
+  const cssText = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  assert.ok(!cssText.includes('var(--card)'), 'undefined var(--card) must be replaced with var(--surface-solid)');
+  assert.ok(cssText.includes('body.mode-desktop .table-wrap.is-hidden'), 'desktop table-wrap must honor .is-hidden');
+  assert.ok(cssText.includes(':root:not(:has(> head > meta[name="color-scheme"][content="light"]))'), 'dark .live-pill media query must respect explicit light override');
+
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('<meta name="referrer" content="no-referrer">'));
+
+  const { sandbox, getEl, localStorage } = loadFrontendEnv();
+
+  // URL validators
+  assert.strictEqual(sandbox.safeUrl('https://example.com/path'), 'https://example.com/path');
+  assert.strictEqual(sandbox.safeUrl('javascript:alert(1)'), '');
+  assert.strictEqual(sandbox.safeUrl('https://example.com/\nfoo'), '');
+  assert.strictEqual(sandbox.safeGoogleUrl('https://docs.google.com/document/d/abc'), 'https://docs.google.com/document/d/abc');
+  assert.strictEqual(sandbox.safeGoogleUrl('https://evil.example/docs'), '');
+  assert.strictEqual(sandbox.safeGmailUrl('https://mail.google.com/mail/u/0/#inbox'), 'https://mail.google.com/mail/u/0/#inbox');
+  assert.strictEqual(sandbox.safeGmailUrl('https://evil.example/mail'), '');
+
+  // applyPrivateMetadataUi sanitizes non-Google URLs
+  vm.runInContext(`
+    DB = { metadata: { owner: 'Doc', links: { weekly_folder: 'https://evil.example/x', master_doc: 'https://docs.google.com/document/d/ok' } } };
+    applyPrivateMetadataUi();
+  `, sandbox);
+  assert.strictEqual(getEl('mp-link-weekly').href, '#');
+  assert.strictEqual(getEl('mp-link-weekly').classList.contains('is-hidden'), true);
+  assert.strictEqual(getEl('mp-link-master').href, 'https://docs.google.com/document/d/ok');
+
+  // XSS escaping in openSyncDialog, renderWatchlistChrome, renderPriceBannerHtml, renderToday, formatLivePrice
+  assert.strictEqual(sandbox.formatLivePrice(123.45, 'usd<script>'), '123.45 USDSCRIP');
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      metadata: {
+        last_updated: '2027-01-01 10:00',
+        sync: {
+          counts: { brief_log: '<img src=x onerror=1>', project_board: 2 },
+          price_sync: { ok: '<svg>', total: '10', failed: 1, updated_at: '2027-01-01', failed_items: [{ ticker: 'AAPL', error: 'err', tried: 'not-an-array' }] }
+        }
+      },
+      watchlist: [{ ticker: 'NVDA', market: '<img src=x onerror=2>', score: '9', status: 'pending', level: 'high' }],
+      stock_master: [{ ticker: 'MSFT', market: 'US', price_live: 400, price_live_currency: 'USD<b>', entry_zone: '390-410', fair_value: '500', verdict: 'buy' }]
+    });
+    openSyncDialog();
+    renderWatchlistChrome();
+    renderPriceBannerHtml('stock-price-banner');
+    renderToday();
+  `, sandbox);
+  assert.ok(!getEl('sync-dialog-body').innerHTML.includes('<img src=x'));
+  assert.ok(!getEl('sync-dialog-body').innerHTML.includes('<svg>'));
+  assert.ok(!getEl('kpi-watchlist').innerHTML.includes('<img src=x'));
+  assert.ok(!getEl('stock-price-banner').innerHTML.includes('<svg>'));
+  assert.ok(!getEl('today-content').innerHTML.includes('USD<b>'));
+
+  // parsePriceRange ignores (FY26E) and (+15%)
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.parsePriceRange('120-140 (FY26E, +15%)'))), { lo: 120, hi: 140, mid: 130 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.parsePriceRange('THB 50.5 FY2027E'))), { lo: 50.5, hi: 50.5, mid: 50.5 });
+
+  // renderStockChrome non-negative Other count
+  vm.runInContext(`
+    DB.stock_master = [
+      { ticker: 'AAPL', market: 'US / NASDAQ', status: 'active', verdict: 'buy', conviction: 'high' },
+      { ticker: 'BDMS', market: 'SET', status: 'active', verdict: 'watch', conviction: 'med' },
+      { ticker: 'DR01', market: 'DR / Vietnam', status: 'active', verdict: 'watch', conviction: 'med' }
+    ];
+    renderStockChrome();
+  `, sandbox);
+  assert.ok(getEl('kpi-stock').innerHTML.includes('US 1 • TH 1'));
+  assert.ok(getEl('kpi-stock').innerHTML.includes('DR / ETF อื่นๆ 1 ตัว'));
+
+  // Thai Kedmanee Digit2 ('/') switches to clinic tab; bare '/' opens cmd palette
+  const openCtx = { unlocked: true, isEditable: false, anyDialogOpen: false, cmdOpen: false };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.resolveDesktopShortcut({ code: 'Digit2', key: '/' }, openCtx))), { type: 'tab', tab: 'clinic' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.resolveDesktopShortcut({ key: '/' }, openCtx))), { type: 'cmd_open' });
+
+  // Notes setNoteSource('') clears __PINNED__
+  vm.runInContext(`state.note.source = 'notion'; state.note.chip = '__PINNED__'; setNoteSource('');`, sandbox);
+  assert.strictEqual(vm.runInContext('state.note.chip', sandbox), '');
+
+  // Clinic __OT__ excludes overtime === '-'
+  vm.runInContext(`
+    clinicPeriod = 'all';
+    state.clinic.chip = '__OT__';
+    DB.brief_log = [
+      { date: '2027-01-01', overtime: '-', ot_volume: '0', _q: '' },
+      { date: '2027-01-02', overtime: 'SMC', ot_volume: '5', _q: '' }
+    ];
+  `, sandbox);
+  assert.strictEqual(vm.runInContext('getFilteredClinicLogs().filtered.length', sandbox), 1);
+
+  // resetFilters restores DEFAULT_SORTS
+  vm.runInContext(`state.stock.sortKey = 'ticker'; state.stock.sortDir = 'asc'; resetFilters('stock');`, sandbox);
+  assert.strictEqual(vm.runInContext('state.stock.sortKey', sandbox), 'date_reviewed');
+  assert.strictEqual(vm.runInContext('state.stock.sortDir', sandbox), 'desc');
+
+  // Heatmap skips non-ISO dates and preserves selecting an empty past day
+  vm.runInContext(`
+    const d0 = getTodayBangkokIso();
+    selectedHeatmapDate = '2027-01-01';
+    globalThis._hmOut = renderClinicHeatmap([
+      { date: 'invalid-date', am_volume: '10' },
+      { date: d0, am_volume: '5', pm_volume: '5', ot_volume: '0' }
+    ]);
+  `, sandbox);
+  assert.ok(!vm.runInContext('_hmOut', sandbox).includes('invalid-date'));
+  assert.strictEqual(vm.runInContext('selectedHeatmapDate', sandbox), '2027-01-01');
+
+  // CSV formula neutralization
+  let capturedCsv = '';
+  vm.runInContext(`
+    globalThis._origCreateObj = URL.createObjectURL;
+    globalThis._origBlob = globalThis.Blob;
+    globalThis._origCreateEl = document.createElement;
+    document.createElement = () => ({ href: '', download: '', click() {} });
+    globalThis.Blob = class MockBlob { constructor(parts) { globalThis._csvParts = parts; } };
+    URL.createObjectURL = () => 'blob:mock';
+    URL.revokeObjectURL = () => {};
+    state.clinic.chip = '';
+    DB.brief_log = [{ date: '2027-01-02', am_work: '=SUM(A1:A2)', pm_work: '+cmd', overtime: '-1', issue: '@risk', action: 'ok' }];
+    exportClinicCsv();
+    document.createElement = globalThis._origCreateEl;
+    globalThis.Blob = globalThis._origBlob;
+    URL.createObjectURL = globalThis._origCreateObj;
+  `, sandbox);
+  capturedCsv = vm.runInContext('String(globalThis._csvParts[0])', sandbox);
+  assert.ok(capturedCsv.includes('"\'=SUM(A1:A2)"'));
+  assert.ok(capturedCsv.includes('"\'+cmd"'));
+  assert.ok(capturedCsv.includes('"\'-1"'));
+  assert.ok(capturedCsv.includes('"\'@risk"'));
+
+  // getUnifiedNotes memoization hit + invalidation on setLocalNoteSummary
+  vm.runInContext(`
+    DB.note_inbox = [{ captured: '2027-01-01', source_file: 'A.pdf', topic: 'T', links_to: 'MED' }];
+    NOTION_INDEX = normalizeNotionIndex({ generated_at: '2027-01-01T00:00:00Z', items: [] });
+    globalThis._u1 = getUnifiedNotes();
+    globalThis._u2 = getUnifiedNotes();
+  `, sandbox);
+  assert.strictEqual(vm.runInContext('_u1 === _u2', sandbox), true);
+  vm.runInContext(`setLocalNoteSummary('note:drive:A.pdf', 'New summary'); globalThis._u3 = getUnifiedNotes();`, sandbox);
+  assert.strictEqual(vm.runInContext('_u1 === _u3', sandbox), false);
+
+  // #pair= rejected & #server= mismatch reveals URL input and wipes token
+  vm.runInContext(`
+    captureCfg = { url: 'https://script.google.com/macros/s/OLD/exec', token: 'sess_old' };
+    localStorage.setItem('sb_api_url_v1', captureCfg.url);
+    window.location.hash = '#pair=' + utf8ToB64Url(JSON.stringify({ u: 'https://script.google.com/macros/s/NEW/exec', t: 'tok' }));
+  `, sandbox);
+  const pairRes = await sandbox.handlePairingHash();
+  assert.strictEqual(pairRes, false);
+  assert.ok(getEl('auth-status').textContent.includes('#pair='));
+
+  vm.runInContext(`
+    window.location.hash = '#server=' + utf8ToB64Url('https://script.google.com/macros/s/OTHER/exec');
+  `, sandbox);
+  const srvRes = await sandbox.handlePairingHash();
+  assert.strictEqual(srvRes, true);
+  assert.strictEqual(vm.runInContext('captureCfg.token', sandbox), '');
+  assert.strictEqual(getEl('auth-login-url-wrap').style.display, '');
+  assert.strictEqual(getEl('auth-login-url').value, 'https://script.google.com/macros/s/OTHER/exec');
+
+  // showAuthGate closes open <dialog>
+  vm.runInContext(`const d = document.getElementById('sync-dialog'); d.open = true; showAuthGate('login');`, sandbox);
+  assert.strictEqual(getEl('sync-dialog').open, false);
+
+  // initDialogDismiss forwards { alreadyClosed: true } on native close event
+  const dlgCloseCalls = [];
+  const fakeDlg = {
+    _ls: {},
+    _closingViaApp: false,
+    addEventListener(ev, fn) { this._ls[ev] = fn; },
+    close() {}
+  };
+  sandbox.initDialogDismiss(fakeDlg, opts => dlgCloseCalls.push(opts));
+  fakeDlg._ls.close();
+  assert.strictEqual(dlgCloseCalls.length, 1);
+  assert.strictEqual(dlgCloseCalls[0].alreadyClosed, true);
+  fakeDlg._closingViaApp = true;
+  fakeDlg._ls.close();
+  assert.strictEqual(dlgCloseCalls.length, 1);
+  assert.strictEqual(fakeDlg._closingViaApp, false);
+
+  // syncMarksWithCloud does not overwrite token via saveCaptureCfg and coalesces concurrent calls
+  localStorage.setItem('sb_capture_cfg_v1', JSON.stringify({ url: 'https://script.google.com/macros/s/TEST/exec', token: 'saved_tok' }));
+  vm.runInContext(`
+    captureCfg = { url: 'https://script.google.com/macros/s/TEST/exec', token: 'mem_tok' };
+    globalThis._marksCalls = 0;
+    postToCaptureEndpoint = () => {
+      globalThis._marksCalls++;
+      return new Promise(r => { globalThis._resolveMarks = r; });
+    };
+  `, sandbox);
+  const p1 = sandbox.syncMarksWithCloud('merge', { silent: false });
+  const p2 = sandbox.syncMarksWithCloud('merge', { silent: false });
+  assert.strictEqual(vm.runInContext('_marksCalls', sandbox), 1);
+  vm.runInContext('globalThis._resolveMarks({ ok: true, marks: { done: {}, done_del: {}, pin: {}, pin_del: {} } });', sandbox);
+  await Promise.all([p1, p2]);
+  assert.strictEqual(JSON.parse(localStorage.getItem('sb_capture_cfg_v1')).token, 'saved_tok');
+  assert.strictEqual(vm.runInContext('_marksCalls', sandbox), 1);
+
+  // flushCaptureQueue mutex & preserves items enqueued mid-flush
+  vm.runInContext(`
+    captureQueue = [{ action: 'capture_note', title: 'first' }];
+    globalThis._qSent = [];
+    postToCaptureEndpoint = payload => {
+      globalThis._qSent.push(payload.title);
+      if (payload.title === 'first') {
+        captureQueue.push({ action: 'capture_note', title: 'second' });
+        return new Promise(r => { globalThis._resolveQFirst = r; });
+      }
+      return Promise.resolve({ ok: true });
+    };
+  `, sandbox);
+  const fq1 = sandbox.flushCaptureQueue({ silentEmpty: true });
+  const fq2 = sandbox.flushCaptureQueue({ silentEmpty: true });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext('_qSent', sandbox))), ['first']);
+  vm.runInContext('globalThis._resolveQFirst({ ok: true });', sandbox);
+  await Promise.all([fq1, fq2]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext('_qSent', sandbox))), ['first', 'second']);
+  assert.strictEqual(vm.runInContext('captureQueue.length', sandbox), 0);
+
+  // syncData sets notionChanged === false when generated_at is unchanged
+  vm.runInContext(`
+    _appUnlocked = true;
+    sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
+    lastSyncSource = 'live';
+    NOTION_INDEX = normalizeNotionIndex({ generated_at: '2027-01-01T00:00:00.000Z', items: [{ id: 'n1', title: 'N1', collection: 'Inbox' }] });
+    DB = normalizeDbClient({ metadata: { last_updated: getTodayBangkokIso() + ' 10:00' } });
+    postToCaptureEndpoint = async () => ({
+      ok: true,
+      unchanged: true,
+      notion_index: { generated_at: '2027-01-01T00:00:00.000Z', items: [{ id: 'n1', title: 'N1', collection: 'Inbox' }] }
+    });
+  `, sandbox);
+  await sandbox.syncData(false);
+  assert.ok(getEl('toast').textContent.includes('ข้อมูลล่าสุดแล้ว'), 'actual toast: ' + getEl('toast').textContent);
+});
+
+test('Level 1 PDF Flow (v9.26.0): NotebookLM 30-day batch queue, Inbox pending banner, and 05_Reference Drive link', async () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  const today = sandbox.getTodayBangkokIso();
+  const makeDateDaysAgo = days => {
+    const p = today.split('-').map(Number);
+    const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]) - days * 86400000);
+    const pad = n => (n < 10 ? '0' + n : String(n));
+    return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+  };
+  const recentDate = makeDateDaysAgo(3);
+  const oldDate = makeDateDaysAgo(45);
+
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      metadata: {
+        last_updated: '${today} 10:00',
+        links: {
+          index_folder: 'https://drive.google.com/drive/folders/INDEX1',
+          reference_folder: 'https://drive.google.com/drive/folders/REF1',
+          inbox_folder: 'https://drive.google.com/drive/folders/INBOX1'
+        },
+        inbox_pending: { count: 0, folder_url: 'https://drive.google.com/drive/folders/INBOX1', sample: [] }
+      },
+      note_inbox: [
+        { captured: '${recentDate}', source_file: 'HTN_Guideline.pdf', origin: 'literature', topic: '-', processed: 'Y', links_to: 'Medical guideline', doc_url: 'https://drive.google.com/file/d/pdf1/view?usp=drivesdk', mime_type: 'application/pdf', auto_indexed: true, in_reference: true },
+        { captured: '${recentDate}', source_file: 'ENT_Note.pdf', origin: 'notability', topic: '-', processed: 'Y', links_to: 'ENT', doc_url: 'https://drive.google.com/file/d/pdf2/view?usp=drivesdk', mime_type: 'application/pdf', auto_indexed: true, in_reference: true },
+        { captured: '${recentDate}', source_file: 'Old_Slip.pdf', origin: 'pdf', topic: '-', processed: 'Y', links_to: '99_Archive', doc_url: 'https://drive.google.com/file/d/pdf3/view?usp=drivesdk', mime_type: 'application/pdf' },
+        { captured: '${oldDate}', source_file: 'Legacy_CPG.pdf', origin: 'literature', topic: '-', processed: 'Y', links_to: 'Medical guideline', doc_url: 'https://drive.google.com/file/d/pdf4/view?usp=drivesdk', mime_type: 'application/pdf' },
+        { captured: '${recentDate}', source_file: 'Meeting_Doc', origin: 'meeting', topic: '-', processed: 'Y', links_to: 'Fammed knowledge', doc_url: 'https://docs.google.com/document/d/doc1/edit', mime_type: 'application/vnd.google-apps.document' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '${today}T00:00:00.000Z',
+      items: [{ id: 'n-med-1', title: 'HTN Notion Summary.pdf', collection: 'Medical knowledge', category: 'MED', notion_url: 'https://www.notion.so/nmed1' }]
+    });
+    invalidateUnifiedNotesCache();
+  `, sandbox);
+
+  // Inbox Zero keeps #note-inbox-banner hidden and shows Inbox Zero subtitle in KPI
+  sandbox.renderNote();
+  assert.ok(getEl('note-inbox-banner').classList.contains('is-hidden'), 'banner must hide at Inbox Zero');
+  assert.ok(getEl('kpi-note').innerHTML.includes('Inbox Zero'));
+
+  // Only recent non-archived Drive PDFs are NBLM pending
+  const pending = vm.runInContext('getNblmPendingNotes().map(n => n.source_file)', sandbox);
+  assert.deepStrictEqual(Array.from(pending).sort(), ['ENT_Note.pdf', 'HTN_Guideline.pdf']);
+  assert.ok(getEl('note-source-chips').innerHTML.includes('รอเข้า NotebookLM (2)'));
+
+  // Filter __NBLM__ renders #note-nblm-bar grouped by folder category
+  vm.runInContext("state.note.chip = '__NBLM__'; renderNote();", sandbox);
+  assert.ok(!getEl('note-nblm-bar').classList.contains('is-hidden'));
+  assert.ok(getEl('note-nblm-bar').innerHTML.includes('Medical guideline (1)'));
+  assert.ok(getEl('note-nblm-bar').innerHTML.includes('ENT (1)'));
+  assert.ok(getEl('note-nblm-bar').innerHTML.includes('https://notebooklm.google.com/'));
+
+  // toggleNblmSynced marks one PDF done & leaves tombstone on undo
+  const pdf1Key = vm.runInContext("getUnifiedNotes().find(n => n.source_file === 'HTN_Guideline.pdf').pinKey", sandbox);
+  sandbox.toggleNblmSynced(pdf1Key, 'HTN_Guideline.pdf');
+  assert.strictEqual(vm.runInContext(`isNblmSynced('${pdf1Key}')`, sandbox), true);
+  assert.strictEqual(vm.runInContext('getNblmPendingNotes().length', sandbox), 1);
+
+  sandbox.toggleNblmSynced(pdf1Key, 'HTN_Guideline.pdf');
+  assert.strictEqual(vm.runInContext(`isNblmSynced('${pdf1Key}')`, sandbox), false);
+  assert.ok(vm.runInContext(`doneDelMap['nblm:${pdf1Key}'] > 0`, sandbox), 'undo must persist tombstone');
+
+  // markNblmSyncedBulk clears filtered pending PDFs
+  vm.runInContext('markNblmSyncedBulk(getNblmPendingNotes());', sandbox);
+  assert.strictEqual(vm.runInContext('getNblmPendingNotes().length', sandbox), 0);
+
+  // Inbox pending > 0 displays banner with count, sample, Drive URL, and @inbox-triage copy button
+  vm.runInContext(`
+    DB.metadata.inbox_pending = {
+      count: 3,
+      folder_url: 'https://drive.google.com/drive/folders/INBOX1',
+      sample: [{ name: 'A.pdf' }, { name: '<script>x</script>.pdf' }]
+    };
+    renderNoteChrome();
+  `, sandbox);
+  assert.ok(!getEl('note-inbox-banner').classList.contains('is-hidden'));
+  assert.ok(getEl('note-inbox-banner').innerHTML.includes('(3 ไฟล์)'));
+  assert.ok(getEl('note-inbox-banner').innerHTML.includes('data-copy-triage="1"'));
+  assert.ok(!getEl('note-inbox-banner').innerHTML.includes('<script>x</script>'), 'sample filenames must be escaped');
+
+  // note-drive-link prefers reference_folder over index_folder
+  vm.runInContext('applyPrivateMetadataUi();', sandbox);
+  assert.strictEqual(getEl('note-drive-link').href, 'https://drive.google.com/drive/folders/REF1');
+});
+
 
 (async () => {
   let failed = 0;

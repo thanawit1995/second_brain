@@ -1,5 +1,6 @@
 /* ==================== CLOCK (Asia/Bangkok) ==================== */
 function updateClock() {
+  if ((typeof document !== 'undefined' && document.hidden) || !_appUnlocked) return;
   const now = new Date();
   const bkkIso = BKK_DATE_FMT.format(now);
   const [y, mo, d] = bkkIso.split('-').map(Number);
@@ -68,14 +69,9 @@ function resolveDesktopShortcut(e, ctx = {}) {
     return { type: 'cmd_toggle' };
   }
 
-  // Bare '/' opens command palette
-  if (key === '/' && !hasCtrlOrMeta && !hasAlt && !ctx.isEditable && !ctx.anyDialogOpen) {
-    return { type: 'cmd_open' };
-  }
-
   if (ctx.anyDialogOpen) return null;
 
-  // Tab switching via Digit1..Digit7 (EN & Thai Kedmanee layouts via e.code)
+  // Tab switching via Digit1..Digit7 BEFORE bare '/' (fixes Thai Kedmanee where Digit2 emits key === '/')
   const cm = code.match(/^Digit([1-7])$/);
   const km = !cm ? key.match(/^([1-7])$/) : null;
   const digit = cm ? Number(cm[1]) : (km ? Number(km[1]) : 0);
@@ -86,6 +82,11 @@ function resolveDesktopShortcut(e, ctx = {}) {
     if (isAltTab || isCtrlTab || isBareTab) {
       return { type: 'tab', tab: TAB_ORDER[digit - 1] };
     }
+  }
+
+  // Bare '/' opens command palette
+  if (key === '/' && !hasCtrlOrMeta && !hasAlt && !ctx.isEditable) {
+    return { type: 'cmd_open' };
   }
 
   // Alt+R: Sync Now
@@ -115,11 +116,12 @@ document.addEventListener('keydown', e => {
   } else if (act.type === 'cmd_open') {
     openCmdPalette();
   } else if (act.type === 'tab') {
-    closeMascotPopup();
-    closePagePicker();
+    closeMascotPopup({ skipHistoryBack: true });
+    closePagePicker({ skipHistoryBack: true });
     switchTab(act.tab);
   } else if (act.type === 'sync_now') {
-    closeMascotPopup();
+    closeMascotPopup({ skipHistoryBack: true });
+    closePagePicker({ skipHistoryBack: true });
     syncData(false);
   }
 });
@@ -597,6 +599,7 @@ function finishDragOrSnap(d, isCancel) {
       setBgCurrent(d.peerTab);
       activeTab = d.peerTab;
       syncTabControls(d.peerTab);
+      if (typeof recordTabHistory === 'function') recordTabHistory(d.peerTab);
       if (d.navVisible) positionTabIndicator(d.peerTab, { instant: true, scroll: true });
       if (targetY !== null) window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
       return;
@@ -807,6 +810,7 @@ function syncFilterDrawerUi(tab) {
       '__PAL__': 'Palliative',
       '__OT__': 'มี OT',
       '__PINNED__': '⭐ ปักหมุด',
+      '__NBLM__': '🧠 รอเข้า NotebookLM',
       '__UNREAD__': '⚡ ยังไม่จัดการ',
       '__DONE__': '✓ จัดการแล้ว',
       '__ENTRY__': '🎯 ใน Entry Zone'
@@ -882,6 +886,14 @@ function resetFilters(tab) {
     if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect('note-dest');
   }
   if (state[tab].page) state[tab].page = 1;
+  if (DEFAULT_SORTS[tab]) {
+    const [defKey, defDir] = DEFAULT_SORTS[tab].split(':');
+    state[tab].sortKey = defKey;
+    state[tab].sortDir = defDir || 'desc';
+    const sortSel = document.getElementById(tab + '-sort');
+    if (sortSel) sortSel.value = DEFAULT_SORTS[tab];
+    if (typeof syncAdaptiveSelect === 'function') syncAdaptiveSelect(tab + '-sort');
+  }
   syncFilterDrawerUi(tab);
   renderTabChips(tab);
   renderTabList(tab);
@@ -1081,7 +1093,7 @@ function svgSparkline(values, color) {
 }
 
 function getGmailUrl(m) {
-  const u = safeUrl(m.gmail_url || m.url || m.link);
+  const u = safeGmailUrl(m.gmail_url || m.url || m.link);
   if (u) return u;
   const tid = String(m.thread_id || m.threadId || m.id || '').trim();
   if (tid && tid !== '-') return 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(tid);
@@ -1413,7 +1425,11 @@ function renderWeekly() {
         <td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${x.amVol}</button></td>
         <td>${esc(x.pmWork)}</td>
         <td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${x.pmVol}</button></td>
-        <td>${esc(x.overtime)}${x.otVol ? ` (${x.otVol})` : ''}</td>
+        <td>${(() => {
+          const otStr = String(x.overtime || '');
+          const hasVol = /\(\s*\d+\s*(?:ราย|เคส)\s*\)/.test(otStr) || (x.otVol && otStr.includes(`(${x.otVol})`));
+          return `${esc(otStr)}${x.otVol && !hasVol ? ` (${esc(x.otVol)})` : ''}`;
+        })()}</td>
         <td><span class="vol-badge total">${x.total}</span></td>
         <td style="max-width:340px;"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><span>${esc(x.note)}</span><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}" title="แก้ไขข้อมูลวันนี้" style="flex-shrink:0;">✏️</button></div></td>
       </tr>`;
@@ -1569,30 +1585,40 @@ function selectHeatmapDay(isoDate) {
 }
 
 function computeClinicWellness(logs) {
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
   const active = logs.map(r => ({
-    date: r.date,
+    date: String(r.date || '').trim(),
     vol: num(r.am_volume ?? r.am_vol) + num(r.pm_volume ?? r.pm_vol) + num(r.ot_volume ?? r.ot_vol)
-  })).filter(x => x.date && x.vol > 0).sort((a, b) => a.date.localeCompare(b.date));
+  })).filter(x => isoRe.test(x.date) && x.vol > 0).sort((a, b) => a.date.localeCompare(b.date));
   if (!active.length) return { avg: 0, streak: 0, high: false, threshold: 35 };
   const avg = active.reduce((s, x) => s + x.vol, 0) / active.length;
   const threshold = Math.max(35, avg * 1.2);
   let streak = 0;
+  let prevMs = null;
   for (let i = active.length - 1; i >= 0; i--) {
-    if (active[i].vol >= threshold) streak++;
-    else break;
+    const curMs = Date.parse(active[i].date + 'T00:00:00Z');
+    if (prevMs !== null && Number.isFinite(curMs) && (prevMs - curMs) > 86400000) break;
+    if (active[i].vol >= threshold) {
+      streak++;
+      prevMs = curMs;
+    } else {
+      break;
+    }
   }
   return { avg, streak, high: streak >= 3, threshold };
 }
 
 function renderClinicHeatmap(logs) {
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
   const todayIso = getTodayBangkokIso();
   const byDate = {};
   logs.forEach(r => {
-    if (!r.date) return;
+    const dStr = String(r.date || '').trim();
+    if (!isoRe.test(dStr)) return;
     const am = num(r.am_volume ?? r.am_vol);
     const pm = num(r.pm_volume ?? r.pm_vol);
     const ot = num(r.ot_volume ?? r.ot_vol);
-    byDate[r.date] = {
+    byDate[dStr] = {
       row: r,
       am, pm, ot,
       total: am + pm + ot,
@@ -1603,9 +1629,6 @@ function renderClinicHeatmap(logs) {
   const loggedDates = Object.keys(byDate).sort();
   if (!loggedDates.length) {
     return '<div style="font-size:0.8rem;color:var(--muted);">ยังไม่มีข้อมูลเพียงพอสำหรับ Heatmap</div>';
-  }
-  if (!selectedHeatmapDate || !byDate[selectedHeatmapDate]) {
-    selectedHeatmapDate = loggedDates[loggedDates.length - 1];
   }
 
   // Span up to 20 Monday-aligned weeks ending at the week containing max(todayIso, latest logged date)
@@ -1620,6 +1643,10 @@ function renderClinicHeatmap(logs) {
   const startMon = firstMon > maxStart ? firstMon : maxStart;
 
   const isoOf = dt => dt.toISOString().slice(0, 10);
+  const startIso = isoOf(startMon);
+  if (!selectedHeatmapDate || !isoRe.test(selectedHeatmapDate) || selectedHeatmapDate < startIso || selectedHeatmapDate > todayIso) {
+    selectedHeatmapDate = loggedDates[loggedDates.length - 1];
+  }
   const weeks = Math.max(1, Math.round((endSun.getTime() - startMon.getTime()) / 86400000 + 1) / 7);
   const cells = [];
   const monthLabels = [];
@@ -1846,7 +1873,7 @@ function getFilteredClinicLogs() {
   let filtered = logs.filter(r => {
     if (chip === '__HW__' && String(r.home_ward).toUpperCase() !== 'Y') return false;
     if (chip === '__PAL__' && String(r.palliative).toUpperCase() !== 'Y') return false;
-    if (chip === '__OT__' && !num(r.ot_volume ?? r.ot_vol) && (!r.overtime || r.overtime === 'ไม่มี')) return false;
+    if (chip === '__OT__' && !num(r.ot_volume ?? r.ot_vol) && (!r.overtime || r.overtime === 'ไม่มี' || r.overtime === '-')) return false;
     if (chip && !chip.startsWith('__')) {
       const amRoom = normalizeClinicRoom(r.am_work);
       const pmRoom = normalizeClinicRoom(r.pm_work);
@@ -1871,7 +1898,8 @@ function exportClinicCsv() {
     return;
   }
   const csvCell = v => {
-    const s = String(v ?? '').replace(/\r?\n/g, ' ');
+    let s = String(v ?? '').replace(/\r?\n/g, ' ');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s.replace(/"/g, '""')}"`;
   };
   const header = ['date', 'am_work', 'am_volume', 'pm_work', 'pm_volume', 'overtime', 'ot_volume', 'total', 'home_ward', 'palliative', 'issue', 'action', 'link_proj'];
@@ -2059,7 +2087,7 @@ function getProjectBacklinks(proj) {
 }
 
 function initBacklinkDialog() {
-  initDialogDismiss(document.getElementById('backlink-dialog'), () => closeBacklinkDialog());
+  initDialogDismiss(document.getElementById('backlink-dialog'), opts => closeBacklinkDialog(opts));
 }
 
 function closeBacklinkDialog(opts = {}) {
@@ -2172,8 +2200,8 @@ function renderSystemList() {
 
   if (systemViewMode === 'kanban' && kanbanEl) {
     kanbanEl.classList.remove('is-hidden');
-    if (mobEl) mobEl.style.display = 'none';
-    if (tableWrap) tableWrap.style.display = 'none';
+    if (mobEl) { mobEl.style.display = ''; mobEl.classList.add('is-hidden'); }
+    if (tableWrap) { tableWrap.style.display = ''; tableWrap.classList.add('is-hidden'); }
     const cols = [
       { key: 'plan', title: '📋 Planning / Idea' },
       { key: 'active', title: '⚡ In Progress' },
@@ -2207,8 +2235,8 @@ function renderSystemList() {
   }
 
   if (kanbanEl) kanbanEl.classList.add('is-hidden');
-  if (mobEl) mobEl.style.display = '';
-  if (tableWrap) tableWrap.style.display = '';
+  if (mobEl) { mobEl.style.display = ''; mobEl.classList.remove('is-hidden'); }
+  if (tableWrap) { tableWrap.style.display = ''; tableWrap.classList.remove('is-hidden'); }
 
   if (!isMobileMode()) {
     renderSortableThead('system', [
@@ -2258,7 +2286,13 @@ function renderSystem() { renderSystemChrome(); renderSystemList(); }
 
 /* ==================== RENDER STOCK ==================== */
 function parsePriceRange(str) {
-  const s = String(str || '').replace(/,/g, '').replace(/(THB|USD|EUR|GBP|HKD|JPY|\$|฿)/gi, '').trim();
+  const s = String(str || '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[+-]?\d+(?:\.\d+)?\s*%/g, ' ')
+    .replace(/\b(?:FY|CY|Q[1-4])?\s*20\d{2}E?\b|\bFY\d{2}E?\b/gi, ' ')
+    .replace(/,/g, '')
+    .replace(/(THB|USD|EUR|GBP|HKD|JPY|\$|฿)/gi, '')
+    .trim();
   if (!s || s === '-') return null;
   const nums = s.match(/\d+(?:\.\d+)?/g);
   if (!nums || !nums.length) return null;
@@ -2311,8 +2345,8 @@ function computeStockValuation(s) {
   };
 }
 
-function renderStockValBar(s) {
-  const v = computeStockValuation(s);
+function renderStockValBar(s, precomputedVal = undefined) {
+  const v = precomputedVal === undefined ? computeStockValuation(s) : precomputedVal;
   if (!v) return '';
   const upCls = v.upsidePct === null ? '' : (v.upsidePct >= 10 ? 'is-up' : (v.upsidePct >= 0 ? 'is-flat' : 'is-down'));
   const upTxt = v.upsidePct === null ? '' : `${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}% FV`;
@@ -2399,14 +2433,21 @@ function renderStockChrome() {
   const buyCnt = stocks.filter(s => /^buy$/i.test(s.verdict)).length;
   const watchCnt = stocks.filter(s => /^watch$/i.test(s.verdict)).length;
   const highConv = stocks.filter(s => /^high$/i.test(s.conviction)).length;
-  const usCnt = stocks.filter(s => /us|nasdaq|nyse/i.test(s.market)).length;
-  const thCnt = stocks.filter(s => /set|mai/i.test(s.market)).length;
+  let usCnt = 0;
+  let thCnt = 0;
+  let otherCnt = 0;
+  stocks.forEach(s => {
+    const m = String(s.market || '');
+    if (/\b(?:us|usa|nasdaq|nyse|amex)\b/i.test(m)) usCnt++;
+    else if (/\b(?:set|mai|th|thailand)\b/i.test(m)) thCnt++;
+    else otherCnt++;
+  });
 
   document.getElementById('kpi-stock').innerHTML = `
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">หุ้นวิเคราะห์ทั้งหมด</div><div class="value">${stocks.length} ตัว</div><div class="sub">Active ${activeCnt} • Archived ${stocks.length - activeCnt}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
     <div class="kpi-card teal"><div class="kpi-left"><div class="label">Buy / Watch</div><div class="value">${buyCnt} / ${watchCnt}</div><div class="sub">Buy ${buyCnt} • Watch ${watchCnt}</div></div><div class="kpi-viz">${svgBars('#0d9488')}</div></div>
     <div class="kpi-card amber"><div class="kpi-left"><div class="label">High Conviction</div><div class="value">${highConv} ตัว</div><div class="sub">ความเชื่อมั่นสูง</div></div><div class="kpi-viz">${svgWave('#d97706')}</div></div>
-    <div class="kpi-card blue"><div class="kpi-left"><div class="label">สัดส่วนตลาด</div><div class="value">US ${usCnt} • TH ${thCnt}</div><div class="sub">DR / ETF อื่นๆ ${stocks.length - usCnt - thCnt} ตัว</div></div></div>
+    <div class="kpi-card blue"><div class="kpi-left"><div class="label">สัดส่วนตลาด</div><div class="value">US ${usCnt} • TH ${thCnt}</div><div class="sub">DR / ETF อื่นๆ ${otherCnt} ตัว</div></div></div>
   `;
   renderStockTagSelect();
   renderStockChips();
@@ -2430,6 +2471,11 @@ function renderStockChips() {
 
 function renderStockList() {
   const stocks = DB.stock_master || [];
+  const valCache = new Map();
+  const getVal = s => {
+    if (!valCache.has(s)) valCache.set(s, computeStockValuation(s));
+    return valCache.get(s);
+  };
   const todayIso = getTodayBangkokIso();
   const q = (document.getElementById('stock-search').value || '').trim().toLowerCase();
   const chip = state.stock.chip;
@@ -2437,7 +2483,7 @@ function renderStockList() {
   let filtered = stocks.filter(s => {
     if (chip === '__PINNED__' && !isPinned(getPinKey('stock', s))) return false;
     if (chip === '__ENTRY__') {
-      const v = computeStockValuation(s);
+      const v = getVal(s);
       if (!v || (v.entryStatus !== 'in' && v.entryStatus !== 'below')) return false;
     }
     if (chip.startsWith('v:') && s.verdict !== chip.slice(2)) return false;
@@ -2448,7 +2494,7 @@ function renderStockList() {
   });
   filtered = sortRows(filtered, state.stock.sortKey, state.stock.sortDir, (s, k) => {
     if (k === 'upside') {
-      const v = computeStockValuation(s);
+      const v = getVal(s);
       return v && v.upsidePct !== null ? v.upsidePct : null;
     }
     return s[k];
@@ -2461,12 +2507,12 @@ function renderStockList() {
   renderPriceBannerHtml('stock-price-banner');
 
   const formatPriceCell = s => {
-    const v = computeStockValuation(s);
+    const v = getVal(s);
     const liveHtml = renderLivePriceMeta(s);
     const vsTxt = (v && v.isLive && v.vsThenPct !== null)
       ? ` <span style="font-size:0.68rem;color:${v.vsThenPct >= 0 ? '#059669' : '#dc2626'};">(${v.vsThenPct >= 0 ? '+' : ''}${v.vsThenPct.toFixed(1)}% จากเดิม)</span>`
       : '';
-    return `${liveHtml}${liveHtml ? `<span style="font-size:0.71rem;color:var(--muted);">เดิม: ${esc(s.price_then)}${vsTxt}</span><br>` : `${esc(s.price_then)}<br>`}<span class="fv-text">FV: ${esc(s.fair_value)}</span>${renderStockValBar(s)}<span style="font-size:0.69rem;color:var(--muted);">${esc(s.date_reviewed)}</span>`;
+    return `${liveHtml}${liveHtml ? `<span style="font-size:0.71rem;color:var(--muted);">เดิม: ${esc(s.price_then)}${vsTxt}</span><br>` : `${esc(s.price_then)}<br>`}<span class="fv-text">FV: ${esc(s.fair_value)}</span>${renderStockValBar(s, v)}<span style="font-size:0.69rem;color:var(--muted);">${esc(s.date_reviewed)}</span>`;
   };
 
   if (!isMobileMode()) {
@@ -2504,7 +2550,7 @@ function renderStockList() {
         <div class="m-card-top"><div class="m-card-title">${esc(s.ticker)} <span style="font-weight:500;font-size:0.78rem;color:var(--muted);">${esc(s.name)}</span></div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;"><span class="tag tag-blue">${esc(s.market)}</span><span class="tag ${vTag(s.verdict)}">${esc(s.verdict)}</span><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(s.ticker)}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดหุ้น'}">${pinned ? '★' : '☆'}</button></div></div>
         ${liveHtml}
         <div class="m-row"><span>ราคาเดิม: <b>${esc(s.price_then)}</b></span><span>Fair Value: <span class="fv-text">${esc(s.fair_value)}</span></span></div>
-        ${renderStockValBar(s)}
+        ${renderStockValBar(s, getVal(s))}
         <div class="m-meta"><b>Entry:</b> ${esc(s.entry_zone)} • <b>Conviction:</b> ${esc(s.conviction)} • <b>วันที่:</b> ${esc(s.date_reviewed || '-')}</div>
         ${s.sector ? `<div class="m-meta"><b>กลุ่ม:</b> ${esc(s.sector)}</div>` : ''}
         <div class="m-meta">${esc(s.thesis_1line)}</div>
@@ -2885,7 +2931,7 @@ function renderWatchlistChrome() {
   const maxScore = scores.length ? Math.max(...scores) : 0;
 
   document.getElementById('kpi-watchlist').innerHTML = `
-    <div class="kpi-card blue"><div class="kpi-left"><div class="label">รายการ Watchlist</div><div class="value">${wl.length} ตัว</div><div class="sub">${[...new Set(wl.map(w => w.market).filter(Boolean))].join(', ') || '-'}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
+    <div class="kpi-card blue"><div class="kpi-left"><div class="label">รายการ Watchlist</div><div class="value">${wl.length} ตัว</div><div class="sub">${esc([...new Set(wl.map(w => w.market).filter(Boolean))].join(', ')) || '-'}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
     <div class="kpi-card amber"><div class="kpi-left"><div class="label">รอ Deep Dive</div><div class="value">${pendCnt} ตัว</div><div class="sub">Deep Dived แล้ว ${divedCnt}</div></div></div>
     <div class="kpi-card teal"><div class="kpi-left"><div class="label">ระดับ High</div><div class="value">${highCnt} ตัว</div><div class="sub">น่าสนใจลำดับต้น</div></div></div>
     <div class="kpi-card blue"><div class="kpi-left"><div class="label">คะแนนเฉลี่ย</div><div class="value">${avgScore}</div><div class="sub">สูงสุด ${maxScore} คะแนน</div></div><div class="kpi-viz">${svgWave('#0369a1')}</div></div>
@@ -2911,24 +2957,27 @@ function renderPriceBannerHtml(elId) {
   const refreshBtn = hasCfg ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตราคา</button>` : '';
   if (!ps) {
     el.className = 'price-banner is-info';
-    el.innerHTML = `<div class="pb-text">ℹ️ ราคาล่าสุดยังไม่ถูกซิงก์จากระบบ (ใช้ราคาตอนวิเคราะห์แทน) • ตั้งเวลาอัปเดตอัตโนมัติ <b>04:00 น.</b> ทุกวันหลัง Deploy Code.gs v6.3.0</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">รายละเอียด</button>${refreshBtn}</div>`;
+    el.innerHTML = `<div class="pb-text">ℹ️ ราคาล่าสุดยังไม่ถูกซิงก์จากระบบ (ใช้ราคาตอนวิเคราะห์แทน) • ตั้งเวลาอัปเดตอัตโนมัติ <b>04:00 น.</b> ทุกวันหลัง Deploy Code.gs v6.8.0</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">รายละเอียด</button>${refreshBtn}</div>`;
     return;
   }
   const failed = Array.isArray(ps.failed_items) ? ps.failed_items : [];
-  if (Number(ps.failed || 0) > 0) {
+  const pOk = Number(ps.ok) || 0;
+  const pTotal = Number(ps.total) || 0;
+  const pFailed = Number(ps.failed) || 0;
+  if (pFailed > 0) {
     const names = failed.slice(0, 5).map(f => `${esc(f.ticker)} (${esc(f.error || 'error')})`).join(', ');
     el.className = 'price-banner is-warn';
-    el.innerHTML = `<div class="pb-text">⚠️ <b>ซิงก์ราคาไม่สำเร็จ ${ps.failed}/${ps.total} ตัว:</b> ${names}${failed.length > 5 ? ` +${failed.length - 5}` : ''} — อัปเดตล่าสุด ${esc(ps.updated_at || '-')}</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">ดูรายละเอียด</button>${refreshBtn}</div>`;
+    el.innerHTML = `<div class="pb-text">⚠️ <b>ซิงก์ราคาไม่สำเร็จ ${pFailed}/${pTotal} ตัว:</b> ${names}${failed.length > 5 ? ` +${failed.length - 5}` : ''} — อัปเดตล่าสุด ${esc(ps.updated_at || '-')}</div><div class="pb-acts"><button type="button" class="btn-sm" onclick="openSyncDialog()">ดูรายละเอียด</button>${refreshBtn}</div>`;
     return;
   }
   el.className = 'price-banner is-ok';
-  el.innerHTML = `<div class="pb-text">🟢 <b>ราคาล่าสุดซิงก์ครบ ${ps.ok}/${ps.total} ตัว</b> • อัปเดต ${esc(ps.updated_at || '-')} • รอบอัตโนมัติถัดไป <b>04:00 น.</b></div><div class="pb-acts">${refreshBtn}</div>`;
+  el.innerHTML = `<div class="pb-text">🟢 <b>ราคาล่าสุดซิงก์ครบ ${pOk}/${pTotal} ตัว</b> • อัปเดต ${esc(ps.updated_at || '-')} • รอบอัตโนมัติถัดไป <b>04:00 น.</b></div><div class="pb-acts">${refreshBtn}</div>`;
 }
 
 function formatLivePrice(price, currency) {
   const n = Number(price);
   if (!Number.isFinite(n) || n <= 0) return '';
-  const cur = String(currency || '').toUpperCase();
+  const cur = String(currency || '').toUpperCase().replace(/[^A-Z0-9$€£¥฿]/g, '').slice(0, 8);
   const formatted = n >= 1000 ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2);
   return cur ? `${formatted} ${cur}` : formatted;
 }
@@ -3063,6 +3112,9 @@ function loadCachedNotionIndex() {
 function setNoteSource(val) {
   const next = val || '';
   state.note.source = (state.note.source === next && next !== '') ? '' : next;
+  if (next === '' && (state.note.chip === '__PINNED__' || state.note.chip === '__NBLM__')) {
+    state.note.chip = '';
+  }
   if (state.note.source === 'drive') {
     state.note.collection = '';
     state.note.medCat = '';
@@ -3070,7 +3122,7 @@ function setNoteSource(val) {
     state.note.dest = '';
     const sel = document.getElementById('note-dest');
     if (sel) sel.value = '';
-    if (state.note.chip === '__UNPROC__' || (state.note.chip && !state.note.chip.startsWith('__'))) {
+    if (state.note.chip === '__UNPROC__' || state.note.chip === '__NBLM__' || (state.note.chip && !state.note.chip.startsWith('__'))) {
       state.note.chip = '';
     }
   }
@@ -3306,12 +3358,92 @@ function onNoteDestChange() {
   setNoteDest(sel ? sel.value : '');
 }
 
+function renderNoteInboxBanner() {
+  const el = document.getElementById('note-inbox-banner');
+  if (!el) return;
+  const pending = DB.metadata?.inbox_pending || null;
+  const count = Number(pending && pending.count || 0);
+  if (count <= 0) {
+    el.classList.add('is-hidden');
+    el.innerHTML = '';
+    return;
+  }
+  const sampleNames = Array.isArray(pending.sample)
+    ? pending.sample.slice(0, 3).map(s => String(s && s.name || '').trim()).filter(Boolean)
+    : [];
+  const sampleTxt = sampleNames.length
+    ? `เช่น ${sampleNames.map(esc).join(', ')}${count > sampleNames.length ? ` และอีก ${count - sampleNames.length} ไฟล์` : ''}`
+    : 'แตะเปิดโฟลเดอร์หรือคัดลอกคำสั่งให้ @inbox-triage จัดหมวดอัตโนมัติ';
+  const folderUrl = safeGoogleUrl(pending.folder_url) || safeGoogleUrl(DB.metadata?.links?.inbox_folder) || '';
+  el.innerHTML = `
+    <div class="note-inbox-banner-info">
+      <div class="note-inbox-banner-title">📥 มีไฟล์รอจัดใน 04_Inbox-Notes (${count} ไฟล์)</div>
+      <div class="note-inbox-banner-sub">${sampleTxt}</div>
+    </div>
+    <div class="note-inbox-banner-acts">
+      ${folderUrl ? `<a class="btn-sm" href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">📂 เปิด 04_Inbox-Notes</a>` : ''}
+      <button type="button" class="btn-sm primary" data-copy-triage="1">📋 คัดลอกคำสั่ง @inbox-triage</button>
+    </div>
+  `;
+  el.classList.remove('is-hidden');
+}
+
+function getCurrentlyFilteredNblmNotes() {
+  const q = (document.getElementById('note-search')?.value || '').trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const dest = state.note.dest || '';
+  return getNblmPendingNotes().filter(n => {
+    if (dest && String(n.links_to || '').trim() !== dest) return false;
+    if (tokens.length && !tokens.every(tk => (n._q || '').includes(tk))) return false;
+    return true;
+  });
+}
+
+function renderNoteNblmBar(allPending, filteredPending) {
+  const bar = document.getElementById('note-nblm-bar');
+  if (!bar) return;
+  if (state.note.chip !== '__NBLM__') {
+    bar.classList.add('is-hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const byCat = {};
+  (allPending || []).forEach(n => {
+    const cat = String(n.links_to || '').trim() || 'Other';
+    byCat[cat] = (byCat[cat] || 0) + 1;
+  });
+  const sortedCats = Object.entries(byCat).sort((a, b) => (b[1] - a[1]) || TH_COLLATOR.compare(a[0], b[0]));
+  const curDest = state.note.dest || '';
+  const nblmUrl = safeUrl(typeof NOTEBOOKLM_URL !== 'undefined' ? NOTEBOOKLM_URL : 'https://notebooklm.google.com/');
+  const fCount = Array.isArray(filteredPending) ? filteredPending.length : 0;
+  const catPills = sortedCats.map(([cat, cnt]) => {
+    const active = curDest === cat;
+    return `<button type="button" class="chip${active ? ' active' : ''}" aria-pressed="${active ? 'true' : 'false'}" data-nblm-dest="${esc(cat)}">${esc(cat)} (${cnt})</button>`;
+  }).join('');
+  bar.innerHTML = `
+    <div class="note-nblm-bar-top">
+      <div class="note-nblm-bar-title">🧠 คิว PDF ใหม่รอเพิ่มเข้า NotebookLM (${(allPending || []).length} ไฟล์ / 30 วันล่าสุด)</div>
+      <div class="note-nblm-bar-acts">
+        ${nblmUrl ? `<a class="btn-sm" href="${esc(nblmUrl)}" target="_blank" rel="noopener noreferrer">↗ เปิด NotebookLM</a>` : ''}
+        ${fCount > 0 ? `<button type="button" class="btn-sm primary" data-nblm-bulk="1">✓ มาร์คว่าเข้า NotebookLM แล้ว (${fCount})</button>` : ''}
+      </div>
+    </div>
+    ${catPills ? `<div class="note-nblm-cats">${catPills}</div>` : '<div class="note-inbox-banner-sub">✨ ไม่มีไฟล์ PDF ใหม่รอเพิ่มเข้า NotebookLM</div>'}
+  `;
+  bar.classList.remove('is-hidden');
+}
+
 function renderNoteChrome() {
   const driveNotes = DB.note_inbox || [];
   const notionItems = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items : [];
   const totalCount = driveNotes.length + notionItems.length;
   const procCnt = driveNotes.filter(n => String(n.processed).toUpperCase() === 'Y').length;
   const procPct = driveNotes.length ? Math.round(procCnt * 100 / driveNotes.length) : 0;
+  const hasInboxMeta = Boolean(DB.metadata && DB.metadata.inbox_pending);
+  const inboxPendingCount = Number(DB.metadata?.inbox_pending?.count || 0);
+  const driveSub = inboxPendingCount > 0
+    ? `📥 04_Inbox-Notes รอจัด ${inboxPendingCount} ไฟล์`
+    : (hasInboxMeta ? '✨ 04_Inbox-Notes ว่าง (Inbox Zero)' : '');
 
   const medCnt = notionItems.filter(n => n.collection === 'Medical knowledge').length;
   const resCnt = notionItems.filter(n => n.collection === 'Resource').length;
@@ -3327,11 +3459,11 @@ function renderNoteChrome() {
     kpiEl.innerHTML = `
       <div class="kpi-card blue"><div class="kpi-left"><div class="label">คลังโน้ต &amp; ความรู้</div><div class="value">${totalCount.toLocaleString()} รายการ</div><div class="sub">Notion ${notionItems.length.toLocaleString()} • Drive ${driveNotes.length.toLocaleString()}</div></div><div class="kpi-viz">${svgBars('#0369a1')}</div></div>
       <div class="kpi-card indigo"><div class="kpi-left"><div class="label">Notion Knowledge</div><div class="value">${notionItems.length.toLocaleString()} หน้า</div><div class="sub">${notionItems.length ? `Med ${medCnt} • Res ${resCnt} • Book/Course ${bookCourseCnt}` : 'รอซิงก์จาก GitHub Actions'}</div></div></div>
-      <div class="kpi-card teal"><div class="kpi-left"><div class="label">Drive จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()} / ${driveNotes.length.toLocaleString()}</div><div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${procPct}%"></div></div></div></div>
+      <div class="kpi-card teal"><div class="kpi-left"><div class="label">Drive จัดการแล้ว (Y)</div><div class="value">${procCnt.toLocaleString()} / ${driveNotes.length.toLocaleString()}</div>${driveSub ? `<div class="sub">${esc(driveSub)}</div>` : ''}<div class="prog-bar" aria-hidden="true"><div class="prog-fill is-entering" style="width:${procPct}%"></div></div></div></div>
       <div class="kpi-card amber"><div class="kpi-left"><div class="label">หมวดหมู่ทั้งหมด</div><div class="value">${catSet.size} หมวด</div><div class="sub">${notionUpdatedShort ? `Notion ล่าสุด ${esc(notionUpdatedShort)}` : 'เชื่อม Drive + Notion'}</div></div></div>
     `;
   }
-  renderNoteDestSelect();
+  renderNoteInboxBanner();
   renderNoteRediscovery();
   renderNoteChips();
   animateKpiContainer('kpi-note');
@@ -3358,6 +3490,7 @@ function renderNoteChips() {
   const notionItems = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items : [];
   const unified = getUnifiedNotes();
   const pinCnt = countPinnedIn('note', unified);
+  const nblmPendingCnt = (typeof getNblmPendingNotes === 'function') ? getNblmPendingNotes(unified).length : 0;
 
   const srcEl = document.getElementById('note-source-chips');
   if (srcEl) {
@@ -3366,6 +3499,9 @@ function renderNoteChips() {
       { kind: 'src', val: 'notion', label: `📓 Notion (${notionItems.length})`, active: state.note.source === 'notion' },
       { kind: 'src', val: 'drive', label: `📂 Drive (${driveNotes.length})`, active: state.note.source === 'drive' }
     ];
+    if (nblmPendingCnt > 0 || state.note.chip === '__NBLM__') {
+      srcItems.push({ kind: 'chip', val: '__NBLM__', label: `🧠 รอเข้า NotebookLM (${nblmPendingCnt})`, active: state.note.chip === '__NBLM__' });
+    }
     if (pinCnt > 0 || state.note.chip === '__PINNED__') {
       srcItems.push({ kind: 'chip', val: '__PINNED__', label: `⭐ ปักหมุด (${pinCnt})`, active: state.note.chip === '__PINNED__' });
     }
@@ -3384,14 +3520,22 @@ function renderNoteList() {
   const srcFilter = state.note.source || '';
   const chip = state.note.chip || '';
   const dest = state.note.dest || '';
+  const hasNblmFn = typeof isNblmPending === 'function';
 
   let filtered = allNotes.filter(n => {
     if (srcFilter && n._src !== srcFilter) return false;
     if (chip === '__PINNED__' && !isPinned(n.pinKey || getPinKey('note', n))) return false;
+    if (chip === '__NBLM__' && !(hasNblmFn && isNblmPending(n))) return false;
     if (dest && String(n.links_to || '').trim() !== dest) return false;
     if (tokens.length && !tokens.every(tk => (n._q || '').includes(tk))) return false;
     return true;
   });
+
+  if (chip === '__NBLM__' && hasNblmFn) {
+    renderNoteNblmBar(getNblmPendingNotes(allNotes), filtered);
+  } else {
+    renderNoteNblmBar([], []);
+  }
 
   const sortKey = state.note.sortKey === 'source_file' ? 'title'
     : (state.note.sortKey === 'links_to' ? 'category'
@@ -3416,6 +3560,7 @@ function renderNoteList() {
       const isNotion = n._src === 'notion';
       const pKey = n.pinKey || getPinKey('note', n);
       const pinned = isPinned(pKey);
+      const nblmPending = hasNblmFn && isNblmPending(n);
       const openUrl = safeUrl(n.url);
       const titleHtml = openUrl
         ? `<a class="note-card-link" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>`
@@ -3426,7 +3571,7 @@ function renderNoteList() {
       return `<tr data-row-key="${esc(pKey)}" data-card-detail-type="note" data-card-detail-key="${esc(pKey)}" class="is-clickable${pinned ? ' is-pinned' : ''}">
         <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></td>
         <td style="max-width:420px;overflow-wrap:anywhere;"><div>${titleHtml}</div>${summaryText ? `<div class="note-row-sub">${esc(summaryText)}</div>` : ''}</td>
-        <td style="max-width:260px;"><div class="note-dest-line"><span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>${destText ? `<span class="note-dest-path">${esc(destText)}</span>` : ''}</div></td>
+        <td style="max-width:260px;"><div class="note-dest-line"><span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>${destText ? `<span class="note-dest-path">${esc(destText)}</span>` : ''}${nblmPending ? `<span class="tag tag-nblm">🧠 รอ NBLM</span>` : ''}</div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);">ไม่พบรายการที่ตรงเงื่อนไข</td></tr>';
   } else {
@@ -3434,6 +3579,7 @@ function renderNoteList() {
       const isNotion = n._src === 'notion';
       const pKey = n.pinKey || getPinKey('note', n);
       const pinned = isPinned(pKey);
+      const nblmPending = hasNblmFn && isNblmPending(n);
       const rawSub = String(isNotion ? n.subtitle : n.topic || '').trim();
       const summaryText = (rawSub && rawSub !== '-' && rawSub !== n.title) ? rawSub : '';
       const destText = String(n.links_to || (isNotion ? (n.category || n.collection) : '') || '').trim();
@@ -3446,6 +3592,7 @@ function renderNoteList() {
         <div class="note-dest-line">
           <span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>
           ${destText ? `<span class="note-dest-path">${esc(destText)}</span>` : ''}
+          ${nblmPending ? `<span class="tag tag-nblm">🧠 รอ NBLM</span>` : ''}
         </div>
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบรายการที่ตรงเงื่อนไข</div>';
@@ -3520,7 +3667,10 @@ function computeTodayData() {
     proj: p,
     overdue: /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) && p.due < todayIso,
     blocked: !isEmptyPlaceholder(p.blocker)
-  })).sort((a, b) => (b.overdue - a.overdue) || String(a.proj.due || '9999').localeCompare(String(b.proj.due || '9999')));
+  })).sort((a, b) => {
+    const dueOf = p => /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) ? String(p.due) : '9999-99-99';
+    return (b.overdue - a.overdue) || dueOf(a.proj).localeCompare(dueOf(b.proj));
+  });
 
   const stocks = DB.stock_master || [];
   const dueStocks = stocks.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(String(s.review_next || '')) && s.review_next <= todayIso)
@@ -3543,6 +3693,7 @@ function computeTodayData() {
 
   const notes = DB.note_inbox || [];
   const unprocessedNotes = notes.filter(n => String(n.processed).toUpperCase() !== 'Y');
+  const inboxPendingCount = Number(DB.metadata?.inbox_pending?.count || 0);
 
   const pinnedItems = resolvePinnedItems();
   const urgentCount = openActionMails.length + alertProjects.length + dueStocks.length + open3x3Actions.length + unprocessedNotes.length + priceFailedCount;
@@ -3552,7 +3703,7 @@ function computeTodayData() {
     actionMails, openActionMails, doneActionMails,
     alertProjects, dueStocks, entryStocks, priceSync, priceFailedCount,
     w3Week, nextActions3x3, open3x3Actions, done3x3Actions,
-    unprocessedNotes, pinnedItems, urgentCount
+    unprocessedNotes, inboxPendingCount, pinnedItems, urgentCount
   };
 }
 
@@ -3580,7 +3731,7 @@ function renderToday() {
       <div class="kpi-viz">${svgWave('#d97706')}</div>
     </div>
     <div class="kpi-card teal">
-      <div class="kpi-left"><div class="label">รายการปักหมุด</div><div class="value">${d.pinnedItems.length} รายการ</div><div class="sub">${d.unprocessedNotes.length > 0 ? `โน้ตรอจัด ${d.unprocessedNotes.length} ไฟล์` : 'คลิก ⭐ เพื่อปักหมุดด่วน'}</div></div>
+      <div class="kpi-left"><div class="label">รายการปักหมุด</div><div class="value">${d.pinnedItems.length} รายการ</div><div class="sub">${d.inboxPendingCount > 0 ? `📥 04_Inbox รอจัด ${d.inboxPendingCount} ไฟล์` : (d.unprocessedNotes.length > 0 ? `โน้ตรอจัด ${d.unprocessedNotes.length} ไฟล์` : 'คลิก ⭐ เพื่อปักหมุดด่วน')}</div></div>
     </div>
   `;
   animateKpiContainer('kpi-today');
@@ -3663,7 +3814,7 @@ function renderToday() {
       <div class="action-list">${failedList.slice(0, 6).map(f => `<div class="action-row" style="border-color:rgba(217,119,6,0.38);background:var(--sync-stale-bg);">
         <div class="action-body">
           <div class="action-title">${esc(f.ticker)} <span class="tag tag-gray">${esc(f.market || '-')}</span></div>
-          <div class="action-meta">${esc(f.error || 'ดึงราคาไม่สำเร็จ')}${f.tried && f.tried.length ? ` • ลองแล้ว: ${esc(f.tried.join(', '))}` : ''}</div>
+          <div class="action-meta">${esc(f.error || 'ดึงราคาไม่สำเร็จ')}${Array.isArray(f.tried) && f.tried.length ? ` • ลองแล้ว: ${esc(f.tried.join(', '))}` : ''}</div>
         </div>
         <div class="action-acts"><button type="button" class="btn-sm" data-refresh-prices="1">🔄 ลองใหม่</button></div>
       </div>`).join('')}</div>
@@ -3675,7 +3826,7 @@ function renderToday() {
       <div class="today-section-head"><span>🎯 หุ้นเข้า Entry Zone (${d.entryStocks.length})</span><button type="button" class="btn-sm" data-tab="stock">ดูใน Stock</button></div>
       <div class="action-list">${d.entryStocks.slice(0, 6).map(({ s, v }) => {
         const pxLabel = v.isLive
-          ? `${formatLivePrice(s.price_live, s.price_live_currency)} <span class="live-pill ${v.isStale ? 'is-stale' : 'is-live'}">${v.isStale ? 'STALE' : 'LIVE'}</span>`
+          ? `${esc(formatLivePrice(s.price_live, s.price_live_currency))} <span class="live-pill ${v.isStale ? 'is-stale' : 'is-live'}">${v.isStale ? 'STALE' : 'LIVE'}</span>`
           : esc(s.price_then || '-');
         const upLabel = v.upsidePct !== null ? ` • FV ${v.upsidePct >= 0 ? '+' : ''}${v.upsidePct.toFixed(1)}%` : '';
         const pKey = getPinKey('stock', s);
@@ -3834,6 +3985,8 @@ function ensureTabRendered(tab) {
 
 function updateTabCounts() {
   const urgent = computeTodayData().urgentCount;
+  const noteCount = (Array.isArray(DB.note_inbox) ? DB.note_inbox.length : 0)
+    + ((NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items.length : 0);
   const counts = {
     today: urgent,
     clinic: (DB.brief_log || []).length,
@@ -3841,7 +3994,7 @@ function updateTabCounts() {
     stock: (DB.stock_master || []).length,
     mail: findMailList().length,
     watchlist: (DB.watchlist || []).length,
-    note: getUnifiedNotes().length
+    note: noteCount
   };
   Object.entries(counts).forEach(([k, v]) => {
     ['cnt-' + k, 'scnt-' + k, 'pcnt-' + k].forEach(id => {
@@ -3881,9 +4034,9 @@ function initDelegation() {
   document.addEventListener('click', e => {
     const mascotEl = e.target.closest('#hero-mascot');
     const popupEl = e.target.closest('#mascot-popup');
-    if (!mascotEl && !popupEl) closeMascotPopup();
+    if (!mascotEl && !popupEl) closeMascotPopup({ skipHistoryBack: true });
     const navEl = e.target.closest('#mobile-page-nav');
-    if (!navEl) closePagePicker();
+    if (!navEl) closePagePicker({ skipHistoryBack: true });
 
     const detailBtn = e.target.closest('[data-detail-type]');
     if (detailBtn) {
@@ -4032,6 +4185,37 @@ function initDelegation() {
       switchTab(tabBtn.getAttribute('data-tab'));
       return;
     }
+    const copyTriageBtn = e.target.closest('[data-copy-triage]');
+    if (copyTriageBtn) {
+      e.stopPropagation();
+      if (typeof copyTextToClipboard === 'function') {
+        copyTextToClipboard('จัดระเบียบไฟล์ใน 04_Inbox-Notes ด้วย @inbox-triage อัตโนมัติ', '📋 คัดลอกคำสั่ง @inbox-triage แล้ว');
+      }
+      return;
+    }
+    const nblmToggleBtn = e.target.closest('[data-nblm-toggle]');
+    if (nblmToggleBtn) {
+      e.stopPropagation();
+      if (typeof toggleNblmSynced === 'function') {
+        toggleNblmSynced(nblmToggleBtn.getAttribute('data-nblm-toggle') || '', nblmToggleBtn.getAttribute('data-nblm-label') || '');
+      }
+      return;
+    }
+    const nblmDestBtn = e.target.closest('[data-nblm-dest]');
+    if (nblmDestBtn) {
+      e.stopPropagation();
+      const targetDest = nblmDestBtn.getAttribute('data-nblm-dest') || '';
+      setNoteDest(targetDest === state.note.dest ? '' : targetDest);
+      return;
+    }
+    const nblmBulkBtn = e.target.closest('[data-nblm-bulk]');
+    if (nblmBulkBtn) {
+      e.stopPropagation();
+      if (typeof markNblmSyncedBulk === 'function' && typeof getCurrentlyFilteredNblmNotes === 'function') {
+        markNblmSyncedBulk(getCurrentlyFilteredNblmNotes());
+      }
+      return;
+    }
     const noteSrcBtn = e.target.closest('[data-note-source]');
     if (noteSrcBtn) {
       setNoteSource(noteSrcBtn.getAttribute('data-note-source') || '');
@@ -4101,9 +4285,13 @@ function initDelegation() {
       const delayMs = (isMobileMode() && !prefersReducedMotion()) ? 330 : 30;
       clearTimeout(window._jumpHighlightTimer);
       window._jumpHighlightTimer = setTimeout(() => {
-        const container = document.getElementById(isMobileMode() ? 'system-mobile' : 'system-tbody');
+        const isKanban = systemViewMode === 'kanban';
+        const container = document.getElementById(isKanban ? 'system-kanban' : (isMobileMode() ? 'system-mobile' : 'system-tbody'));
         const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid || '').replace(/["\\]/g, '\\$&');
-        const targetEl = container ? container.querySelector(`[data-proj-row="${safeId}"]`) : null;
+        const targetEl = container
+          ? (container.querySelector(`[data-proj-row="${safeId}"]`)
+            || (isKanban ? (container.querySelector(`[data-detail-key="${safeId}"]`) || container.querySelector(`[data-proj-id="${safeId}"]`)) : null))
+          : null;
         if (targetEl) {
           if (typeof targetEl.scrollIntoView === 'function') {
             targetEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -4211,10 +4399,14 @@ async function syncData(silent) {
     if (!silent) showAuthGate(isCaptureConfigured() ? 'pin' : 'login');
     return;
   }
+  if (_syncInFlight) {
+    if (!silent) _syncPendingManual = true;
+    return;
+  }
+  _syncInFlight = true;
   const btn = document.getElementById('sync-btn');
   if (btn) btn.classList.add('syncing');
   const prevUpdated = DB?.metadata?.last_updated || '';
-  const prevSource = lastSyncSource;
   const startSeq = marksMutSeq;
   const startSumSeq = noteSummariesMutSeq;
   try {
@@ -4245,13 +4437,16 @@ async function syncData(silent) {
     if (resp.notion_index && typeof resp.notion_index === 'object') {
       const prevN = NOTION_INDEX?.generated_at || '';
       setNotionIndexData(resp.notion_index);
-      notionChanged = (NOTION_INDEX?.generated_at || '') !== prevN || (resp.notion_index.items || []).length > 0;
+      if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
+      const nextN = NOTION_INDEX?.generated_at || '';
+      notionChanged = nextN !== prevN || (prevN === '' && Array.isArray(resp.notion_index.items) && resp.notion_index.items.length > 0);
     }
     lastSyncSource = 'live';
     if (!resp.unchanged && resp.data) {
       const raw = resp.data;
       const nextStamp = dataStampOf(raw);
       DB = normalizeDbClient(raw);
+      if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
       lastDataStamp = nextStamp;
       try { localStorage.setItem('sb_master_data_cache', JSON.stringify(raw)); } catch (e) {}
       applyPrivateMetadataUi();
@@ -4303,6 +4498,7 @@ async function syncData(silent) {
     lastSyncSource = 'cache';
     if (!(NOTION_INDEX && NOTION_INDEX.items && NOTION_INDEX.items.length)) {
       loadCachedNotionIndex();
+      if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
     }
     if (!lastDataStamp) {
       try {
@@ -4310,6 +4506,7 @@ async function syncData(silent) {
         if (cached) {
           const parsed = JSON.parse(cached);
           DB = normalizeDbClient(parsed);
+          if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
           lastDataStamp = dataStampOf(parsed);
           applyPrivateMetadataUi();
           renderAll();
@@ -4320,12 +4517,22 @@ async function syncData(silent) {
     }
     if (!silent) showToast(`📦 โหลดจากแคชออฟไลน์ (${DB.metadata?.last_updated || '-'})`, 3500);
   } finally {
+    _syncInFlight = false;
     if (btn) btn.classList.remove('syncing');
+    if (_syncPendingManual) {
+      _syncPendingManual = false;
+      setTimeout(() => syncData(false), 50);
+    }
   }
 }
 
 function importJson(ev) {
   const input = ev.target;
+  if (!isAppUnlocked()) {
+    showToast('🔒 กรุณาปลดล็อกแอปก่อนนำเข้าไฟล์ JSON', 2800);
+    if (input) input.value = '';
+    return;
+  }
   const file = input?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
@@ -4338,9 +4545,11 @@ function importJson(ev) {
       const hasKnownKey = ['metadata', 'brief_log', 'project_board', 'stock_master', 'watchlist', 'note_inbox', 'email_digest'].some(k => k in parsed);
       if (!hasKnownKey) throw new Error('Unrecognized schema');
       DB = normalizeDbClient(parsed);
+      if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
       lastDataStamp = dataStampOf(parsed);
       lastSyncSource = 'import';
       try { localStorage.setItem('sb_master_data_cache', JSON.stringify(parsed)); } catch (err) {}
+      applyPrivateMetadataUi();
       renderAll();
       showToast('✅ นำเข้า JSON สำเร็จ');
     } catch (err) {
@@ -4588,10 +4797,9 @@ function initHistoryNavigation() {
       closePagePicker({ fromHistory: true });
       return;
     }
-    const openDrawer = document.querySelector('.filter-drawer.is-open');
-    if (openDrawer && openDrawer.id) {
-      const tab = openDrawer.id.replace(/-filter-drawer$/, '');
-      toggleFilterDrawer(tab, false, { fromHistory: true });
+    const openDrawer = document.getElementById(`${activeTab}-filter-drawer`);
+    if (openDrawer && openDrawer.classList.contains('is-open')) {
+      toggleFilterDrawer(activeTab, false, { fromHistory: true });
       return;
     }
     const stateTab = e.state && TAB_ORDER.includes(e.state.tab) ? e.state.tab : null;
@@ -4605,6 +4813,23 @@ function initHistoryNavigation() {
       switchTab(hTab, { fromHistory: true });
     }
   });
+}
+
+function schedulePreloadOutfits() {
+  if (_outfitsPreloaded || typeof Image === 'undefined') return;
+  _outfitsPreloaded = true;
+  if (!window._preloadedOutfits) window._preloadedOutfits = [];
+  const preloadOutfits = () => {
+    Object.values(TAB_META).forEach(m => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = m.webp;
+      if (typeof img.decode === 'function') img.decode().catch(() => {});
+      window._preloadedOutfits.push(img);
+    });
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(preloadOutfits, { timeout: 2500 });
+  else setTimeout(preloadOutfits, 1200);
 }
 
 (function init() {
@@ -4644,7 +4869,7 @@ function initHistoryNavigation() {
   // Check #server= / #pair= BEFORE initHistoryNavigation() overwrites location.hash
   const hasPairHash = /#(?:pair|server)=([A-Za-z0-9\-_]+)/.test(String(window.location.hash || ''));
   if (hasPairHash) {
-    handlePairingHash();
+    Promise.resolve(handlePairingHash()).finally(() => initHistoryNavigation());
   }
 
   // Sync initial DOM active panel if opened via deep-link hash (e.g. #stock)
@@ -4660,11 +4885,15 @@ function initHistoryNavigation() {
       if (marksDirty || Date.now() - _lastMarksPullAt >= 15000) {
         syncMarksWithCloud('merge', { silent: true });
       }
+      if (noteSummariesDirty && typeof syncNoteSummariesWithCloud === 'function') {
+        syncNoteSummariesWithCloud({ silent: true });
+      }
     }
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !_appUnlocked) return;
+    updateClock();
     if (hasDeviceLock()) {
       const mins = getAutoLockMinutes();
       if (mins > 0 && Date.now() - _lastActivityAt >= mins * 60 * 1000) {
@@ -4676,6 +4905,9 @@ function initHistoryNavigation() {
     _lastActivityAt = Date.now();
     if (isCaptureConfigured() && (marksDirty || Date.now() - _lastMarksPullAt >= 15000)) {
       syncMarksWithCloud('merge', { silent: true });
+    }
+    if (isCaptureConfigured() && noteSummariesDirty && typeof syncNoteSummariesWithCloud === 'function') {
+      syncNoteSummariesWithCloud({ silent: true });
     }
     const returnedFromGmail = _openedGmailAt > 0 && (Date.now() - _openedGmailAt < 30 * 60 * 1000);
     const shouldResumeGmailPull = returnedFromGmail || ((activeTab === 'mail' || activeTab === 'today') && (Date.now() - _lastGmailPullAt >= 15000));
@@ -4709,23 +4941,15 @@ function initHistoryNavigation() {
     }
     if (e.key === SB_CAPTURE_QUEUE_KEY || e.key === SB_CAPTURE_CFG_KEY || e.key === SB_AUTH_USER_KEY) {
       loadCaptureState();
+      if (e.key === SB_CAPTURE_CFG_KEY && _appUnlocked && !isCaptureConfigured()) {
+        wipeLocalSessionData();
+        showAuthGate('login');
+        return;
+      }
       updateOfflineQueueUi();
       refreshPrivacySettingsUi();
     }
   });
-
-  window._preloadedOutfits = [];
-  const preloadOutfits = () => {
-    Object.values(TAB_META).forEach(m => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = m.webp;
-      if (typeof img.decode === 'function') img.decode().catch(() => {});
-      window._preloadedOutfits.push(img);
-    });
-  };
-  if (window.requestIdleCallback) window.requestIdleCallback(preloadOutfits, { timeout: 2500 });
-  else setTimeout(preloadOutfits, 1200);
 
   if (hasPairHash) {
     // handlePairingHash() already displays auth gate and unlocks on success

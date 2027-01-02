@@ -17,6 +17,7 @@ async function runTests() {
     normalizeNotionId,
     notionPageUrl,
     notionFetch,
+    crawlMedicalKnowledgePage,
     buildNotionIndex,
     pushNotionIndexToAppsScript
   } = mod;
@@ -360,6 +361,143 @@ async function runTests() {
       ),
       /rejected/
     );
+  });
+
+  test('Phase 1: normalizeNotionId prioritizes UUID over ?v= and rejects path traversal while keeping test IDs', () => {
+    assert.strictEqual(
+      normalizeNotionId('https://www.notion.so/ws/11111111-2222-3333-4444-555555555555?v=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+      '11111111-2222-3333-4444-555555555555'
+    );
+    assert.strictEqual(normalizeNotionId('../etc/passwd'), '');
+    assert.strictEqual(normalizeNotionId('abc/def'), '');
+    assert.strictEqual(normalizeNotionId('id with spaces'), '');
+    assert.strictEqual(normalizeNotionId('blk-cols'), 'blk-cols');
+  });
+
+  test('Phase 1: notionFetch rejects non-Notion absolute URLs and redacts Notion IDs in errors', async () => {
+    await assert.rejects(
+      () => notionFetch('https://evil.example/steal', {
+        token: 'tok-test',
+        fetchImpl: async () => { throw new Error('must not fetch'); }
+      }),
+      /non-Notion/i
+    );
+
+    const secretId = '11111111-2222-3333-4444-555555555555';
+    await assert.rejects(
+      () => notionFetch(`/databases/${secretId}/query`, {
+        token: 'tok-test',
+        method: 'POST',
+        body: {},
+        maxRetries: 0,
+        fetchImpl: async () => ({
+          ok: false,
+          status: 404,
+          headers: { get: () => null },
+          text: async () => `Could not find ${secretId} or aabbccddeeff00112233445566778899`
+        })
+      }),
+      err => {
+        assert.ok(!err.message.includes(secretId), 'UUID must be redacted');
+        assert.ok(!err.message.includes('aabbccddeeff00112233445566778899'), '32-hex ID must be redacted');
+        assert.ok(err.message.includes('[REDACTED_ID]'));
+        return true;
+      }
+    );
+  });
+
+  test('Phase 1: pushNotionIndexToAppsScript retries on HTTP 503 and Apps Script busy-lock errors', async () => {
+    const sleeps = [];
+    let calls = 0;
+    const res = await pushNotionIndexToAppsScript(
+      { items: [] },
+      {
+        webappUrl: 'https://script.google.com/macros/s/abc/exec',
+        captureToken: 'tok-cap',
+        sleepImpl: async ms => sleeps.push(ms),
+        fetchImpl: async () => {
+          calls++;
+          if (calls === 1) return { ok: false, status: 503, text: async () => 'unavailable' };
+          if (calls === 2) return { ok: true, status: 200, text: async () => JSON.stringify({ ok: false, error: 'กำลังทำงานอื่นอยู่ กรุณาลองใหม่' }) };
+          return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true }) };
+        }
+      }
+    );
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(calls, 3);
+    assert.strictEqual(sleeps.length, 2);
+  });
+
+  test('Phase 1: crawlMedicalKnowledgePage scopes headings to columns and prevents synced_block cycles', async () => {
+    const blocks = {
+      'root-med': [
+        { id: 'h1-1', type: 'heading_1', heading_1: { rich_text: [{ plain_text: 'FAMMED' }] }, has_children: false },
+        { id: 'col-list', type: 'column_list', has_children: true },
+        { id: 'after-page', type: 'child_page', child_page: { title: 'After Columns' }, has_children: false },
+        { id: 'sync-loop', type: 'synced_block', synced_block: { synced_from: { block_id: 'root-med' } }, has_children: true }
+      ],
+      'col-list': [
+        { id: 'col-a', type: 'column', has_children: true },
+        { id: 'col-b', type: 'column', has_children: true }
+      ],
+      'col-a': [
+        { id: 'h3-a', type: 'heading_3', heading_3: { rich_text: [{ plain_text: 'Palliative care' }] }, has_children: false },
+        { id: 'page-a', type: 'child_page', child_page: { title: 'EOL Care' }, has_children: false }
+      ],
+      'col-b': [
+        { id: 'page-b', type: 'child_page', child_page: { title: 'Sibling Page' }, has_children: false }
+      ]
+    };
+    const items = await crawlMedicalKnowledgePage('root-med', {
+      token: 'tok-test',
+      sleepImpl: async () => {},
+      fetchImpl: async url => {
+        const m = url.match(/\/blocks\/([^/]+)\/children/);
+        const id = m ? m[1] : '';
+        return { ok: true, status: 200, json: async () => ({ has_more: false, results: blocks[id] || [] }) };
+      }
+    });
+    const byId = Object.fromEntries(items.map(it => [it.id, it]));
+    assert.strictEqual(byId['page-a'].category, 'FAMMED');
+    assert.strictEqual(byId['page-a'].sub_category, 'Palliative care');
+    assert.strictEqual(byId['page-b'].category, 'FAMMED');
+    assert.strictEqual(byId['page-b'].sub_category, '', 'column A H3 must not leak into sibling column B');
+    assert.strictEqual(byId['after-page'].sub_category, '', 'column A H3 must not leak after column_list');
+  });
+
+  test('Phase 1: buildNotionIndex attaches items_hash and syncDatabaseCollection falls back on Resource 400 filter error', async () => {
+    const RES_ID = '33333333333333333333333333333333';
+    let resourceCalls = 0;
+    const idx = await buildNotionIndex(
+      { token: 'tok-test', resourceDbId: RES_ID },
+      {
+        sleepImpl: async () => {},
+        fetchImpl: async (_url, init) => {
+          resourceCalls++;
+          const body = init?.body ? JSON.parse(init.body) : {};
+          if (resourceCalls === 1) {
+            assert.ok(body.filter);
+            return { ok: false, status: 400, headers: { get: () => null }, text: async () => 'property Archives not found' };
+          }
+          assert.strictEqual(body.filter, undefined);
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              has_more: false,
+              results: [
+                { id: 'r1', properties: { Name: { type: 'title', title: [{ plain_text: 'Keep' }] }, Archives: { type: 'checkbox', checkbox: false } } },
+                { id: 'r2', properties: { Name: { type: 'title', title: [{ plain_text: 'Skip' }] }, Archives: { type: 'checkbox', checkbox: true } } }
+              ]
+            })
+          };
+        }
+      }
+    );
+    assert.strictEqual(resourceCalls, 2);
+    assert.strictEqual(idx.counts.total, 1);
+    assert.strictEqual(idx.items[0].id, 'r1');
+    assert.match(idx.items_hash, /^[0-9a-f]{64}$/);
   });
 
   let failed = 0;

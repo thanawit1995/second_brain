@@ -2,7 +2,7 @@ name: Sync Notion Knowledge Base (Private Drive)
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '7 */6 * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4

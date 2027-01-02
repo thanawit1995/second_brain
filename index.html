@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{var m=document.querySelector('meta[name="color-scheme"]');var s=localStorage.getItem('color-scheme');if(m&&(s==='light'||s==='dark'))m.content=s;}catch(e){}</script>
 <meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f4c81" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
 <title>Second Brain — Private Workspace</title>
@@ -16,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=9.24.6">
+<link rel="stylesheet" href="styles.css?v=9.26.0">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -195,13 +196,13 @@
                 <button type="button" class="page-dot" role="tab" aria-selected="false" aria-label="Notes" data-dot-tab="note" onclick="switchTab('note')"></button>
               </div>
               <div class="page-picker-menu" id="page-picker-menu" role="menu" aria-label="เมนูหมวดหมู่ทั้งหมด">
-                <button type="button" class="picker-item active" role="menuitem" data-picker-tab="today" onclick="switchTab('today');closePagePicker();"><span>☀️ Today</span><span class="count" id="pcnt-today">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="clinic" onclick="switchTab('clinic');closePagePicker();"><span>🏥 Clinic</span><span class="count" id="pcnt-clinic">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="switchTab('system');closePagePicker();"><span>🚀 System</span><span class="count" id="pcnt-system">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="switchTab('stock');closePagePicker();"><span>📈 Stock</span><span class="count" id="pcnt-stock">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="switchTab('mail');closePagePicker();"><span>📧 Mail</span><span class="count" id="pcnt-mail">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="watchlist" onclick="switchTab('watchlist');closePagePicker();"><span>🔭 Watchlist</span><span class="count" id="pcnt-watchlist">0</span></button>
-                <button type="button" class="picker-item" role="menuitem" data-picker-tab="note" onclick="switchTab('note');closePagePicker();"><span>📥 Notes</span><span class="count" id="pcnt-note">0</span></button>
+                <button type="button" class="picker-item active" role="menuitem" data-picker-tab="today" onclick="closePagePicker({ skipHistoryBack: true });switchTab('today');"><span>☀️ Today</span><span class="count" id="pcnt-today">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="clinic" onclick="closePagePicker({ skipHistoryBack: true });switchTab('clinic');"><span>🏥 Clinic</span><span class="count" id="pcnt-clinic">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="system" onclick="closePagePicker({ skipHistoryBack: true });switchTab('system');"><span>🚀 System</span><span class="count" id="pcnt-system">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="stock" onclick="closePagePicker({ skipHistoryBack: true });switchTab('stock');"><span>📈 Stock</span><span class="count" id="pcnt-stock">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="mail" onclick="closePagePicker({ skipHistoryBack: true });switchTab('mail');"><span>📧 Mail</span><span class="count" id="pcnt-mail">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="watchlist" onclick="closePagePicker({ skipHistoryBack: true });switchTab('watchlist');"><span>🔭 Watchlist</span><span class="count" id="pcnt-watchlist">0</span></button>
+                <button type="button" class="picker-item" role="menuitem" data-picker-tab="note" onclick="closePagePicker({ skipHistoryBack: true });switchTab('note');"><span>📥 Notes</span><span class="count" id="pcnt-note">0</span></button>
               </div>
             </div>
             <div class="hero-bubble-stack">
@@ -217,7 +218,7 @@
                   <span class="mp-title">✨ ผู้ช่วยส่วนตัว &amp; ตั้งค่า</span>
                   <button type="button" class="mp-close" aria-label="ปิดกล่องข้อความ" onclick="closeMascotPopup()">✕</button>
                 </div>
-                <button type="button" class="mp-search-btn" id="cmd-trigger-btn" onclick="closeMascotPopup();openCmdPalette();" aria-label="เปิดค้นหาข้ามทุกแท็บและคำสั่งลัด">
+                <button type="button" class="mp-search-btn" id="cmd-trigger-btn" onclick="closeMascotPopup({ skipHistoryBack: true });openCmdPalette();" aria-label="เปิดค้นหาข้ามทุกแท็บและคำสั่งลัด">
                   <span class="mp-search-left"><span aria-hidden="true">🔍</span><span>ค้นหาทุกแท็บ / คำสั่ง...</span></span>
                   <kbd class="cmd-kbd">Ctrl K</kbd>
                 </button>
@@ -225,7 +226,7 @@
                   <div class="mp-status" id="header-sub">🔄 กำลังโหลดข้อมูล...</div>
                   <div class="mp-grid mp-sync-actions">
                     <button type="button" class="btn-sm primary mp-btn" id="sync-btn" onclick="syncData(false);closeMascotPopup();"><span class="spin-icon" aria-hidden="true">🔄</span><span>ซิงก์เลย</span></button>
-                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup();openSyncDialog();"><span aria-hidden="true">📋</span><span>รายละเอียด</span></button>
+                    <button type="button" class="btn-sm mp-btn" onclick="closeMascotPopup({ skipHistoryBack: true });openSyncDialog();"><span aria-hidden="true">📋</span><span>รายละเอียด</span></button>
                   </div>
                   <div class="mp-queue-row is-hidden" id="mp-queue-row">
                     <span>⏳ ค้างซิงก์ <b id="mp-queue-count">0</b> รายการ</span>
@@ -269,9 +270,9 @@
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">บัญชี &amp; ความปลอดภัย</div>
                   <div class="mp-grid mp-pref-grid">
-                    <button type="button" class="btn-sm mp-btn" aria-label="ความเป็นส่วนตัวและตั้งค่า" title="ความเป็นส่วนตัว &amp; ตั้งค่า" onclick="closeMascotPopup();openSettingsDialog();"><span aria-hidden="true">🛡️</span><span>ตั้งค่า</span></button>
-                    <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup();lockAppNow();"><span aria-hidden="true">🔒</span><span>ล็อกแอป</span></button>
-                    <button type="button" class="btn-sm danger mp-btn mp-logout" onclick="closeMascotPopup();logoutAndWipeDevice({ allDevices: false });"><span aria-hidden="true">🚪</span><span>ออกจากระบบ</span></button>
+                    <button type="button" class="btn-sm mp-btn" aria-label="ความเป็นส่วนตัวและตั้งค่า" title="ความเป็นส่วนตัว &amp; ตั้งค่า" onclick="closeMascotPopup({ skipHistoryBack: true });openSettingsDialog();"><span aria-hidden="true">🛡️</span><span>ตั้งค่า</span></button>
+                    <button type="button" class="btn-sm mp-btn is-hidden" id="mp-lock-btn" onclick="closeMascotPopup({ skipHistoryBack: true });lockAppNow();"><span aria-hidden="true">🔒</span><span>ล็อกแอป</span></button>
+                    <button type="button" class="btn-sm danger mp-btn mp-logout" onclick="closeMascotPopup({ skipHistoryBack: true });logoutAndWipeDevice({ allDevices: false });"><span aria-hidden="true">🚪</span><span>ออกจากระบบ</span></button>
                   </div>
                 </div>
               </div>
@@ -613,6 +614,7 @@
             </div>
             <div class="rediscovery-grid" id="note-rediscovery-body"></div>
           </div>
+          <div id="note-inbox-banner" class="note-inbox-banner is-hidden" role="region" aria-label="ไฟล์รอจัดใน 04_Inbox-Notes"></div>
           <div class="card" id="note-log-card">
             <div class="card-header">
               <h2 class="card-title">📥 คลังโน้ต &amp; ความรู้ (Drive + Notion)</h2>
@@ -626,6 +628,7 @@
               <div class="chip-row note-source-row" id="note-source-chips" aria-label="กรองตามแหล่งที่มา"></div>
             </div>
             <div class="active-filter-strip" id="note-active-strip"></div>
+            <div id="note-nblm-bar" class="note-nblm-bar is-hidden" role="region" aria-label="คิวเพิ่มเข้า NotebookLM"></div>
             <div class="filter-drawer" id="note-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
@@ -659,7 +662,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.24.6 • Private Workspace</span>
+        <span>Second Brain v9.26.0 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -978,8 +981,8 @@
   <div class="ap-list" id="select-popup-list" role="listbox"></div>
 </dialog>
 
-<script src="js/core.js?v=9.24.6"></script>
-<script src="js/auth-edit.js?v=9.24.6"></script>
-<script src="js/views.js?v=9.24.6"></script>
+<script src="js/core.js?v=9.26.0"></script>
+<script src="js/auth-edit.js?v=9.26.0"></script>
+<script src="js/views.js?v=9.26.0"></script>
 </body>
 </html>
