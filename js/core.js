@@ -10,7 +10,7 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.24.5';
+const APP_VERSION = '9.24.6';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
@@ -1254,68 +1254,102 @@ function renderSyncStatus() {
   }
 }
 
-/* ==================== DARK MODE TOGGLE ==================== */
+/* ==================== DARK MODE TOGGLE (LIGHT / DARK / SYSTEM) ==================== */
 function getSystemScheme() {
   return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
 }
 
-function getEffectiveScheme() {
+function getThemePreference() {
   const meta = document.querySelector('meta[name="color-scheme"]');
-  const val = meta ? meta.content : 'light dark';
+  const val = meta ? String(meta.content || '').trim().toLowerCase() : '';
   if (val === 'dark' || val === 'light') return val;
+  try {
+    const saved = localStorage.getItem('color-scheme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch (e) {}
+  return 'system';
+}
+
+function getEffectiveScheme() {
+  const pref = getThemePreference();
+  if (pref === 'dark' || pref === 'light') return pref;
   return getSystemScheme();
 }
 
-function syncThemeBtnAria() {
-  const btn = document.getElementById('theme-btn');
-  if (!btn) return;
+function syncThemeUi() {
+  const pref = getThemePreference();
   const eff = getEffectiveScheme();
-  btn.setAttribute('aria-label', eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด');
-  btn.title = eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
+  const btn = document.getElementById('theme-btn');
+  if (btn) {
+    btn.setAttribute('aria-label', eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด');
+    btn.title = eff === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
+  }
+  const seg = document.getElementById('theme-seg');
+  if (seg && typeof seg.querySelectorAll === 'function') {
+    seg.querySelectorAll('[data-theme-opt]').forEach(el => {
+      const opt = el.getAttribute('data-theme-opt');
+      const active = opt === pref;
+      el.setAttribute('aria-checked', active ? 'true' : 'false');
+      if (el.classList) el.classList.toggle('is-active', active);
+    });
+  }
+  const hint = document.getElementById('mp-theme-hint');
+  if (hint) {
+    if (pref === 'system') hint.textContent = eff === 'dark' ? 'ตามระบบ (มืด)' : 'ตามระบบ (สว่าง)';
+    else if (pref === 'dark') hint.textContent = 'มืดตลอด';
+    else hint.textContent = 'สว่างตลอด';
+  }
 }
 
-function toggleTheme() {
+function syncThemeBtnAria() {
+  syncThemeUi();
+}
+
+function setThemePreference(mode, opts = {}) {
+  const target = (mode === 'light' || mode === 'dark') ? mode : 'system';
   const meta = document.querySelector('meta[name="color-scheme"]');
-  if (!meta) return;
-  if (!prefersReducedMotion()) {
+  if (!prefersReducedMotion() && !opts.silent) {
     const root = document.documentElement;
     if (root && root.classList) {
       root.classList.add('theme-transitioning');
       clearTimeout(window._themeFadeTimer);
       window._themeFadeTimer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
     }
-    const btn = document.getElementById('theme-btn');
-    if (btn && btn.classList) {
-      btn.classList.remove('is-flipping');
-      void btn.offsetWidth;
-      btn.classList.add('is-flipping');
-      clearTimeout(window._themeFlipTimer);
-      window._themeFlipTimer = setTimeout(() => btn.classList.remove('is-flipping'), 360);
-    }
   }
-  const sys = getSystemScheme();
-  const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
-  if (target === sys) {
-    meta.content = 'light dark';
+  if (target === 'system') {
+    if (meta) meta.content = 'light dark';
     try { localStorage.removeItem('color-scheme'); } catch (e) {}
   } else {
-    meta.content = target;
+    if (meta) meta.content = target;
     try { localStorage.setItem('color-scheme', target); } catch (e) {}
   }
-  syncThemeBtnAria();
+  syncThemeUi();
+  if (opts.toast) {
+    const eff = getEffectiveScheme();
+    const label = target === 'system'
+      ? `💻 ใช้ธีมตามระบบเครื่อง (${eff === 'dark' ? 'มืด' : 'สว่าง'})`
+      : (target === 'dark' ? '🌙 เปลี่ยนเป็นโหมดมืดแล้ว' : '☀️ เปลี่ยนเป็นโหมดสว่างแล้ว');
+    showToast(label, 2000);
+  }
+}
+
+function toggleTheme() {
+  const sys = getSystemScheme();
+  const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
+  setThemePreference(target === sys ? 'system' : target, { toast: true });
 }
 
 function initThemeToggle() {
-  syncThemeBtnAria();
+  syncThemeUi();
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', syncThemeBtnAria);
+    if (mq.addEventListener) mq.addEventListener('change', syncThemeUi);
   }
   window.addEventListener('storage', e => {
     if (e.key === 'color-scheme') {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) meta.content = (e.newValue === 'light' || e.newValue === 'dark') ? e.newValue : 'light dark';
-      syncThemeBtnAria();
+      syncThemeUi();
     }
   });
 }

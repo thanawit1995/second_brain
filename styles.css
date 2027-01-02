@@ -885,25 +885,83 @@
     padding-top: 7px;
     border-top: 1px solid var(--border-soft);
   }
+  .mp-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
   .mp-group-label {
     font-size: 0.67rem;
     font-weight: 700;
     color: var(--muted);
     letter-spacing: 0.02em;
   }
-  .mp-sync-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 7px;
+  .mp-theme-hint {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    background: var(--primary-light);
+    padding: 1px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .mp-theme-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
     border-radius: 12px;
     background: var(--surface-soft);
     border: 1px solid var(--border-soft);
   }
+  .mp-theme-opt {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 6px 3px;
+    min-height: 30px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+  }
+  .mp-theme-opt:hover {
+    color: var(--text);
+    background: var(--surface-solid);
+  }
+  .mp-theme-opt:active { transform: scale(0.96); }
+  .mp-theme-opt:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  .mp-theme-opt[aria-checked="true"] {
+    background: var(--primary-grad);
+    color: #fff;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+  .mp-sync-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 8px;
+    border-radius: 13px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+  }
   .mp-sync-card .mp-status {
-    padding: 2px 4px;
+    padding: 2px 3px;
     background: transparent;
     border-radius: 6px;
+    font-size: 0.71rem;
   }
   .mp-sync-card .mp-status.sync-stale {
     padding: 5px 8px;
@@ -918,26 +976,41 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
-  .mp-pref-grid:has(#mp-lock-btn.is-hidden) .mp-logout {
+  .mp-pref-grid:has(#mp-lock-btn:not(.is-hidden)) .mp-logout {
     grid-column: 1 / -1;
   }
   .mascot-popup .mp-btn,
   .mascot-popup .theme-btn.mp-btn {
     width: 100%;
     min-width: 0;
-    min-height: 32px;
+    min-height: 34px;
     justify-content: center;
-    padding: 7px 8px;
-    font-size: 0.72rem;
-    line-height: 1.2;
+    padding: 7px 6px;
+    border-radius: 11px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    line-height: 1.15;
     gap: 4px;
     box-sizing: border-box;
-    white-space: normal;
+    white-space: nowrap;
     text-align: center;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  .mascot-popup .mp-btn.primary {
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--primary) 28%, transparent);
+  }
+  .mascot-popup .mp-btn.danger {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+  }
+  .mascot-popup .mp-btn.danger:hover {
+    border-color: var(--danger);
+    filter: brightness(0.98);
   }
   .mp-links-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
     gap: 5px;
   }
   .mp-link-tile {
@@ -945,8 +1018,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 7px 4px;
+    gap: 3px;
+    padding: 8px 4px;
     border-radius: 12px;
     border: 1px solid var(--card-border);
     text-decoration: none;
@@ -963,7 +1036,7 @@
   .mp-link-tile.amber { background: var(--q-amber); }
   .mp-link-tile.rose { background: var(--q-rose); }
   .mp-link-tile.teal { background: var(--q-teal); }
-  .mp-link-ico { font-size: 0.98rem; line-height: 1.1; }
+  .mp-link-ico { font-size: 0.96rem; line-height: 1.1; }
   .mp-link-lbl {
     font-size: 0.65rem;
     font-weight: 700;
@@ -985,6 +1058,10 @@
     .mascot-popup .theme-btn.mp-btn {
       padding: 7px 10px;
       font-size: 0.76rem;
+    }
+    .mp-theme-opt {
+      padding: 7px 6px;
+      font-size: 0.75rem;
     }
     .mp-links-grid {
       grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));

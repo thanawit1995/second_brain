@@ -1197,11 +1197,13 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.ok(!briefCardSlice.includes('exportClinicCsv()'), 'Brief Log header must not contain CSV button');
   assert.ok(!briefCardSlice.includes('printClinicReport()'), 'Brief Log header must not contain Print button');
   assert.ok(briefCardSlice.includes('id="clinic-filter-btn"'), 'Brief Log header must keep filter button');
-  assert.ok(indexHtml.includes('Second Brain v9.24.5'), 'footer must show v9.24.5');
+  assert.ok(indexHtml.includes('Second Brain v9.24.6'), 'footer must show v9.24.6');
+  assert.ok(indexHtml.includes('id="theme-seg"') && indexHtml.includes("setThemePreference('system')"), 'mascot popup must include 3-state system theme control');
   const cssText = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   const toastBlock = cssText.slice(cssText.indexOf('.toast {'), cssText.indexOf('/* Native Sync Diagnostics Dialog'));
   assert.ok(!toastBlock.includes('left: 50%'), 'toast must not use left: 50% which caps shrink-to-fit width at 50vw on mobile');
   assert.ok(toastBlock.includes('border-radius: 14px') && toastBlock.includes('border-radius: 16px'), 'toast must use clean snackbar border-radius');
+  assert.ok(cssText.includes('.mp-theme-seg') && cssText.includes('minmax(52px, 1fr)'), 'mascot popup must style 3-state theme control and 3-column quick links');
 
   const { sandbox, getEl, localStorage } = loadFrontendEnv();
   vm.runInContext(`
@@ -1294,6 +1296,59 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   sandbox.openDetailDialog('note', 'note:notion:med-bare');
   assert.strictEqual(getEl('detail-edit-btn').textContent, '✏️ แก้คำอธิบาย');
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('Target BP &lt; 130/80 in high-risk CKD'));
+
+  // 3-state theme preference: System (follows OS), Dark, Light, and back to System
+  vm.runInContext(`
+    globalThis._mockMeta = { content: 'light dark' };
+    globalThis._osDark = false;
+    var _origQS = document.querySelector;
+    document.querySelector = sel => sel === 'meta[name="color-scheme"]' ? globalThis._mockMeta : _origQS(sel);
+    window.matchMedia = q => ({ matches: q.includes('dark') ? globalThis._osDark : false, addEventListener: () => {} });
+    const makeOpt = opt => {
+      const a = { 'data-theme-opt': opt, 'aria-checked': 'false' };
+      return {
+        getAttribute: k => a[k] ?? null,
+        setAttribute: (k, v) => { a[k] = String(v); },
+        classList: { _s: new Set(), toggle(c, f) { f ? this._s.add(c) : this._s.delete(c); } }
+      };
+    };
+    globalThis._tOpts = [makeOpt('light'), makeOpt('dark'), makeOpt('system')];
+    document.getElementById('theme-seg').querySelectorAll = () => globalThis._tOpts;
+  `, sandbox);
+
+  sandbox.syncThemeUi();
+  assert.strictEqual(sandbox.getThemePreference(), 'system');
+  assert.strictEqual(sandbox.getEffectiveScheme(), 'light');
+  assert.strictEqual(getEl('mp-theme-hint').textContent, 'ตามระบบ (สว่าง)');
+  assert.strictEqual(vm.runInContext('_tOpts[2].getAttribute("aria-checked")', sandbox), 'true');
+
+  // OS switches to dark while in system mode -> effective scheme & hint update automatically
+  vm.runInContext('_osDark = true; syncThemeUi();', sandbox);
+  assert.strictEqual(sandbox.getThemePreference(), 'system');
+  assert.strictEqual(sandbox.getEffectiveScheme(), 'dark');
+  assert.strictEqual(getEl('mp-theme-hint').textContent, 'ตามระบบ (มืด)');
+
+  // Explicitly pin Light -> stays light even when OS is dark
+  sandbox.setThemePreference('light');
+  assert.strictEqual(vm.runInContext('_mockMeta.content', sandbox), 'light');
+  assert.strictEqual(localStorage.getItem('color-scheme'), 'light');
+  assert.strictEqual(sandbox.getEffectiveScheme(), 'light');
+  assert.strictEqual(getEl('mp-theme-hint').textContent, 'สว่างตลอด');
+  assert.strictEqual(vm.runInContext('_tOpts[0].getAttribute("aria-checked")', sandbox), 'true');
+
+  // Explicitly pin Dark
+  sandbox.setThemePreference('dark');
+  assert.strictEqual(vm.runInContext('_mockMeta.content', sandbox), 'dark');
+  assert.strictEqual(localStorage.getItem('color-scheme'), 'dark');
+  assert.strictEqual(getEl('mp-theme-hint').textContent, 'มืดตลอด');
+  assert.strictEqual(vm.runInContext('_tOpts[1].getAttribute("aria-checked")', sandbox), 'true');
+
+  // Return to System -> removes localStorage override and sets meta to 'light dark'
+  sandbox.setThemePreference('system');
+  assert.strictEqual(vm.runInContext('_mockMeta.content', sandbox), 'light dark');
+  assert.strictEqual(localStorage.getItem('color-scheme'), null);
+  assert.strictEqual(sandbox.getThemePreference(), 'system');
+  assert.strictEqual(getEl('mp-theme-hint').textContent, 'ตามระบบ (มืด)');
 });
 
 (async () => {
