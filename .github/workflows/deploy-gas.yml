@@ -1,0 +1,67 @@
+name: Deploy Apps Script (Code.gs)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Code.gs'
+      - 'appsscript.json'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gas
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate Code.gs syntax and appsscript.json
+        run: |
+          node -e "const fs=require('fs'),vm=require('vm'); new vm.Script(fs.readFileSync('Code.gs','utf8'),{filename:'Code.gs'}); JSON.parse(fs.readFileSync('appsscript.json','utf8')); console.log('Syntax OK');"
+
+      - name: Configure clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$GAS_SCRIPT_ID" ]; then
+            echo "::error::Missing required GitHub Secrets: CLASPRC_JSON and/or GAS_SCRIPT_ID. See GAS_DEPLOY_SETUP.md."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          node -e "const fs=require('fs'); fs.writeFileSync('.clasp.json', JSON.stringify({ scriptId: process.env.GAS_SCRIPT_ID.trim(), rootDir: '.' }, null, 2));"
+
+      - name: Push Code.gs and deploy new Web App version
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          npm install --no-save @google/clasp@2.4.2
+          npx clasp push --force
+          DESC="auto-deploy ${GITHUB_SHA::7} (${GITHUB_EVENT_NAME})"
+          if [ -n "$GAS_DEPLOYMENT_ID" ]; then
+            npx clasp deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "$DESC"
+            echo "✅ Updated Web App deployment in place: $DESC"
+          else
+            echo "::notice::Code.gs pushed successfully, but GAS_DEPLOYMENT_ID is not set — skipped Web App version redeploy."
+          fi
+
+      - name: Cleanup clasp credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" .clasp.json

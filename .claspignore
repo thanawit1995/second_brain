@@ -1,0 +1,4 @@
+# Upload only Google Apps Script backend files
+**/**
+!Code.gs
+!appsscript.json

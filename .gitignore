@@ -5,4 +5,5 @@ NOTION_INDEX_LIVE.json
 notion_index.json
 .env
 .env.local
-
+.clasprc.json
+.clasp.json
