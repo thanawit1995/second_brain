@@ -1643,6 +1643,9 @@ function wipeLocalSessionData(opts = {}) {
   doneMap = {}; doneDelMap = {};
   pinMap = {}; pinDelMap = {};
   marksDirty = false;
+  noteSummariesMap = {};
+  noteSummariesDirty = false;
+  noteSummariesMutSeq = 0;
   lastDataStamp = '';
   lastSyncSource = 'unknown';
   authUsername = '';
@@ -1707,6 +1710,9 @@ async function loginWithPassword(url, username, password) {
     sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
   } catch (e) {}
   if (res.marks) applyMergedCloudMarks(res.marks);
+  if (res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
+    applyMergedCloudNoteSummaries(res.note_summaries);
+  }
   if (res.notion_index && typeof setNotionIndexData === 'function') {
     setNotionIndexData(res.notion_index);
   }
@@ -1786,6 +1792,9 @@ async function verifyAndPairCredentials(url, token, opts = {}) {
     saveApiUrl(cleanUrl);
     try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
     if (res.marks) applyMergedCloudMarks(res.marks);
+    if (res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
+      applyMergedCloudNoteSummaries(res.note_summaries);
+    }
     if (res.notion_index && typeof setNotionIndexData === 'function') {
       setNotionIndexData(res.notion_index);
     }
@@ -2017,12 +2026,18 @@ function setDetailFooterMode(editing, opts = {}) {
     if (saveEl) saveEl.classList.remove('is-hidden');
     if (cancelEl) cancelEl.classList.remove('is-hidden');
   } else {
+    const docIsPrimary = opts.docPrimary !== undefined ? Boolean(opts.docPrimary) : !opts.canEdit;
     if (saveEl) saveEl.classList.add('is-hidden');
     if (cancelEl) cancelEl.classList.add('is-hidden');
     if (promptEl) promptEl.classList.remove('is-hidden');
-    if (editEl) editEl.classList.toggle('is-hidden', !opts.canEdit);
+    if (editEl) {
+      editEl.textContent = opts.editLabel || '✏️ แก้ไข';
+      editEl.classList.toggle('primary', !docIsPrimary);
+      editEl.classList.toggle('is-hidden', !opts.canEdit);
+    }
     if (docEl) {
-      docEl.classList.toggle('primary', !opts.canEdit);
+      docEl.textContent = opts.docLabel || '📄 เปิดเอกสาร';
+      docEl.classList.toggle('primary', docIsPrimary);
       if (opts.docUrl) { docEl.href = opts.docUrl; docEl.classList.remove('is-hidden'); }
       else { docEl.classList.add('is-hidden'); }
     }
@@ -2230,6 +2245,22 @@ function editCurrentDetailItem() {
       </form>
     `;
     focusId = 'det-proj-next';
+  } else if (ctx.type === 'note') {
+    const n = getUnifiedNotes().find(it => (it.pinKey || getPinKey('note', it)) === ctx.key);
+    if (!n) return;
+    const displaySummary = String(n.subtitle || n.topic || '').trim();
+    const baseSummary = String(n.base_summary || '').trim();
+    titleEl.textContent = `✏️ คำอธิบายย่อ — ${n.title || 'Note'}`;
+    formHtml = `
+      <form id="detail-inline-form" class="cap-form" novalidate>
+        <label class="cap-field">
+          <span>📝 สรุปสั้นๆ ของไฟล์นี้</span>
+          <textarea id="det-note-summary" rows="4" maxlength="1000" placeholder="สรุปสั้นๆ ว่าไฟล์นี้เกี่ยวกับอะไร หรือประเด็นสำคัญที่อยากจำ...">${esc(displaySummary)}</textarea>
+        </label>
+        <p class="cap-hint">💡 บันทึกอัตโนมัติลงเครื่องและซิงก์เข้า Private Drive${baseSummary ? ` • หากลบว่างจะกลับไปแสดงบันทึกเดิม` : ''}</p>
+      </form>
+    `;
+    focusId = 'det-note-summary';
   } else {
     return;
   }
@@ -2324,6 +2355,16 @@ function buildDetailInlinePayload(ctx) {
       next_action: String(document.getElementById('det-proj-next')?.value || '').trim()
     };
   }
+  if (ctx.type === 'note') {
+    const key = String(ctx.key || '').trim();
+    if (!key) throw new Error('ไม่พบรหัสโน้ต');
+    return {
+      action: 'save_note_summary',
+      key,
+      summary: String(document.getElementById('det-note-summary')?.value || '').trim().slice(0, 1000),
+      ts: Date.now()
+    };
+  }
   throw new Error('ประเภทข้อมูลนี้ยังไม่รองรับการแก้ไข');
 }
 
@@ -2333,6 +2374,42 @@ async function submitDetailInlineEdit() {
   let payload;
   try { payload = buildDetailInlinePayload(ctx); }
   catch (e) { setDetailStatus('err', '⚠️ ' + e.message); return; }
+
+  if (ctx.type === 'note') {
+    setLocalNoteSummary(payload.key, payload.summary, payload.ts);
+    const startSumSeq = noteSummariesMutSeq;
+    if (!isCaptureConfigured() || !navigator.onLine) {
+      closeDetailDialog();
+      showToast('💾 บันทึกคำอธิบายในเครื่องแล้ว (จะซิงก์ข้ามเครื่องเมื่อออนไลน์)', 2600);
+      return;
+    }
+    const saveBtn = document.getElementById('detail-save-btn');
+    if (saveBtn) saveBtn.disabled = true;
+    setDetailStatus('ok', '⏳ กำลังบันทึกและซิงก์...');
+    try {
+      const res = await postToCaptureEndpoint(payload);
+      if (res && res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
+        applyMergedCloudNoteSummaries(res.note_summaries);
+      }
+      if (noteSummariesMutSeq === startSumSeq) {
+        noteSummariesDirty = false;
+        saveLocalNoteSummaries();
+      }
+      closeDetailDialog();
+      showToast(payload.summary ? '✅ บันทึกคำอธิบายย่อแล้ว' : '✅ ล้างคำอธิบายย่อแล้ว', 2400);
+    } catch (err) {
+      const msg = String(err && err.message || '');
+      closeDetailDialog();
+      if (/ไม่รู้จัก action|save_note_summary/i.test(msg)) {
+        showToast('💾 บันทึกในเครื่องแล้ว (อัปเดต Code.gs v6.8.0 เพื่อซิงก์ข้ามเครื่อง)', 3400);
+      } else {
+        showToast('💾 บันทึกในเครื่องแล้ว (รอซิงก์ข้ามเครื่องอัตโนมัติ)', 2800);
+      }
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+    return;
+  }
 
   if (ctx.type === 'clinic') applyOptimisticClinicEdit(payload);
   else if (ctx.type === '3x3_action') applyOptimistic3x3Edit(payload);
@@ -2378,7 +2455,8 @@ function openDetailDialog(type, key, opts = {}) {
   _currentDetailCtx = { type, key };
   _detailEditMode = false;
   setDetailStatus('', '');
-  const canEdit = type === 'clinic' || type === 'system' || type === '3x3_action';
+  const canEdit = type === 'clinic' || type === 'system' || type === '3x3_action' || type === 'note';
+  let footerOpts = { canEdit, docUrl: '' };
 
   let html = '';
   let docUrl = '';
@@ -2521,13 +2599,49 @@ function openDetailDialog(type, key, opts = {}) {
       <div class="det-section"><b>🔵 รายละเอียด Next Action</b><p>${format3x3Item(item)}</p></div>
     `;
     _currentDetailPrompt = `ช่วยแตกขั้นตอนย่อยและแนะนำการดำเนินการสำหรับ Next Action สัปดาห์ ${w3Week || 'ปัจจุบัน'}:\n- ${plain}\n\nขอเป็นขั้นตอนที่ทำได้จริงในสัปดาห์นี้แบบกระชับ`;
+  } else if (type === 'note') {
+    const n = getUnifiedNotes().find(it => (it.pinKey || getPinKey('note', it)) === key);
+    if (!n) return;
+    const isNotion = n._src === 'notion';
+    const pKey = n.pinKey || getPinKey('note', n);
+    const displaySummary = String(n.subtitle || n.topic || '').trim();
+    const customSummary = String(n.custom_summary || '').trim();
+    const baseSummary = String(n.base_summary || '').trim();
+    const reviewed = isNoteSnoozed(pKey);
+    const destText = String(n.links_to || (isNotion ? (n.category || n.collection) : '') || '').trim();
+    const extUrl = safeUrl(n.external_url);
+    titleEl.textContent = `${isNotion ? '📓' : '📂'} ${n.title || 'Note'}`;
+    docUrl = safeUrl(n.url);
+    html = `
+      <div class="det-badges">
+        <span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>
+        ${destText ? `<span class="tag tag-gray">${esc(destText)}</span>` : ''}
+        ${n.captured ? `<span class="det-due-pill">📅 ${esc(n.captured)}</span>` : ''}
+        ${reviewed ? '<span class="tag tag-green">✓ ทบทวนแล้ว</span>' : ''}
+      </div>
+      ${extUrl && extUrl !== docUrl ? `<div class="det-info-block"><span class="det-info-lbl">🔗 ลิงก์ภายนอก</span><p><a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${esc(extUrl)}</a></p></div>` : ''}
+      <div class="det-section det-note-desc-box" role="button" tabindex="0" onclick="editCurrentDetailItem()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editCurrentDetailItem();}" title="แตะเพื่อเพิ่มหรือแก้ไขคำอธิบายย่อ">
+        <b><span>📝 คำอธิบายย่อ</span><span class="det-note-edit-hint">แตะเพื่อแก้ไข</span></b>
+        ${displaySummary ? `<p>${esc(displaySummary)}</p>` : '<p class="det-note-placeholder">ยังไม่มีคำอธิบายย่อ — แตะที่นี่เพื่อเขียนสรุปสั้นๆ เกี่ยวกับไฟล์นี้...</p>'}
+      </div>
+      ${(customSummary && baseSummary && customSummary !== baseSummary) ? `<div class="det-meta-foot">บันทึกเดิม: ${esc(baseSummary)}</div>` : ''}
+    `;
+    _currentDetailPrompt = `ช่วยสรุปและต่อยอดจากบันทึก "${n.title || 'Note'}":\n- แหล่งที่มา: ${isNotion ? 'Notion' : 'Google Drive'}\n- ที่อยู่ปลายทาง: ${destText || '-'}\n- คำอธิบายย่อ: ${displaySummary || 'ยังไม่มีคำอธิบาย'}\n- ลิงก์: ${docUrl || '-'}\n\nช่วยสรุปประเด็นสำคัญที่ควรทบทวนหรือคำถามสำหรับเช็กความเข้าใจ 3 ข้อ`;
+    footerOpts = {
+      canEdit: true,
+      docUrl,
+      editLabel: displaySummary ? '✏️ แก้คำอธิบาย' : '✏️ เพิ่มคำอธิบาย',
+      docLabel: isNotion ? '📓 เปิดใน Notion' : '📄 เปิดไฟล์หลัก',
+      docPrimary: Boolean(docUrl)
+    };
   } else {
     return;
   }
 
   bodyEl.innerHTML = html;
   _currentDetailDocUrl = docUrl;
-  setDetailFooterMode(false, { canEdit, docUrl });
+  footerOpts.docUrl = docUrl;
+  setDetailFooterMode(false, footerOpts);
   if (!opts.skipOpen) {
     openAnimatedDialog(dlg, 'detail');
   }

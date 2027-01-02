@@ -26,8 +26,8 @@
  * ============================================================================
  */
 
-const SYNC_VERSION = '6.7.0';
-const SCHEMA_VERSION = '6.7-Private-PWA';
+const SYNC_VERSION = '6.8.0';
+const SCHEMA_VERSION = '6.8-Private-PWA';
 
 const MASTER_DB_DOC_ID = '1YfVLmthxbEobQolf4ejXpSw91NBYiade2OatBMjeaO8'; // 00_MASTER_LOG_DB
 const INDEX_FOLDER_ID = '13VZbYJjdb71lYcL4Qdgs7pMDNN_PdK6W';           // โฟลเดอร์ 00_Index
@@ -35,6 +35,7 @@ const WEEKLY_FOLDER_ID = '1D-oCpEx6JXGSpf2qEpx-x4BBvibJgoTN';          // โฟ
 const BASE_JSON_FILE_ID = '1jjp_xCjNBF-rlS-Z6fpMq7RzqrkNRoC4';         // 00_MASTER_DATA_BASE.json
 const LIVE_DATA_FILE_NAME = '00_MASTER_DATA_LIVE.json';                // ไฟล์ live JSON ส่วนตัวในโฟลเดอร์ 00_Index
 const NOTION_INDEX_FILE_NAME = 'NOTION_INDEX_LIVE.json';               // ดัชนี Notion ส่วนตัวในโฟลเดอร์ 00_Index
+const NOTE_SUMMARIES_FILE_NAME = 'NOTE_SUMMARIES_LIVE.json';           // คำอธิบายย่อโน้ตส่วนตัวในโฟลเดอร์ 00_Index
 const SCHEDULE_SHEET_ID = '1RaR4JBKmPKo4ga9eV1FVLxng34YQOr8ICvWXJnNqCw4'; // ตารางงาน FM Sukhothai 2569
 const EMAIL_DIGEST_DOC_NAME = '00_EMAIL_DIGEST_LATEST';
 const DOCTOR_NAME_MATCH = 'ธนวิชญ์';
@@ -68,6 +69,7 @@ const PROP_TOKEN = 'GITHUB_TOKEN';
 const PROP_EMAIL_DOC_ID = 'EMAIL_DIGEST_DOC_ID';
 const PROP_LIVE_DATA_FILE_ID = 'LIVE_DATA_FILE_ID';
 const PROP_NOTION_INDEX_FILE_ID = 'NOTION_INDEX_FILE_ID';
+const PROP_NOTE_SUMMARIES_FILE_ID = 'NOTE_SUMMARIES_FILE_ID';
 const PROP_SYNC_TARGET = 'SYNC_TARGET_MODE';
 const PROP_AUTH_FAILS = 'AUTH_FAIL_TRACKER';
 const PROP_AUTH_CRED = 'AUTH_CRED_JSON';
@@ -2292,6 +2294,115 @@ function writeDriveNotionIndex_(payload, props) {
   };
 }
 
+function sanitizeNoteSummariesMap_(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  const entries = [];
+  Object.keys(obj).forEach(function (rawKey) {
+    const key = String(rawKey || '').trim();
+    if (!key || key.length > 240) return;
+    const rawVal = obj[rawKey];
+    let text = '';
+    let ts = 0;
+    if (typeof rawVal === 'string') {
+      text = rawVal.trim().slice(0, 1000);
+      ts = Date.now();
+    } else if (rawVal && typeof rawVal === 'object') {
+      text = String(rawVal.text == null ? (rawVal.summary == null ? '' : rawVal.summary) : rawVal.text).trim().slice(0, 1000);
+      const nTs = Number(rawVal.ts || 0);
+      ts = (isFinite(nTs) && nTs > 0) ? Math.floor(nTs) : 0;
+    } else {
+      return;
+    }
+    if (ts <= 0) return;
+    entries.push({ key: key, text: text, ts: ts });
+  });
+  entries.sort(function (a, b) { return b.ts - a.ts; });
+  entries.slice(0, 5000).forEach(function (e) {
+    out[e.key] = { text: e.text, ts: e.ts };
+  });
+  return out;
+}
+
+function mergeNoteSummaries_(serverMap, clientMap) {
+  const a = sanitizeNoteSummariesMap_(serverMap);
+  const b = sanitizeNoteSummariesMap_(clientMap);
+  const merged = {};
+  const keys = Object.assign({}, a, b);
+  Object.keys(keys).forEach(function (k) {
+    const ea = a[k];
+    const eb = b[k];
+    if (ea && !eb) { merged[k] = ea; return; }
+    if (eb && !ea) { merged[k] = eb; return; }
+    if (eb.ts > ea.ts) { merged[k] = eb; return; }
+    if (ea.ts > eb.ts) { merged[k] = ea; return; }
+    if (eb.text && !ea.text) { merged[k] = eb; return; }
+    if (ea.text && !eb.text) { merged[k] = ea; return; }
+    merged[k] = eb;
+  });
+  return sanitizeNoteSummariesMap_(merged);
+}
+
+function resolveNoteSummariesFile_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const cachedId = props.getProperty(PROP_NOTE_SUMMARIES_FILE_ID);
+  if (cachedId) {
+    try {
+      const f = DriveApp.getFileById(cachedId);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const q = "'" + INDEX_FOLDER_ID + "' in parents and title = '" + NOTE_SUMMARIES_FILE_NAME + "' and trashed = false";
+  const it = DriveApp.searchFiles(q);
+  if (it.hasNext()) {
+    const f = it.next();
+    props.setProperty(PROP_NOTE_SUMMARIES_FILE_ID, f.getId());
+    return f;
+  }
+  return null;
+}
+
+function readDriveNoteSummaries_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  const file = resolveNoteSummariesFile_(props);
+  if (!file) return {};
+  try {
+    const text = file.getBlob().getDataAsString('UTF-8');
+    if (!text) return {};
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const rawMap = (parsed.summaries && typeof parsed.summaries === 'object') ? parsed.summaries : parsed;
+    return sanitizeNoteSummariesMap_(rawMap);
+  } catch (e) {
+    Logger.log('อ่าน ' + NOTE_SUMMARIES_FILE_NAME + ' จาก Private Drive ไม่สำเร็จ: ' + e);
+    return {};
+  }
+}
+
+function writeDriveNoteSummaries_(mapObj, props) {
+  props = props || PropertiesService.getScriptProperties();
+  const clean = sanitizeNoteSummariesMap_(mapObj);
+  const docObj = {
+    updated_at: nowBangkok_(),
+    count: Object.keys(clean).length,
+    summaries: clean
+  };
+  const json = JSON.stringify(docObj);
+  const bytes = Utilities.newBlob(json).getBytes().length;
+  if (bytes > 50 * 1024 * 1024) {
+    throw new Error(NOTE_SUMMARIES_FILE_NAME + ' ใหญ่เกินไป (' + bytes + ' bytes)');
+  }
+  let file = resolveNoteSummariesFile_(props);
+  if (file) {
+    file.setContent(json);
+  } else {
+    const folder = DriveApp.getFolderById(INDEX_FOLDER_ID);
+    file = folder.createFile(NOTE_SUMMARIES_FILE_NAME, json, 'application/json');
+    props.setProperty(PROP_NOTE_SUMMARIES_FILE_ID, file.getId());
+  }
+  return clean;
+}
+
 function deletePublicGitHubMasterJson_(deadlineMs) {
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty(PROP_TOKEN)) {
@@ -3243,6 +3354,8 @@ function doPost(e) {
     clearAuthFailures_(props);
     const sess = issueSession_(props, body.device_label || 'web');
     const marks = loadStoredMarks_(props);
+    let noteSummaries = {};
+    try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
     let notionIndex = null;
     try { notionIndex = readDriveNotionIndex_(props); } catch (e) {}
     const notionUpdated = (notionIndex && notionIndex.generated_at) ? String(notionIndex.generated_at) : '';
@@ -3259,6 +3372,7 @@ function doPost(e) {
           expires_at: sess.expires_at,
           username: cred.username,
           marks: marks,
+          note_summaries: noteSummaries,
           notion_updated: notionUpdated,
           notion_index: notionIndex,
           data_error: String(err && err.message || err)
@@ -3276,7 +3390,8 @@ function doPost(e) {
       notion_updated: notionUpdated,
       data: data,
       notion_index: notionIndex,
-      marks: marks
+      marks: marks,
+      note_summaries: noteSummaries
     });
   }
 
@@ -3358,6 +3473,37 @@ function doPost(e) {
     return jsonOut_(handleGmailSyncRead_(body));
   }
 
+  if (action === 'save_note_summary') {
+    const sLock = LockService.getScriptLock();
+    if (!sLock.tryLock(LOCK_WAIT_MS)) {
+      return jsonOut_({ ok: false, action: 'save_note_summary', error: 'ระบบกำลังทำงานอื่นอยู่ กรุณาลองใหม่ในอีกสักครู่' });
+    }
+    try {
+      let incoming = null;
+      if (body.summaries && typeof body.summaries === 'object' && !Array.isArray(body.summaries)) {
+        incoming = body.summaries;
+      } else {
+        const key = String(body.key || '').trim();
+        if (!key || key.length > 240) {
+          return jsonOut_({ ok: false, action: 'save_note_summary', error: 'รหัสโน้ตไม่ถูกต้อง' });
+        }
+        const text = String(body.summary == null ? '' : body.summary).trim().slice(0, 1000);
+        const tsNum = Number(body.ts || 0);
+        const ts = (isFinite(tsNum) && tsNum > 0) ? Math.floor(tsNum) : Date.now();
+        incoming = {};
+        incoming[key] = { text: text, ts: ts };
+      }
+      const cur = readDriveNoteSummaries_(props);
+      const merged = mergeNoteSummaries_(cur, incoming);
+      const saved = writeDriveNoteSummaries_(merged, props);
+      return jsonOut_({ ok: true, action: 'save_note_summary', note_summaries: saved });
+    } catch (err) {
+      return jsonOut_({ ok: false, action: 'save_note_summary', error: String(err && err.message || err) });
+    } finally {
+      sLock.releaseLock();
+    }
+  }
+
   if (action === 'get_data') {
     let marks = loadStoredMarks_(props);
     if (body.marks && typeof body.marks === 'object') {
@@ -3375,6 +3521,27 @@ function doPost(e) {
           });
         } finally {
           mLock.releaseLock();
+        }
+      }
+    }
+    let noteSummaries = {};
+    try { noteSummaries = readDriveNoteSummaries_(props); } catch (e) {}
+    if (body.note_summaries && typeof body.note_summaries === 'object' && !Array.isArray(body.note_summaries)) {
+      const nLock = LockService.getScriptLock();
+      if (nLock.tryLock(LOCK_WAIT_MS)) {
+        try {
+          const curSum = readDriveNoteSummaries_(props);
+          const prevSig = JSON.stringify(curSum);
+          const mergedSum = mergeNoteSummaries_(curSum, body.note_summaries);
+          if (JSON.stringify(mergedSum) !== prevSig) {
+            noteSummaries = writeDriveNoteSummaries_(mergedSum, props);
+          } else {
+            noteSummaries = curSum;
+          }
+        } catch (sumErr) {
+          Logger.log('หมายเหตุ: ซิงก์ note_summaries ใน get_data ไม่สำเร็จ: ' + sumErr);
+        } finally {
+          nLock.releaseLock();
         }
       }
     }
@@ -3404,7 +3571,8 @@ function doPost(e) {
         unchanged: true,
         last_updated: lastUpdated,
         notion_updated: notionUpdated,
-        marks: marks
+        marks: marks,
+        note_summaries: noteSummaries
       };
       if (!notionUnchanged) resp.notion_index = notionIndex;
       return jsonOut_(resp);
@@ -3417,7 +3585,8 @@ function doPost(e) {
       notion_updated: notionUpdated,
       data: data,
       notion_index: notionIndex,
-      marks: marks
+      marks: marks,
+      note_summaries: noteSummaries
     });
   }
 

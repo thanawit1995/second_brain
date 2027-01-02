@@ -10,12 +10,14 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.24.3';
+const APP_VERSION = '9.24.4';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
 const SB_PIN_DEL_KEY = 'sb_pin_del_v1';
 const SB_MARKS_DIRTY_KEY = 'sb_marks_dirty_v1';
+const SB_NOTE_SUMMARIES_KEY = 'sb_note_summaries_v1';
+const SB_NOTE_SUMMARIES_DIRTY_KEY = 'sb_note_summaries_dirty_v1';
 const SB_NOTION_CACHE_KEY = 'sb_notion_index_cache_v1';
 const SB_LOCAL_PIN_KEY = 'sb_local_pin_v1';
 const SB_BIOMETRIC_KEY = 'sb_biometric_cred_v1';
@@ -35,6 +37,9 @@ let pinMap = {};
 let pinDelMap = {};
 let marksDirty = false;
 let marksMutSeq = 0;
+let noteSummariesMap = {};
+let noteSummariesDirty = false;
+let noteSummariesMutSeq = 0;
 let _marksSyncTimer = null;
 let _marksSyncInFlight = false;
 let _lastMarksPullAt = 0;
@@ -125,6 +130,12 @@ function isEmptyPlaceholder(v) {
 
 function getTodayBangkokIso() {
   return BKK_DATE_FMT.format(new Date());
+}
+
+function getBangkokIsoFromTs(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  try { return BKK_DATE_FMT.format(new Date(n)); } catch (e) { return ''; }
 }
 
 function dataStampOf(db) {
@@ -274,7 +285,20 @@ function getUnifiedNotes() {
     if (it.sub_category) subParts.push(it.sub_category);
     if (it.authors) subParts.push('โดย ' + it.authors);
     if (it.type && it.collection === 'Resource') subParts.push(it.type);
+    const excludeTags = new Set(
+      [it.category, it.sub_category, it.collection]
+        .map(v => String(v || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const extraTags = (Array.isArray(it.tags) ? it.tags : []).filter(t => {
+      const low = String(t || '').trim().toLowerCase();
+      return low && !excludeTags.has(low);
+    });
+    const baseSummary = subParts.join(' • ') || extraTags.join(', ');
+    const customSummary = getNoteSummary(pinKey);
+    const displaySummary = customSummary || baseSummary;
     const destLabel = [it.collection, it.category].filter(Boolean).join(' / ');
+    const qStr = [it._q || '', customSummary ? customSummary.toLowerCase() : ''].filter(Boolean).join(' ');
     out.push({
       _src: 'notion',
       source: 'notion',
@@ -282,8 +306,10 @@ function getUnifiedNotes() {
       pinKey,
       title: it.title || 'Untitled',
       source_file: it.title || 'Untitled',
-      subtitle: subParts.join(' • '),
-      topic: subParts.join(' • ') || (it.tags || []).join(', '),
+      subtitle: displaySummary,
+      topic: displaySummary,
+      custom_summary: customSummary,
+      base_summary: baseSummary,
       captured: it.captured || '',
       last_edited_time: it.last_edited_time || '',
       collection: it.collection || 'Notion',
@@ -299,7 +325,7 @@ function getUnifiedNotes() {
       type: it.type || '',
       priority: it.priority || '',
       links_to: destLabel || it.category || it.collection || '',
-      _q: it._q || '',
+      _q: qStr,
       _raw: it
     });
   });
@@ -309,9 +335,15 @@ function getUnifiedNotes() {
     const title = n.source_file || 'Note';
     const rawDest = String(n.links_to || '').trim();
     const dest = (/^https?:\/\//i.test(rawDest) || isEmptyPlaceholder(rawDest)) ? '' : rawDest;
-    const topic = isEmptyPlaceholder(n.topic) ? '' : String(n.topic).trim();
+    const baseSummary = isEmptyPlaceholder(n.topic) ? '' : String(n.topic).trim();
+    const customSummary = getNoteSummary(pinKey);
+    const displaySummary = customSummary || baseSummary;
     const url = safeUrl(n.doc_url) || safeUrl(n.links_to);
-    const qStr = [n._q || [title, topic, dest, n.captured].filter(Boolean).join(' ').toLowerCase(), 'drive'].join(' ');
+    const qStr = [
+      n._q || [title, baseSummary, dest, n.captured].filter(Boolean).join(' ').toLowerCase(),
+      customSummary ? customSummary.toLowerCase() : '',
+      'drive'
+    ].filter(Boolean).join(' ');
     out.push({
       _src: 'drive',
       source: 'drive',
@@ -319,8 +351,10 @@ function getUnifiedNotes() {
       pinKey,
       title,
       source_file: title,
-      subtitle: topic,
-      topic,
+      subtitle: displaySummary,
+      topic: displaySummary,
+      custom_summary: customSummary,
+      base_summary: baseSummary,
       captured: n.captured || '',
       last_edited_time: n.captured || '',
       collection: 'Drive Inbox',
@@ -562,6 +596,111 @@ function loadLocalMarks() {
   try {
     marksDirty = localStorage.getItem(SB_MARKS_DIRTY_KEY) === '1';
   } catch (e) { marksDirty = false; }
+  loadLocalNoteSummaries();
+}
+
+function sanitizeNoteSummariesClient(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  Object.keys(obj).forEach(rawKey => {
+    const key = String(rawKey || '').trim();
+    if (!key || key.length > 240) return;
+    const rawVal = obj[rawKey];
+    let text = '';
+    let ts = 0;
+    if (typeof rawVal === 'string') {
+      text = rawVal.trim().slice(0, 1000);
+      ts = Date.now();
+    } else if (rawVal && typeof rawVal === 'object') {
+      text = String(rawVal.text == null ? (rawVal.summary == null ? '' : rawVal.summary) : rawVal.text).trim().slice(0, 1000);
+      const nTs = Number(rawVal.ts || 0);
+      ts = (Number.isFinite(nTs) && nTs > 0) ? Math.floor(nTs) : 0;
+    } else {
+      return;
+    }
+    if (ts <= 0) return;
+    out[key] = { text, ts };
+  });
+  return out;
+}
+
+function loadLocalNoteSummaries() {
+  try {
+    const raw = localStorage.getItem(SB_NOTE_SUMMARIES_KEY);
+    noteSummariesMap = sanitizeNoteSummariesClient(raw ? JSON.parse(raw) : {});
+  } catch (e) { noteSummariesMap = {}; }
+  try {
+    noteSummariesDirty = localStorage.getItem(SB_NOTE_SUMMARIES_DIRTY_KEY) === '1';
+  } catch (e) { noteSummariesDirty = false; }
+}
+
+function saveLocalNoteSummaries() {
+  try {
+    localStorage.setItem(SB_NOTE_SUMMARIES_KEY, JSON.stringify(noteSummariesMap));
+    if (noteSummariesDirty) localStorage.setItem(SB_NOTE_SUMMARIES_DIRTY_KEY, '1');
+    else localStorage.removeItem(SB_NOTE_SUMMARIES_DIRTY_KEY);
+  } catch (e) {}
+}
+
+function getNoteSummary(pinKey) {
+  if (!pinKey) return '';
+  const entry = noteSummariesMap[String(pinKey)];
+  return entry && typeof entry.text === 'string' ? entry.text.trim() : '';
+}
+
+function setLocalNoteSummary(pinKey, text, ts = Date.now()) {
+  const key = String(pinKey || '').trim();
+  if (!key || key.length > 240) return false;
+  const cleanText = String(text == null ? '' : text).trim().slice(0, 1000);
+  const cleanTs = (Number.isFinite(Number(ts)) && Number(ts) > 0) ? Math.floor(Number(ts)) : Date.now();
+  noteSummariesMap[key] = { text: cleanText, ts: cleanTs };
+  noteSummariesDirty = true;
+  noteSummariesMutSeq++;
+  saveLocalNoteSummaries();
+  projectBacklinksCache = null;
+  dirtyTabs.add('note');
+  dirtyTabs.add('today');
+  ensureTabRendered(activeTab);
+  scheduleIdleTabPrewarm();
+  return true;
+}
+
+function mergeNoteSummaryMaps(aMap, bMap) {
+  const a = sanitizeNoteSummariesClient(aMap);
+  const b = sanitizeNoteSummariesClient(bMap);
+  const out = {};
+  const keys = Object.assign({}, a, b);
+  Object.keys(keys).forEach(k => {
+    const ea = a[k];
+    const eb = b[k];
+    if (ea && !eb) { out[k] = ea; return; }
+    if (eb && !ea) { out[k] = eb; return; }
+    if (eb.ts > ea.ts) { out[k] = eb; return; }
+    if (ea.ts > eb.ts) { out[k] = ea; return; }
+    if (eb.text && !ea.text) { out[k] = eb; return; }
+    if (ea.text && !eb.text) { out[k] = ea; return; }
+    out[k] = eb;
+  });
+  return out;
+}
+
+function applyMergedCloudNoteSummaries(cloudMap) {
+  if (!cloudMap || typeof cloudMap !== 'object') return false;
+  const prevSig = JSON.stringify(noteSummariesMap);
+  noteSummariesMap = mergeNoteSummaryMaps(noteSummariesMap, cloudMap);
+  const nextSig = JSON.stringify(noteSummariesMap);
+  const changed = prevSig !== nextSig;
+  if (changed) {
+    saveLocalNoteSummaries();
+    projectBacklinksCache = null;
+    if (_appUnlocked) {
+      dirtyTabs.add('note');
+      dirtyTabs.add('today');
+      ensureTabRendered(activeTab);
+      scheduleIdleTabPrewarm();
+    }
+  }
+  return changed;
 }
 
 function saveLocalMarks() {
@@ -734,6 +873,11 @@ function getSnoozedRediscCount(notes, now = Date.now()) {
   }, 0);
 }
 
+function toggleRediscoveryReview(pKey, label) {
+  if (isNoteSnoozed(pKey)) undoSnoozeRediscoveryNote(pKey);
+  else snoozeRediscoveryNote(pKey, label);
+}
+
 function snoozeRediscoveryNote(pKey, label) {
   const rKey = getRediscDoneKey(pKey);
   if (!rKey) return;
@@ -746,7 +890,7 @@ function snoozeRediscoveryNote(pKey, label) {
   scheduleAutoMarksSync();
   if (typeof renderNoteRediscovery === 'function') renderNoteRediscovery();
   const shortLbl = label ? `: ${String(label).slice(0, 26)}` : '';
-  showToast(`✓ ทบทวนแล้ว (ซ่อน 30 วัน)${shortLbl}`, 4200, {
+  showToast(`✓ ทบทวนแล้ว (พรุ่งนี้จะสุ่มรายการใหม่แทน)${shortLbl}`, 4200, {
     label: '↩️ เลิกทำ',
     onClick: () => undoSnoozeRediscoveryNote(pKey)
   });
@@ -762,14 +906,14 @@ function undoSnoozeRediscoveryNote(pKey) {
   saveLocalMarks();
   scheduleAutoMarksSync();
   if (typeof renderNoteRediscovery === 'function') renderNoteRediscovery();
-  showToast('↩️ ยกเลิกการซ่อนโน้ตแล้ว', 2000);
+  showToast('↩️ ยกเลิกสถานะทบทวนแล้ว', 2000);
 }
 
 async function clearAllRediscoverySnoozes() {
   const keys = Object.keys(doneMap).filter(k => k.startsWith('redisc:'));
   if (!keys.length) return;
   const ok = await openConfirmDialog({
-    title: 'นำโน้ตที่ซ่อนกลับมาทั้งหมด',
+    title: 'ล้างสถานะทบทวนแล้วทั้งหมด',
     message: `ต้องการล้างสถานะ "ทบทวนแล้ว" ของโน้ต ${keys.length} รายการ เพื่อให้นำกลับมาสุ่มใน Daily Rediscovery หรือไม่?`,
     confirmLabel: 'ล้างทั้งหมด',
     danger: false

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=9.24.3">
+<link rel="stylesheet" href="styles.css?v=9.24.4">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -371,9 +371,6 @@
               <h2 class="card-title">📊 ประวัติภาระงานคลินิกรายวัน (Brief Log)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="clinic-count" aria-live="polite">0 รายการ</span>
-                <button type="button" class="btn-sm primary" onclick="openEditClinicDialog()" title="เพิ่มบันทึกคลินิกวันใหม่">＋ เพิ่มวัน</button>
-                <button type="button" class="btn-sm" onclick="exportClinicCsv()" title="ส่งออก CSV สำหรับ Excel">📊 CSV</button>
-                <button type="button" class="btn-sm" onclick="printClinicReport()" title="พิมพ์หรือบันทึก PDF">🖨️ พิมพ์</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="clinic-filter-btn" aria-expanded="false" aria-controls="clinic-filter-drawer" onclick="toggleFilterDrawer('clinic')">🔍 กรอง/เรียง</button>
               </div>
             </div>
@@ -597,7 +594,7 @@
                 <div class="card-sub" id="note-redisc-sub">สุ่มจากคลังโน้ตเพื่อกลับมาทบทวนประจำวัน</div>
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                <button type="button" class="btn-sm is-hidden" id="note-redisc-reset-btn" onclick="clearAllRediscoverySnoozes()" title="นำโน้ตที่ซ่อนไว้กลับมาสุ่มใหม่">↺ ที่ซ่อน (<span id="note-redisc-snoozed-cnt">0</span>)</button>
+                <button type="button" class="btn-sm is-hidden" id="note-redisc-reset-btn" onclick="clearAllRediscoverySnoozes()" title="นำโน้ตที่ทบทวนแล้วกลับมาสุ่มใหม่">↺ ทบทวนแล้ว (<span id="note-redisc-snoozed-cnt">0</span>)</button>
                 <button type="button" class="btn-sm" onclick="shuffleDailyNotes()">🎲 สุ่มใหม่</button>
               </div>
             </div>
@@ -649,7 +646,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.24.3 • Private Workspace</span>
+        <span>Second Brain v9.24.4 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -968,8 +965,8 @@
   <div class="ap-list" id="select-popup-list" role="listbox"></div>
 </dialog>
 
-<script src="js/core.js?v=9.24.3"></script>
-<script src="js/auth-edit.js?v=9.24.3"></script>
-<script src="js/views.js?v=9.24.3"></script>
+<script src="js/core.js?v=9.24.4"></script>
+<script src="js/auth-edit.js?v=9.24.4"></script>
+<script src="js/views.js?v=9.24.4"></script>
 </body>
 </html>

@@ -1945,15 +1945,14 @@ function renderClinicList() {
     ]);
     document.getElementById('clinic-tbody').innerHTML = slice.map(r => {
       const am = num(r.am_volume ?? r.am_vol), pm = num(r.pm_volume ?? r.pm_vol), ot = num(r.ot_volume ?? r.ot_vol);
-      const docBtn = renderDocLink(r.doc_url, '📄');
-      return `<tr data-row-key="clinic:${esc(r.date)}">
+      return `<tr class="is-clickable" data-row-key="clinic:${esc(r.date)}" data-card-detail-type="clinic" data-card-detail-key="${esc(r.date)}">
         <td style="white-space:nowrap;font-weight:700;">${esc(r.date)}</td>
         <td>${esc(r.am_work)}</td><td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${am}</button></td>
         <td>${esc(r.pm_work)}</td><td><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${pm}</button></td>
         <td>${esc(r.overtime || 'ไม่มี')}${ot ? ` (${ot})` : ''}</td>
         <td><span class="vol-badge total">${am + pm + ot}</span></td>
         <td style="max-width:300px;">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</td>
-        <td><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}" title="แก้ไขรายการนี้">✏️</button><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}" title="ดูเต็ม &amp; ถาม Gemini">👁️</button>${r.link_proj ? renderProjTags(r.link_proj) : ''}${docBtn}</div></td>
+        <td>${r.link_proj ? renderProjTags(r.link_proj) : '<span style="color:var(--muted);">-</span>'}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</td></tr>';
   } else {
@@ -1961,16 +1960,15 @@ function renderClinicList() {
       const am = num(r.am_volume ?? r.am_vol), pm = num(r.pm_volume ?? r.pm_vol), ot = num(r.ot_volume ?? r.ot_vol);
       const isHW = String(r.home_ward).toUpperCase() === 'Y';
       const isPal = String(r.palliative).toUpperCase() === 'Y';
-      const docBtn = renderDocLink(r.doc_url, '📄 เปิดบันทึก');
       const projHtml = renderProjTags(r.link_proj);
-      return `<div class="m-card" data-row-key="clinic:${esc(r.date)}">
+      return `<div class="m-card is-clickable" role="button" tabindex="0" data-row-key="clinic:${esc(r.date)}" data-card-detail-type="clinic" data-card-detail-key="${esc(r.date)}">
         <div class="m-card-top"><div class="m-card-title">📅 ${esc(r.date)}</div><span class="vol-badge total">${am + pm + ot} ราย</span></div>
         <div class="m-row"><span>🌅 ${esc(r.am_work || '-')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="am_volume" title="แก้ไขยอดเช้า">${am}</button></div>
         <div class="m-row"><span>🌇 ${esc(r.pm_work || '-')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="pm_volume" title="แก้ไขยอดบ่าย">${pm}</button></div>
         ${ot || (r.overtime && r.overtime !== 'ไม่มี' && r.overtime !== '-') ? `<div class="m-row"><span>🌙 ${esc(r.overtime || 'OT')}</span><button type="button" class="vol-badge is-editable" data-edit-type="clinic" data-edit-key="${esc(r.date)}" data-edit-focus="ot_volume" title="แก้ไขยอด OT">${ot}</button></div>` : ''}
         ${isHW || isPal ? `<div class="m-meta">${isHW ? '<span class="tag tag-green">🏠 Home Ward</span> ' : ''}${isPal ? '<span class="tag tag-blue">🕊️ Palliative</span>' : ''}</div>` : ''}
         <div class="m-meta">${esc([r.issue, r.action].filter(Boolean).join(' • '))}</div>
-        <div class="m-actions"><button type="button" class="btn-sm" data-edit-type="clinic" data-edit-key="${esc(r.date)}">✏️ แก้ไข</button><button type="button" class="btn-sm" data-detail-type="clinic" data-detail-key="${esc(r.date)}">👁️ ดูเต็ม</button>${projHtml}${docBtn}</div>
+        ${projHtml ? `<div class="m-actions">${projHtml}</div>` : ''}
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบข้อมูล</div>';
   }
@@ -2197,7 +2195,7 @@ function renderSystemList() {
           <div class="kanban-card-meta">Due: ${esc(p.due || '-')}${renderCountdown(p)}</div>
           ${hasBlk ? `<div class="kanban-card-meta danger-text">⚠️ ${esc(p.blocker)}</div>` : ''}
           ${p.next_action && p.next_action !== '-' ? `<div class="kanban-card-meta">➡️ ${esc(p.next_action)}</div>` : ''}
-          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}<div style="display:flex;gap:4px;align-items:center;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}" title="แก้ไขโครงการ">✏️</button>${docBtn}</div></div>
+          <div class="kanban-card-foot">${renderBlBtn(p) || '<span></span>'}${docBtn ? `<div style="display:flex;gap:4px;align-items:center;">${docBtn}</div>` : ''}</div>
         </div>`;
       }).join('') || `<div style="font-size:0.74rem;color:var(--muted);text-align:center;padding:12px 4px;">ไม่มีโครงการ</div>`;
       return `<div class="kanban-col">
@@ -2216,7 +2214,7 @@ function renderSystemList() {
     renderSortableThead('system', [
       { key: '', label: '⭐' }, { key: 'proj_id', label: 'ID' }, { key: 'name', label: 'ชื่อโครงการ' }, { key: 'domain', label: 'Domain' },
       { key: 'phase', label: 'Phase' }, { key: 'stakeholder', label: 'ผู้เกี่ยวข้อง' }, { key: '', label: 'Blocker' },
-      { key: '', label: 'Next Action' }, { key: 'due', label: 'Due / Impact' }, { key: '', label: 'จัดการ / เอกสาร' }
+      { key: '', label: 'Next Action' }, { key: 'due', label: 'Due / Impact' }, { key: '', label: 'เชื่อมโยง / เอกสาร' }
     ]);
     document.getElementById('system-tbody').innerHTML = filtered.map(p => {
       const hasBlk = !isEmptyPlaceholder(p.blocker);
@@ -2234,7 +2232,7 @@ function renderSystemList() {
         <td class="${hasBlk ? 'danger-text' : ''}">${esc(hasBlk ? p.blocker : '-')}</td>
         <td>${esc(p.next_action)}</td>
         <td style="white-space:nowrap;">${esc(p.due || '-')}${renderCountdown(p)}<br><span class="tag ${/high/i.test(p.impact) ? 'tag-green' : 'tag-gray'}">${esc(p.impact)}</span></td>
-        <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button>${blBtn}${docBtn}</div></td>
+        <td>${(blBtn || docBtn) ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">${blBtn}${docBtn}</div>` : '<span style="color:var(--muted);">-</span>'}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</td></tr>';
   } else {
@@ -2250,7 +2248,7 @@ function renderSystemList() {
         ${p.stakeholder && p.stakeholder !== '-' ? `<div class="m-meta"><b>👥 ผู้เกี่ยวข้อง:</b> ${esc(p.stakeholder)}</div>` : ''}
         ${hasBlk ? `<div class="m-meta danger-text"><b>⚠️ Blocker:</b> ${esc(p.blocker)}</div>` : ''}
         <div class="m-meta"><b>➡️ Next:</b> ${esc(p.next_action)}</div>
-        <div class="m-actions"><button type="button" class="btn-sm" data-edit-type="system" data-edit-key="${esc(p.proj_id)}">✏️ แก้ไข</button>${blBtn}${docBtn}</div>
+        ${(blBtn || docBtn) ? `<div class="m-actions">${blBtn}${docBtn}</div>` : ''}
       </div>`;
     }).join('') || '<div class="m-card" style="text-align:center;color:var(--muted);">ไม่พบโครงการ</div>';
   }
@@ -3165,20 +3163,24 @@ function renderNoteRediscovery() {
     const pKey = n.pinKey || getPinKey('note', n);
     const rKey = getRediscDoneKey(pKey);
     const snoozedAt = Number(doneMap[rKey] || 0);
-    const snoozed = snoozedAt > 0 && (nowMs - snoozedAt) < REDISC_SNOOZE_MS;
-    const entry = { n, bucket, score: Math.pow(u, 1 / weight), snoozed, snoozedAt };
-    if (isNotion) (snoozed ? snoozedNotion : activeNotion).push(entry);
-    else (snoozed ? snoozedDrive : activeDrive).push(entry);
+    const isSnoozed = snoozedAt > 0 && (nowMs - snoozedAt) < REDISC_SNOOZE_MS;
+    const reviewedToday = isSnoozed && getBangkokIsoFromTs(snoozedAt) === todayIso;
+    const snoozedPriorDay = isSnoozed && !reviewedToday;
+    const entry = { n, bucket, score: Math.pow(u, 1 / weight), snoozed: isSnoozed, reviewedToday, snoozedPriorDay, snoozedAt };
+    if (isNotion) (snoozedPriorDay ? snoozedNotion : activeNotion).push(entry);
+    else (snoozedPriorDay ? snoozedDrive : activeDrive).push(entry);
   });
 
-  const snoozedCount = snoozedNotion.length + snoozedDrive.length;
+  const reviewedCount = activeNotion.reduce((c, e) => c + (e.snoozed ? 1 : 0), 0)
+    + activeDrive.reduce((c, e) => c + (e.snoozed ? 1 : 0), 0)
+    + snoozedNotion.length + snoozedDrive.length;
   const resetBtn = document.getElementById('note-redisc-reset-btn');
   const snoozedCntEl = document.getElementById('note-redisc-snoozed-cnt');
-  if (snoozedCntEl) snoozedCntEl.textContent = String(snoozedCount);
-  if (resetBtn) resetBtn.classList.toggle('is-hidden', snoozedCount === 0);
+  if (snoozedCntEl) snoozedCntEl.textContent = String(reviewedCount);
+  if (resetBtn) resetBtn.classList.toggle('is-hidden', reviewedCount === 0);
 
-  if (sub && snoozedCount > 0) {
-    sub.textContent += ` • ซ่อนแล้ว ${snoozedCount}`;
+  if (sub && reviewedCount > 0) {
+    sub.textContent += ` • ทบทวนแล้ว ${reviewedCount}`;
   }
 
   activeNotion.sort((a, b) => b.score - a.score);
@@ -3234,13 +3236,14 @@ function renderNoteRediscovery() {
     const isNotion = n._src === 'notion';
     const pKey = n.pinKey || getPinKey('note', n);
     const pinned = isPinned(pKey);
-    const openUrl = safeUrl(n.url);
     const srcBadge = isNotion
       ? `<span class="tag tag-notion">📓 Notion</span>`
       : `<span class="tag tag-drive">📂 Drive</span>`;
     const destLabel = n.links_to || (isNotion ? (n.collection || n.category || '') : '');
     const catLabel = isNotion ? (n.collection === 'Medical knowledge' ? (n.category || 'Medical') : (n.collection || n.category || '')) : '';
-    return `<div class="redisc-card${openUrl ? ' is-openable' : ''}${isNotion ? ' is-notion' : ''}${snoozed ? ' is-snoozed' : ''}"${openUrl ? ` data-note-open="${esc(openUrl)}" role="link" tabindex="0" title="แตะเพื่อเปิดไฟล์หลัก"` : ''}>
+    const summaryText = String(n.subtitle || n.topic || '').trim();
+    const hasSummary = Boolean(summaryText && summaryText !== '-');
+    return `<div class="redisc-card is-openable${isNotion ? ' is-notion' : ''}${snoozed ? ' is-reviewed' : ''}" data-card-detail-type="note" data-card-detail-key="${esc(pKey)}" role="button" tabindex="0" title="แตะเพื่อดูรายละเอียด / เพิ่มคำอธิบายย่อ">
       <div class="redisc-top">
         <div style="display:flex;gap:4px;align-items:center;min-width:0;flex-wrap:wrap;">
           ${srcBadge}
@@ -3248,12 +3251,12 @@ function renderNoteRediscovery() {
           ${snoozed ? `<span class="tag tag-green">✓ ทบทวนแล้ว</span>` : ''}
         </div>
         <div class="redisc-top-acts">
-          <button type="button" class="redisc-done-btn" data-redisc-snooze="${esc(pKey)}" data-redisc-label="${esc(n.title || '')}" title="ทบทวนแล้ว (ซ่อน 30 วัน)" aria-label="ทำเครื่องหมายทบทวนแล้ว ซ่อน 30 วัน">✓</button>
+          <button type="button" class="redisc-done-btn" data-redisc-snooze="${esc(pKey)}" data-redisc-label="${esc(n.title || '')}" aria-pressed="${snoozed ? 'true' : 'false'}" title="${snoozed ? 'ยกเลิกสถานะทบทวนแล้ว' : 'ทำเครื่องหมายทบทวนแล้ว (เปลี่ยนชุดใหม่พรุ่งนี้)'}" aria-label="${snoozed ? 'ยกเลิกสถานะทบทวนแล้ว' : 'ทำเครื่องหมายทบทวนแล้ว เปลี่ยนชุดใหม่พรุ่งนี้'}">✓</button>
           <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
         </div>
       </div>
       <div class="redisc-title">${esc(n.title || 'Note')}</div>
-      <div class="redisc-topic">${esc(n.subtitle || n.topic || '-')}</div>
+      ${hasSummary ? `<div class="redisc-topic">${esc(summaryText)}</div>` : `<div class="redisc-topic is-empty">แตะเพื่อเพิ่มคำอธิบายย่อ...</div>`}
       ${destLabel ? `<div class="redisc-foot"><span class="note-dest-path">${esc(destLabel)}</span></div>` : ''}
     </div>`;
   }).join('');
@@ -3420,7 +3423,7 @@ function renderNoteList() {
       const rawSub = String(isNotion ? n.subtitle : n.topic || '').trim();
       const summaryText = (rawSub && rawSub !== '-' && rawSub !== n.title) ? rawSub : '';
       const destText = String(n.links_to || (isNotion ? (n.category || n.collection) : '') || '').trim();
-      return `<tr data-row-key="${esc(pKey)}"${openUrl ? ` data-note-open="${esc(openUrl)}"` : ''} class="${openUrl ? 'is-clickable' : ''}${pinned ? ' is-pinned' : ''}">
+      return `<tr data-row-key="${esc(pKey)}" data-card-detail-type="note" data-card-detail-key="${esc(pKey)}" class="is-clickable${pinned ? ' is-pinned' : ''}">
         <td style="text-align:center;"><button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button></td>
         <td style="max-width:420px;overflow-wrap:anywhere;"><div>${titleHtml}</div>${summaryText ? `<div class="note-row-sub">${esc(summaryText)}</div>` : ''}</td>
         <td style="max-width:260px;"><div class="note-dest-line"><span class="tag ${isNotion ? 'tag-notion' : 'tag-drive'}">${isNotion ? '📓 Notion' : '📂 Drive'}</span>${destText ? `<span class="note-dest-path">${esc(destText)}</span>` : ''}</div></td>
@@ -3431,11 +3434,10 @@ function renderNoteList() {
       const isNotion = n._src === 'notion';
       const pKey = n.pinKey || getPinKey('note', n);
       const pinned = isPinned(pKey);
-      const openUrl = safeUrl(n.url);
       const rawSub = String(isNotion ? n.subtitle : n.topic || '').trim();
       const summaryText = (rawSub && rawSub !== '-' && rawSub !== n.title) ? rawSub : '';
       const destText = String(n.links_to || (isNotion ? (n.category || n.collection) : '') || '').trim();
-      return `<div class="m-card note-card${openUrl ? ' is-openable' : ''}${isNotion ? ' is-notion' : ''}${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}"${openUrl ? ` data-note-open="${esc(openUrl)}" role="link" tabindex="0" title="แตะเพื่อเปิดไฟล์หลัก"` : ''}>
+      return `<div class="m-card note-card is-openable${isNotion ? ' is-notion' : ''}${pinned ? ' is-pinned' : ''}" data-row-key="${esc(pKey)}" data-card-detail-type="note" data-card-detail-key="${esc(pKey)}" role="button" tabindex="0" title="แตะเพื่อดูรายละเอียด / เพิ่มคำอธิบายย่อ">
         <div class="m-card-top">
           <div class="m-card-title note-wrap">${esc(n.title)}</div>
           <button type="button" class="pin-btn" data-pin-key="${esc(pKey)}" data-pin-label="${esc(n.title || '')}" aria-pressed="${pinned ? 'true' : 'false'}" aria-label="${pinned ? 'ถอนหมุด' : 'ปักหมุดโน้ต'}">${pinned ? '★' : '☆'}</button>
@@ -4002,7 +4004,7 @@ function initDelegation() {
     const rediscSnoozeBtn = e.target.closest('[data-redisc-snooze]');
     if (rediscSnoozeBtn) {
       e.stopPropagation();
-      snoozeRediscoveryNote(rediscSnoozeBtn.getAttribute('data-redisc-snooze') || '', rediscSnoozeBtn.getAttribute('data-redisc-label') || '');
+      toggleRediscoveryReview(rediscSnoozeBtn.getAttribute('data-redisc-snooze') || '', rediscSnoozeBtn.getAttribute('data-redisc-label') || '');
       return;
     }
     const doneBtn = e.target.closest('[data-done-key]');
@@ -4214,6 +4216,7 @@ async function syncData(silent) {
   const prevUpdated = DB?.metadata?.last_updated || '';
   const prevSource = lastSyncSource;
   const startSeq = marksMutSeq;
+  const startSumSeq = noteSummariesMutSeq;
   try {
     const req = {
       action: 'get_data',
@@ -4221,6 +4224,7 @@ async function syncData(silent) {
       known_notion_updated: lastSyncSource === 'live' ? (NOTION_INDEX?.generated_at || '') : ''
     };
     if (marksDirty) req.marks = buildMarksPayload();
+    if (noteSummariesDirty) req.note_summaries = noteSummariesMap;
     const resp = await postToCaptureEndpoint(req);
     if (resp.marks) {
       applyMergedCloudMarks(resp.marks);
@@ -4229,6 +4233,13 @@ async function syncData(silent) {
         saveLocalMarks();
       }
       _lastMarksPullAt = Date.now();
+    }
+    if (resp.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
+      applyMergedCloudNoteSummaries(resp.note_summaries);
+      if (noteSummariesDirty && noteSummariesMutSeq === startSumSeq) {
+        noteSummariesDirty = false;
+        saveLocalNoteSummaries();
+      }
     }
     let notionChanged = false;
     if (resp.notion_index && typeof resp.notion_index === 'object') {
@@ -4680,6 +4691,15 @@ function initHistoryNavigation() {
       if (_appUnlocked) {
         updateTabCounts();
         TAB_ORDER.forEach(t => dirtyTabs.add(t));
+        ensureTabRendered(activeTab);
+      }
+    }
+    if (e.key === SB_NOTE_SUMMARIES_KEY || e.key === SB_NOTE_SUMMARIES_DIRTY_KEY) {
+      loadLocalNoteSummaries();
+      projectBacklinksCache = null;
+      if (_appUnlocked) {
+        dirtyTabs.add('note');
+        dirtyTabs.add('today');
         ensureTabRendered(activeTab);
       }
     }

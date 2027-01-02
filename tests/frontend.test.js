@@ -468,10 +468,10 @@ test('Notes unified filters & shifted Drive PDF repair: source, destination, res
   html = getEl('note-tbody').innerHTML;
   assert.ok(html.includes('Neonatal Resuscitation Check List.pdf') && !html.includes('FAMMED Core Note'));
 
-  // Mobile card renders 3 clean fields + data-note-open, no open button
+  // Mobile card renders 3 clean fields + data-card-detail-type="note", no open button
   vm.runInContext(`document.body.classList.add('mode-mobile'); renderNoteList();`, sandbox);
   const mobHtml = getEl('note-mobile').innerHTML;
-  assert.ok(mobHtml.includes('data-note-open="https://drive.google.com/file/d/nrp123/view"'));
+  assert.ok(mobHtml.includes('data-card-detail-type="note"'));
   assert.ok(mobHtml.includes('Neonatal Resuscitation Check List.pdf'));
   assert.ok(mobHtml.includes('Neonatal resuscitation performance checklist (NRP 2025)'));
   assert.ok(mobHtml.includes('04_Inbox-Notes/Revised Knowledge/GP knowledge/Advice &amp; Procedure'));
@@ -509,7 +509,7 @@ test('renderNoteRediscovery: picks 2 Notion + 1 Drive deterministically, shuffle
   const driveMatches = first.match(/tag-drive/g) || [];
   assert.strictEqual(notionMatches.length, 2, 'must show 2 Notion cards');
   assert.strictEqual(driveMatches.length, 1, 'must show 1 Drive card');
-  assert.ok(first.includes('data-note-open="https://www.notion.so/'));
+  assert.ok(first.includes('data-card-detail-type="note" data-card-detail-key="note:notion:'));
 
   // Deterministic on repeat call
   vm.runInContext('renderNoteRediscovery();', sandbox);
@@ -704,27 +704,45 @@ test('Daily Rediscovery 30-day snooze: filters active pool, keeps 2+1 balance, b
     });
   `, sandbox);
 
-  // Active snooze vs expired (>30 days)
+  // Same-day review keeps card visible in-place, dimmed with is-reviewed + active green check button
   sandbox.snoozeRediscoveryNote('note:notion:n1', 'Notion 1');
   assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now), true);
   assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now + 31 * dayMs), false);
   assert.strictEqual(getEl('note-redisc-snoozed-cnt').textContent, '1');
   assert.strictEqual(getEl('note-redisc-reset-btn').classList.contains('is-hidden'), false);
-  assert.ok(getEl('note-redisc-sub').textContent.includes('ซ่อนแล้ว 1'));
+  assert.ok(getEl('note-redisc-sub').textContent.includes('ทบทวนแล้ว 1'));
 
-  const html1 = getEl('note-rediscovery-body').innerHTML;
-  assert.ok(!html1.includes('Notion 1'), 'snoozed card must be hidden while active pool has enough cards');
-  assert.strictEqual((html1.match(/tag-notion/g) || []).length, 2);
-  assert.strictEqual((html1.match(/tag-drive/g) || []).length, 1);
+  const htmlSameDay = getEl('note-rediscovery-body').innerHTML;
+  assert.ok(htmlSameDay.includes('is-reviewed'), 'same-day reviewed card must stay dimmed with is-reviewed');
+  assert.ok(htmlSameDay.includes('aria-pressed="true"'), 'reviewed card check button must show aria-pressed="true"');
+  assert.ok(htmlSameDay.includes('✓ ทบทวนแล้ว'), 'reviewed card must display reviewed badge');
+  assert.strictEqual((htmlSameDay.match(/tag-notion/g) || []).length, 2);
+  assert.strictEqual((htmlSameDay.match(/tag-drive/g) || []).length, 1);
 
-  // Snooze ALL remaining cards → oldest-first backfill ensures 3 cards still appear with badge
+  // Toggle same-day review back off via toggleRediscoveryReview
+  sandbox.toggleRediscoveryReview('note:notion:n1', 'Notion 1');
+  assert.strictEqual(sandbox.isNoteSnoozed('note:notion:n1', now), false);
+  assert.ok(vm.runInContext(`doneDelMap['redisc:note:notion:n1'] > 0`, sandbox));
+
+  // Prior-day review (>1 Bangkok day ago) excludes card from active pool while preserving 2+1 balance
+  vm.runInContext(`
+    doneMap = { 'redisc:note:notion:n1': ${now - 2 * dayMs} };
+    doneDelMap = {};
+    renderNoteRediscovery();
+  `, sandbox);
+  const htmlPriorDay = getEl('note-rediscovery-body').innerHTML;
+  assert.ok(!htmlPriorDay.includes('Notion 1'), 'prior-day reviewed card must be excluded while active pool has enough cards');
+  assert.strictEqual((htmlPriorDay.match(/tag-notion/g) || []).length, 2);
+  assert.strictEqual((htmlPriorDay.match(/tag-drive/g) || []).length, 1);
+
+  // Snooze ALL remaining cards on prior days → oldest-first backfill ensures 3 cards still appear with badge
   vm.runInContext(`
     doneMap = {
       'redisc:note:notion:n1': ${now - 10 * dayMs},
       'redisc:note:notion:n2': ${now - 5 * dayMs},
       'redisc:note:notion:n3': ${now - 2 * dayMs},
       'redisc:note:Drive A|2026-12-01': ${now - 8 * dayMs},
-      'redisc:note:Drive B|2026-12-02': ${now - 1 * dayMs}
+      'redisc:note:Drive B|2026-12-02': ${now - 3 * dayMs}
     };
     renderNoteRediscovery();
   `, sandbox);
@@ -1169,6 +1187,109 @@ test('v9.24.3 UI polish: no 3x3 edit buttons, single-item 3x3 edit, clean System
   assert.strictEqual(vm.runInContext('document.documentElement.classList.contains("kb-open")', sandbox), false);
   assert.strictEqual(vm.runInContext('document.documentElement.style["--kb-inset"]', sandbox), '0px');
   void cssVars;
+});
+
+test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplicate Notion tag, inline edit & v6.7.0 fallback', async () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const briefCardStart = indexHtml.indexOf('id="clinic-log-card"');
+  const briefCardSlice = indexHtml.slice(briefCardStart, indexHtml.indexOf('id="clinic-filter-drawer"'));
+  assert.ok(!briefCardSlice.includes('openEditClinicDialog()'), 'Brief Log header must not contain add button');
+  assert.ok(!briefCardSlice.includes('exportClinicCsv()'), 'Brief Log header must not contain CSV button');
+  assert.ok(!briefCardSlice.includes('printClinicReport()'), 'Brief Log header must not contain Print button');
+  assert.ok(briefCardSlice.includes('id="clinic-filter-btn"'), 'Brief Log header must keep filter button');
+  assert.ok(indexHtml.includes('Second Brain v9.24.4'), 'footer must show v9.24.4');
+
+  const { sandbox, getEl, localStorage } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      brief_log: [
+        { date: '2027-01-02', am_work: 'OPD', am_volume: '18', pm_work: 'PCU', pm_volume: '10', overtime: 'ไม่มี', ot_volume: '0', issue: 'Long wait', action: 'Added flow', link_proj: 'HA-001', doc_url: 'https://docs.google.com/document/d/c1' }
+      ],
+      project_board: [
+        { proj_id: 'HA-001', name: 'SAR PCT', domain: 'quality', phase: 'in-progress', impact: 'high', due: '2027-02-01', stakeholder: 'Team A', blocker: '-', next_action: 'Draft II-8', doc_url: 'https://docs.google.com/document/d/p1' }
+      ],
+      note_inbox: [
+        { captured: '2026-12-20', source_file: 'NRP.pdf', origin: 'lecture', topic: 'Existing Drive summary', processed: 'Y', links_to: 'PED', doc_url: 'https://drive.google.com/file/d/nrp/view' }
+      ]
+    });
+    NOTION_INDEX = normalizeNotionIndex({
+      generated_at: '2027-01-01T08:00:00.000Z',
+      items: [
+        { id: 'med-bare', title: 'Hypertension Note', collection: 'Medical knowledge', category: 'MED', tags: ['MED'], notion_url: 'https://www.notion.so/htn', last_edited_time: '2026-12-28T00:00:00Z' }
+      ]
+    });
+    noteSummariesMap = {};
+    noteSummariesDirty = false;
+  `, sandbox);
+
+  // Brief Log mobile & desktop rows tap-to-detail without edit/view/doc buttons
+  vm.runInContext(`document.body.classList.add('mode-mobile'); renderClinicList();`, sandbox);
+  const clinicMob = getEl('clinic-mobile').innerHTML;
+  assert.ok(clinicMob.includes('data-card-detail-type="clinic" data-card-detail-key="2027-01-02"'));
+  assert.ok(clinicMob.includes('proj-jump-btn'), 'must keep link_proj jump tag');
+  assert.ok(clinicMob.includes('vol-badge is-editable'), 'must keep volume stepper badge');
+  assert.ok(!clinicMob.includes('✏️ แก้ไข') && !clinicMob.includes('👁️ ดูเต็ม') && !clinicMob.includes('📄 เปิดบันทึก'));
+
+  vm.runInContext(`document.body.classList.remove('mode-mobile'); renderClinicList();`, sandbox);
+  const clinicTbl = getEl('clinic-tbody').innerHTML;
+  assert.ok(clinicTbl.includes('data-card-detail-type="clinic" data-card-detail-key="2027-01-02"'));
+  assert.ok(!clinicTbl.includes('title="แก้ไขรายการนี้"') && !clinicTbl.includes('data-detail-type="clinic"') && !clinicTbl.includes('📄'));
+
+  // System Board mobile, kanban, and desktop remove data-edit-type="system" while keeping backlinks & doc links
+  vm.runInContext(`systemViewMode = 'list'; document.body.classList.add('mode-mobile'); renderSystemList();`, sandbox);
+  const sysMob = getEl('system-mobile').innerHTML;
+  assert.ok(!sysMob.includes('data-edit-type="system"'));
+  assert.ok(sysMob.includes('backlink-btn') && sysMob.includes('📄 เปิดเอกสาร'));
+
+  vm.runInContext(`document.body.classList.remove('mode-mobile'); renderSystemList();`, sandbox);
+  const sysTbl = getEl('system-tbody').innerHTML;
+  assert.ok(!sysTbl.includes('data-edit-type="system"'));
+  assert.ok(sysTbl.includes('backlink-btn') && sysTbl.includes('📄 เปิด'));
+
+  vm.runInContext(`systemViewMode = 'kanban'; renderSystemList();`, sandbox);
+  const sysKanban = getEl('system-kanban').innerHTML;
+  assert.ok(!sysKanban.includes('data-edit-type="system"'));
+  assert.ok(sysKanban.includes('backlink-btn') && sysKanban.includes('📄'));
+
+  // Notion item with only bare category tag does NOT duplicate 'MED' as summary
+  const bareNote = JSON.parse(JSON.stringify(sandbox.getUnifiedNotes().find(n => n.id === 'med-bare')));
+  assert.strictEqual(bareNote.subtitle, '');
+  assert.strictEqual(bareNote.topic, '');
+
+  // Opening Note detail shows placeholder, promotes doc link to primary, and allows inline edit
+  sandbox.openDetailDialog('note', 'note:notion:med-bare');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-edit-btn').textContent, '✏️ เพิ่มคำอธิบาย');
+  assert.strictEqual(getEl('detail-doc-link').classList.contains('primary'), true);
+  assert.strictEqual(getEl('detail-doc-link').textContent, '📓 เปิดใน Notion');
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('det-note-placeholder'));
+
+  // Inline save with legacy v6.7.0 server error falls back gracefully while saving locally
+  sandbox.editCurrentDetailItem();
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-note-summary"'));
+  getEl('det-note-summary').value = 'Target BP < 130/80 in high-risk CKD';
+  vm.runInContext(`
+    captureCfg = { url: 'https://script.google.com/macros/s/test/exec', token: 'tok' };
+    navigator.onLine = true;
+    globalThis._origPost = postToCaptureEndpoint;
+    postToCaptureEndpoint = async () => { throw new Error('ไม่รู้จัก action: save_note_summary'); };
+  `, sandbox);
+  await sandbox.submitDetailInlineEdit();
+  assert.strictEqual(getEl('detail-dialog').open, false);
+  assert.ok(getEl('toast').textContent.includes('Code.gs v6.8.0'));
+  assert.strictEqual(sandbox.getNoteSummary('note:notion:med-bare'), 'Target BP < 130/80 in high-risk CKD');
+  assert.strictEqual(JSON.parse(localStorage.getItem('sb_note_summaries_v1'))['note:notion:med-bare'].text, 'Target BP < 130/80 in high-risk CKD');
+
+  // getUnifiedNotes reflects custom summary and includes it in _q search index
+  const updatedNote = JSON.parse(JSON.stringify(sandbox.getUnifiedNotes().find(n => n.id === 'med-bare')));
+  assert.strictEqual(updatedNote.subtitle, 'Target BP < 130/80 in high-risk CKD');
+  assert.ok(updatedNote._q.includes('ckd'));
+  assert.strictEqual(vm.runInContext('noteSummariesDirty', sandbox), true);
+
+  // Re-opening shows edit label & custom summary
+  sandbox.openDetailDialog('note', 'note:notion:med-bare');
+  assert.strictEqual(getEl('detail-edit-btn').textContent, '✏️ แก้คำอธิบาย');
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('Target BP &lt; 130/80 in high-risk CKD'));
 });
 
 (async () => {

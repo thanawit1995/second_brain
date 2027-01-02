@@ -577,12 +577,12 @@ test('full sync: 1 Docs call per document, merged + validated payload pushed', (
   assert.deepStrictEqual(out.w42_living_schedule, out.weekly_living_schedule, 'legacy alias kept');
   assert.strictEqual(Object.keys(out).indexOf('weekly_living_schedule') < Object.keys(out).indexOf('w42_living_schedule'), true);
 
-  assert.strictEqual(out.metadata.schema_version, '6.7-Private-PWA');
+  assert.strictEqual(out.metadata.schema_version, '6.8-Private-PWA');
   assert.strictEqual(out.metadata.sync.status, 'ok');
   assert.strictEqual(out.metadata.sync.source.weekly_doc, '2026-12-11_SYS_Weekly-Work-W50');
   assert.strictEqual(out.metadata.sync.counts.brief_log, 6);
 
-  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.7.0|'));
+  assert.ok(env.store.LAST_SYNCED_SIGNATURE.startsWith('6.8.0|'));
   assert.strictEqual(JSON.parse(env.store.LAST_SYNC_STATUS).status, 'ok');
 });
 
@@ -1122,7 +1122,7 @@ test('v6.1.3: pushPayloadToGitHub_ outputs minified JSON (no pretty-print indent
   assert.strictEqual(status.status, 'ok');
   const rawJson = Buffer.from(env.calls.puts[0].content, 'base64').toString('utf8');
   assert.ok(!rawJson.includes('\n  '), 'pushed JSON must be minified');
-  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.7.0');
+  assert.strictEqual(JSON.parse(rawJson).metadata.sync.code_version, '6.8.0');
 });
 
 test('v6.2.0: resolveYahooSymbolCandidates_ handles US, SET/mai, DR, ETF, HK, Crypto, Gold, and overrides', () => {
@@ -1258,7 +1258,7 @@ test('v6.2.0: doPost validates token and handles ping, capture_note, capture_cli
   // Ping
   const ping = post({ token: 'secret-123', action: 'ping' });
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.7.0');
+  assert.strictEqual(ping.version, '6.8.0');
 
   // capture_note (7 cols)
   const noteRes = post({
@@ -1446,7 +1446,7 @@ test('v6.3.0: default private_drive mode writes to Drive with 0 GitHub PUTs, add
   assert.strictEqual(env.calls.driveWrites.length, 1);
   assert.strictEqual(env.calls.driveWrites[0].mode, 'create');
   const saved1 = JSON.parse(env.calls.driveWrites[0].content);
-  assert.strictEqual(saved1.metadata.schema_version, '6.7-Private-PWA');
+  assert.strictEqual(saved1.metadata.schema_version, '6.8-Private-PWA');
   assert.ok(saved1.metadata.links && saved1.metadata.links.master_doc.includes(MASTER_ID));
   assert.ok(saved1.note_inbox.some(n => (n.doc_url || '').includes('ARCH1')), 'migrated remote history preserved');
 
@@ -1852,7 +1852,7 @@ test('v6.6.0: ping returns health status for Gmail auth and installed triggers',
     postData: { contents: JSON.stringify({ token: 'tok-hlth', action: 'ping' }) }
   }).body);
   assert.strictEqual(ping.ok, true);
-  assert.strictEqual(ping.version, '6.7.0');
+  assert.strictEqual(ping.version, '6.8.0');
   assert.ok(ping.health, 'ping must include health object');
   assert.strictEqual(ping.health.gmail_auth_ready, true);
   assert.strictEqual(ping.health.triggers.ok, true);
@@ -2068,6 +2068,76 @@ test('v6.7.0: save_notion_index stores NOTION_INDEX_LIVE.json privately, guards 
   }).body);
   assert.strictEqual(allowEmpty.ok, true);
   assert.strictEqual(allowEmpty.saved.item_count, 0);
+});
+
+test('v6.8.0: save_note_summary persists NOTE_SUMMARIES_LIVE.json privately, merges LWW (incl. clear), and serves via login/get_data', () => {
+  const env = makeEnv({
+    docs: { [MASTER_ID]: syntheticMaster(), [WEEKLY_ID]: syntheticWeekly() },
+    base: syntheticBase(),
+    weeklyFile: { id: WEEKLY_ID, name: '2026-12-11_SYS_Weekly-Work-W50', updated: '2026-12-11T08:00:00Z' },
+    props: { CAPTURE_TOKEN: 'tok-sum', SYNC_TARGET_MODE: 'private_drive' }
+  });
+  env.sandbox.runSync_({ force: true, trigger: 'seed' });
+  env.sandbox.setupOwnerLogin('docowner', 'SecretPass123!');
+  const putsBefore = env.calls.puts.length;
+
+  const post = payload => JSON.parse(env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).body);
+
+  // Initial save creates NOTE_SUMMARIES_LIVE.json without running full Master Doc sync
+  const s1 = post({
+    token: 'tok-sum',
+    action: 'save_note_summary',
+    key: 'note:notion:med-1',
+    summary: 'First draft note summary',
+    ts: 1700000100000
+  });
+  assert.strictEqual(s1.ok, true);
+  assert.strictEqual(s1.note_summaries['note:notion:med-1'].text, 'First draft note summary');
+  assert.strictEqual(env.calls.puts.length, putsBefore, 'save_note_summary must not trigger full master sync');
+  assert.ok(env.store.NOTE_SUMMARIES_FILE_ID, 'must cache NOTE_SUMMARIES_FILE_ID');
+
+  // Older timestamp must NOT overwrite newer server entry (LWW)
+  const sOlder = post({
+    token: 'tok-sum',
+    action: 'save_note_summary',
+    key: 'note:notion:med-1',
+    summary: 'Stale write',
+    ts: 1700000050000
+  });
+  assert.strictEqual(sOlder.ok, true);
+  assert.strictEqual(sOlder.note_summaries['note:notion:med-1'].text, 'First draft note summary');
+
+  // Login returns persisted note_summaries
+  const loginRes = post({ action: 'login', username: 'docowner', password: 'SecretPass123!' });
+  assert.strictEqual(loginRes.ok, true);
+  assert.strictEqual(loginRes.note_summaries['note:notion:med-1'].text, 'First draft note summary');
+
+  // get_data (even when unchanged: true) merges client note_summaries and returns merged map
+  const gMerge = post({
+    token: loginRes.session_token,
+    action: 'get_data',
+    known_updated: loginRes.last_updated,
+    note_summaries: {
+      'note:notion:med-1': { text: 'Updated via get_data', ts: 1700000200000 },
+      'note:drive:file1': { text: 'Drive PDF summary', ts: 1700000200000 }
+    }
+  });
+  assert.strictEqual(gMerge.ok, true);
+  assert.strictEqual(gMerge.unchanged, true);
+  assert.strictEqual(gMerge.note_summaries['note:notion:med-1'].text, 'Updated via get_data');
+  assert.strictEqual(gMerge.note_summaries['note:drive:file1'].text, 'Drive PDF summary');
+
+  // Clearing a description with newer empty string persists tombstone and wins over older non-empty text
+  const sClear = post({
+    token: loginRes.session_token,
+    action: 'save_note_summary',
+    key: 'note:notion:med-1',
+    summary: '',
+    ts: 1700000300000
+  });
+  assert.strictEqual(sClear.ok, true);
+  assert.strictEqual(sClear.note_summaries['note:notion:med-1'].text, '');
+  assert.strictEqual(sClear.note_summaries['note:notion:med-1'].ts, 1700000300000);
 });
 
 if (process.env.FIXTURE_DIR) {
