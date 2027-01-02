@@ -10,7 +10,7 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.24.4';
+const APP_VERSION = '9.24.5';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
@@ -440,6 +440,7 @@ function showToast(msg, durationMs = 2800, actionOpts = null) {
   if (actionOpts && actionOpts.label && typeof actionOpts.onClick === 'function') {
     t.classList.add('has-action');
     const span = document.createElement('span');
+    span.className = 'toast-msg';
     span.textContent = String(msg);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -467,18 +468,27 @@ function showToast(msg, durationMs = 2800, actionOpts = null) {
     t.classList.add('is-visible');
   }
   try {
-    if (typeof document.ariaNotify === 'function') document.ariaNotify(String(msg));
-  } catch (e) {}
-  window._toastTimer = setTimeout(() => {
-    if (window._toastSeq !== seq) return;
-    t.classList.remove('is-visible');
-    if (typeof t.hidePopover === 'function') {
-      window._toastHideTimer = setTimeout(() => {
-        if (window._toastSeq !== seq) return;
-        try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) {}
-      }, 280);
+    if (typeof document.ariaNotify === 'function') {
+      document.ariaNotify(actionOpts && actionOpts.label ? `${String(msg)} (มีปุ่มดำเนินการ)` : String(msg));
     }
-  }, durationMs);
+  } catch (e) {}
+  const scheduleDismiss = delay => {
+    window._toastTimer = setTimeout(() => {
+      if (window._toastSeq !== seq) return;
+      if (typeof t.contains === 'function' && document.activeElement && t.contains(document.activeElement)) {
+        scheduleDismiss(1200);
+        return;
+      }
+      t.classList.remove('is-visible');
+      if (typeof t.hidePopover === 'function') {
+        window._toastHideTimer = setTimeout(() => {
+          if (window._toastSeq !== seq) return;
+          try { if (t.matches(':popover-open')) t.hidePopover(); } catch (e) {}
+        }, 280);
+      }
+    }, delay);
+  };
+  scheduleDismiss(durationMs);
 }
 
 const TAB_META = {

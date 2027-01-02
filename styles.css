@@ -1769,22 +1769,27 @@
   }
   .toast {
     position: fixed;
-    inset: auto auto calc(16px + env(safe-area-inset-bottom, 0px)) 50%;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    left: 50%;
-    margin: 0;
-    border: 0;
-    transform: translate3d(-50%, 14px, 0) scale(0.96);
+    inset: auto 0 calc(16px + env(safe-area-inset-bottom, 0px)) 0;
+    margin: 0 auto;
+    width: fit-content;
+    max-width: min(calc(100vw - 24px), 440px);
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transform: translate3d(0, 14px, 0) scale(0.96);
     background: var(--toast-bg);
+    background: color-mix(in srgb, var(--toast-bg) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: var(--toast-fg);
-    padding: 9px 16px;
-    border-radius: 999px;
-    font-size: 0.8rem;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-size: 0.81rem;
     font-weight: 600;
+    line-height: 1.42;
     z-index: 10000;
-    box-shadow: 0 8px 26px rgba(0,0,0,0.32);
-    max-width: calc(100vw - 24px);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.14);
     text-align: center;
+    overflow-wrap: break-word;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1799,7 +1804,7 @@
   .toast.is-visible {
     opacity: 1;
     visibility: visible;
-    transform: translate3d(-50%, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
     transition:
       opacity 0.22s ease,
       transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
@@ -1811,36 +1816,42 @@
   .toast:is(:popover-open, .\:popover-open) {
     display: block;
     position: fixed;
-    inset: auto auto calc(16px + env(safe-area-inset-bottom, 0px)) 50%;
-    margin: 0;
+    inset: auto 0 calc(16px + env(safe-area-inset-bottom, 0px)) 0;
+    margin: 0 auto;
   }
   .toast.has-action,
   .toast.has-action:is(:popover-open, .\:popover-open) {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
+    width: min(calc(100vw - 24px), 420px);
     pointer-events: auto;
-    padding: 8px 10px 8px 16px;
+    padding: 10px 12px 10px 16px;
     border-radius: 16px;
     text-align: left;
   }
+  .toast-msg {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
   .toast-act-btn {
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.14);
     color: #fff;
-    border-radius: 999px;
-    padding: 4px 11px;
-    font-size: 0.75rem;
-    font-weight: 800;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
     font-family: inherit;
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
     transition: background 0.14s ease, transform 0.1s ease;
   }
-  .toast-act-btn:hover { background: rgba(255, 255, 255, 0.28); }
-  .toast-act-btn:active { transform: scale(0.94); }
+  .toast-act-btn:hover { background: rgba(255, 255, 255, 0.26); }
+  .toast-act-btn:active { transform: scale(0.95); }
 
   /* Native Sync Diagnostics Dialog (animated to/from top layer) */
   dialog#sync-dialog {
@@ -2229,7 +2240,7 @@
     .pill-btn, .btn-sm, .mp-link-tile, .side-btn, .tab-btn, .chip, .acc-chev, .proj-jump-btn, .sb-logo, .m-card-expandable, .card-chev, .page-dot, .page-title-chev, .wk-bar-col, .mascot-popup, .page-picker-menu, body.mode-mobile .filter-drawer { transition: none !important; }
     .pill-btn:hover, .mp-link-tile:hover, .proj-jump-btn:hover, .sb-brand:hover .sb-logo, .m-card-expandable:active, .wk-bar-col:active { transform: none !important; }
     .acc-body, .acc-body.open { transition: none !important; }
-    .toast, .toast.is-visible { transform: translateX(-50%) !important; transition-duration: 0.1s !important; }
+    .toast, .toast.is-visible { transform: none !important; transition-duration: 0.1s !important; }
     .scroll-top-btn, .scroll-top-btn.is-visible { transform: none !important; transition-duration: 0.1s !important; }
     dialog#sync-dialog, dialog#sync-dialog::backdrop, dialog#cmd-dialog, dialog#cmd-dialog::backdrop, dialog#backlink-dialog, dialog#backlink-dialog::backdrop, dialog#edit-dialog, dialog#edit-dialog::backdrop, dialog#settings-dialog, dialog#settings-dialog::backdrop, dialog#detail-dialog, dialog#detail-dialog::backdrop, dialog#confirm-dialog, dialog#confirm-dialog::backdrop, dialog#pin-dialog, dialog#pin-dialog::backdrop { transition-duration: 0.1s !important; }
   }

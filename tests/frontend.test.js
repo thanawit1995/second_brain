@@ -1197,7 +1197,11 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.ok(!briefCardSlice.includes('exportClinicCsv()'), 'Brief Log header must not contain CSV button');
   assert.ok(!briefCardSlice.includes('printClinicReport()'), 'Brief Log header must not contain Print button');
   assert.ok(briefCardSlice.includes('id="clinic-filter-btn"'), 'Brief Log header must keep filter button');
-  assert.ok(indexHtml.includes('Second Brain v9.24.4'), 'footer must show v9.24.4');
+  assert.ok(indexHtml.includes('Second Brain v9.24.5'), 'footer must show v9.24.5');
+  const cssText = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  const toastBlock = cssText.slice(cssText.indexOf('.toast {'), cssText.indexOf('/* Native Sync Diagnostics Dialog'));
+  assert.ok(!toastBlock.includes('left: 50%'), 'toast must not use left: 50% which caps shrink-to-fit width at 50vw on mobile');
+  assert.ok(toastBlock.includes('border-radius: 14px') && toastBlock.includes('border-radius: 16px'), 'toast must use clean snackbar border-radius');
 
   const { sandbox, getEl, localStorage } = loadFrontendEnv();
   vm.runInContext(`
