@@ -17,7 +17,7 @@
  *   - Pushes sanitized index to Apps Script Private Drive (`save_notion_index`).
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, createSign } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -495,8 +495,157 @@ export async function buildNotionIndex(config = {}, opts = {}) {
   };
 }
 
+export function toFirestoreValue(val) {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return { nullValue: null };
+    if (Number.isInteger(val)) return { integerValue: String(val) };
+    return { doubleValue: val };
+  }
+  if (typeof val === 'string') return { stringValue: val };
+  if (Array.isArray(val)) return { arrayValue: { values: val.map(toFirestoreValue) } };
+  if (typeof val === 'object') {
+    const fields = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || v === undefined) continue;
+      fields[k] = toFirestoreValue(v);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+export async function mintGoogleAccessToken(serviceAccount, {
+  scope = 'https://www.googleapis.com/auth/datastore',
+  fetchImpl = globalThis.fetch,
+  nowSec = Math.floor(Date.now() / 1000)
+} = {}) {
+  const sa = typeof serviceAccount === 'string' ? JSON.parse(serviceAccount) : serviceAccount;
+  if (!sa || !sa.client_email || !sa.private_key) {
+    throw new Error('Invalid FIREBASE_SERVICE_ACCOUNT_JSON (missing client_email or private_key)');
+  }
+  const tokenUri = sa.token_uri || 'https://oauth2.googleapis.com/token';
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claims = base64UrlEncode(JSON.stringify({
+    iss: sa.client_email,
+    scope,
+    aud: tokenUri,
+    iat: nowSec,
+    exp: nowSec + 3600
+  }));
+  const signingInput = `${header}.${claims}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = signer.sign(sa.private_key, 'base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const assertion = `${signingInput}.${signature}`;
+
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion
+  }).toString();
+
+  const res = await fetchImpl(tokenUri, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  if (!res.ok) {
+    throw new Error(`OAuth2 token exchange failed with HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  if (!data || !data.access_token) {
+    throw new Error('OAuth2 response missing access_token');
+  }
+  return data.access_token;
+}
+
+export async function pushNotionIndexToFirestore(payload, {
+  serviceAccountJson,
+  projectId,
+  databaseId = 'second-brain-db',
+  chunkSize = 300,
+  fetchImpl = globalThis.fetch
+} = {}) {
+  const cleanProject = String(projectId || '').trim();
+  const cleanDb = String(databaseId || 'second-brain-db').trim();
+  if (!cleanProject) throw new Error('Missing FIREBASE_PROJECT_ID');
+  if (!serviceAccountJson) throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_JSON');
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  if (!items.length) throw new Error('Refusing to overwrite Firestore notion_index with empty items');
+
+  const accessToken = await mintGoogleAccessToken(serviceAccountJson, { fetchImpl });
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cleanProject)}/databases/${encodeURIComponent(cleanDb)}/documents/notion_index`;
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    'X-Goog-User-Project': cleanProject,
+    'Content-Type': 'application/json'
+  };
+
+  let prevChunks = 0;
+  try {
+    const metaRes = await fetchImpl(`${baseUrl}/meta`, { method: 'GET', headers });
+    if (metaRes.ok) {
+      const metaJson = await metaRes.json();
+      const rawPrev = metaJson?.fields?.chunk_count?.integerValue;
+      prevChunks = rawPrev ? Number(rawPrev) : 0;
+    }
+  } catch {}
+
+  const size = Math.max(50, Number(chunkSize) || 300);
+  const chunkCount = Math.ceil(items.length / size);
+  for (let i = 0; i < chunkCount; i++) {
+    const slice = items.slice(i * size, (i + 1) * size);
+    const body = JSON.stringify({
+      fields: {
+        chunk_index: { integerValue: String(i) },
+        items: toFirestoreValue(slice)
+      }
+    });
+    const res = await fetchImpl(`${baseUrl}/chunk_${i}`, { method: 'PATCH', headers, body });
+    if (!res.ok) throw new Error(`Firestore PATCH chunk_${i} failed with HTTP ${res.status}`);
+  }
+
+  const byCol = payload?.counts?.by_collection || {};
+  const metaBody = JSON.stringify({
+    fields: {
+      generated_at: { stringValue: String(payload?.generated_at || new Date().toISOString()) },
+      items_hash: { stringValue: String(payload?.items_hash || '') },
+      total: { integerValue: String(items.length) },
+      chunk_count: { integerValue: String(chunkCount) },
+      counts: toFirestoreValue({ total: items.length, by_collection: byCol }),
+      updated_at: { stringValue: new Date().toISOString() }
+    }
+  });
+  const metaPatchRes = await fetchImpl(`${baseUrl}/meta`, { method: 'PATCH', headers, body: metaBody });
+  if (!metaPatchRes.ok) throw new Error(`Firestore PATCH meta failed with HTTP ${metaPatchRes.status}`);
+
+  let deletedChunks = 0;
+  for (let j = chunkCount; j < prevChunks; j++) {
+    const delRes = await fetchImpl(`${baseUrl}/chunk_${j}`, { method: 'DELETE', headers });
+    if (delRes.ok) deletedChunks++;
+  }
+
+  return {
+    ok: true,
+    target: 'firestore',
+    saved: {
+      item_count: items.length,
+      chunk_count: chunkCount,
+      deleted_chunks: deletedChunks,
+      generated_at: String(payload?.generated_at || '')
+    }
+  };
+}
+
 export async function pushNotionIndexToAppsScript(payload, {
   webappUrl,
+  notionSyncToken,
   captureToken,
   fetchImpl = globalThis.fetch,
   sleepImpl = defaultSleep,
@@ -504,11 +653,11 @@ export async function pushNotionIndexToAppsScript(payload, {
   timeoutMs = 30000
 } = {}) {
   const cleanUrl = String(webappUrl || '').trim();
-  const cleanToken = String(captureToken || '').trim();
+  const cleanToken = String(notionSyncToken || captureToken || '').trim();
   if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
     throw new Error('Invalid APPS_SCRIPT_WEBAPP_URL (must start with https://script.google.com/)');
   }
-  if (!cleanToken) throw new Error('Missing CAPTURE_TOKEN');
+  if (!cleanToken) throw new Error('Missing NOTION_SYNC_TOKEN (or legacy CAPTURE_TOKEN)');
 
   const bodyStr = JSON.stringify({
     action: 'save_notion_index',
@@ -603,15 +752,26 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   if (args.dryRun) {
-    console.log('Dry-run mode enabled — skipping Apps Script Private Drive push.');
+    console.log('Dry-run mode enabled — skipping push.');
+    return payload;
+  }
+
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON && process.env.FIREBASE_PROJECT_ID) {
+    const pushRes = await pushNotionIndexToFirestore(payload, {
+      serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      databaseId: process.env.FIREBASE_DATABASE_ID || 'second-brain-db'
+    });
+    console.log('Pushed directly to Firestore:', JSON.stringify(pushRes.saved));
     return payload;
   }
 
   const pushRes = await pushNotionIndexToAppsScript(payload, {
     webappUrl: process.env.APPS_SCRIPT_WEBAPP_URL || '',
+    notionSyncToken: process.env.NOTION_SYNC_TOKEN || '',
     captureToken: process.env.CAPTURE_TOKEN || ''
   });
-  console.log('Pushed to Private Google Drive:', JSON.stringify({
+  console.log('Pushed via Apps Script bridge:', JSON.stringify({
     ok: pushRes.ok,
     item_count: pushRes.saved?.item_count,
     bytes: pushRes.saved?.bytes,

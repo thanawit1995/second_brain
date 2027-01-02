@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=9.26.0">
+<link rel="stylesheet" href="styles.css?v=10.0.1">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -27,47 +27,19 @@
       <div class="auth-badge" aria-hidden="true">🔒</div>
       <div>
         <h2 id="auth-gate-title">Second Brain (Private)</h2>
-        <p id="auth-gate-sub">พื้นที่ส่วนตัว — เฉพาะเจ้าของบัญชีเท่านั้นที่เข้าถึงข้อมูลได้</p>
+        <p id="auth-gate-sub">พื้นที่ส่วนตัว — เฉพาะบัญชี Google เจ้าของเท่านั้นที่เข้าถึงข้อมูลได้</p>
       </div>
     </div>
 
     <div id="auth-status" class="auth-status" role="status" aria-live="polite"></div>
 
-    <form id="auth-login-form" class="auth-form" novalidate>
-      <div class="auth-field" id="auth-login-url-wrap">
-        <label for="auth-login-url">ลิงก์เซิร์ฟเวอร์ (Apps Script Web App URL)</label>
-        <input type="url" id="auth-login-url" name="webapp_url" autocomplete="url" spellcheck="false" autocapitalize="none" placeholder="https://script.google.com/macros/s/.../exec">
-      </div>
-      <div class="auth-field">
-        <label for="auth-user">ชื่อผู้ใช้ (Username)</label>
-        <input type="text" id="auth-user" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" required placeholder="เช่น thanawit">
-      </div>
-      <div class="auth-field">
-        <label for="auth-pass">รหัสผ่าน (Password)</label>
-        <div class="auth-input-wrap">
-          <input type="password" id="auth-pass" name="password" autocomplete="current-password" enterkeyhint="done" required placeholder="กรอกรหัสผ่าน">
-          <button type="button" class="auth-eye-btn" aria-label="แสดงหรือซ่อนรหัสผ่าน" onclick="toggleAuthPassword('auth-pass', this)">👁️</button>
-        </div>
-      </div>
-      <button type="submit" class="btn-sm primary auth-submit" id="auth-login-btn">🔓 เข้าสู่ระบบ</button>
-      <button type="button" class="auth-link-btn" onclick="showAuthGate('setup')">🔑 เข้าสู่ระบบครั้งแรกด้วย CAPTURE_TOKEN</button>
-    </form>
-
-    <form id="auth-setup-form" class="auth-form is-hidden" novalidate>
-      <div class="auth-field">
-        <label for="auth-url">Apps Script Web App URL</label>
-        <input type="url" id="auth-url" name="webapp_url" autocomplete="url" spellcheck="false" autocapitalize="none" required placeholder="https://script.google.com/macros/s/.../exec">
-      </div>
-      <div class="auth-field">
-        <label for="auth-token">รหัสเริ่มต้น (CAPTURE_TOKEN)</label>
-        <div class="auth-input-wrap">
-          <input type="password" id="auth-token" name="access_token" autocomplete="current-password" spellcheck="false" enterkeyhint="done" required placeholder="วาง Token จาก setupPrivateMode()">
-          <button type="button" class="auth-eye-btn" id="auth-toggle-token" aria-label="แสดงหรือซ่อนรหัสผ่าน" onclick="toggleAuthPassword('auth-token', this)">👁️</button>
-        </div>
-      </div>
-      <button type="submit" class="btn-sm primary auth-submit" id="auth-submit-btn">🔓 ยืนยันตัวตน &amp; เปิดใช้งาน</button>
-      <button type="button" class="auth-link-btn" onclick="showAuthGate('login')">← กลับไปเข้าสู่ระบบด้วย Username / Password</button>
-    </form>
+    <div id="auth-login-form" class="auth-form">
+      <button type="button" class="btn-sm primary auth-submit auth-google-btn" id="auth-google-btn" onclick="signInWithGoogleAccount()">
+        <span aria-hidden="true">🔐</span><span>เข้าสู่ระบบด้วย Google Account</span>
+      </button>
+      <a id="auth-browser-fallback" class="auth-browser-fallback is-hidden" href="#" target="_blank" rel="noopener noreferrer">↗ เปิดในเบราว์เซอร์เพื่อเข้าสู่ระบบ</a>
+      <p class="auth-privacy-note">🛡️ ใช้ Firebase Auth + Cloud Firestore แบบล็อกสิทธิ์เฉพาะบัญชีเจ้าของ ไม่เก็บข้อมูลดิบใน GitHub และไม่ส่งเนื้อหาอีเมลให้ AI</p>
+    </div>
 
     <form id="auth-pin-form" class="auth-form is-hidden" novalidate>
       <div class="auth-bio-wrap is-hidden" id="auth-bio-wrap">
@@ -88,12 +60,12 @@
     </form>
 
     <details class="auth-guide" id="auth-setup-guide">
-      <summary>⚙️ ตั้งค่าลิงก์เซิร์ฟเวอร์ / วิธีตั้งรหัสครั้งแรก</summary>
+      <summary>ℹ️ ข้อมูลความเป็นส่วนตัวและการใช้งาน</summary>
       <ol>
-        <li>อัปเดต <code>Code.gs</code> v6.4.0 ใน Apps Script แล้วกด <strong>Deploy → Manage deployments → Edit → New version</strong></li>
-        <li>เข้าสู่ระบบด้วย <code>CAPTURE_TOKEN</code> ครั้งแรก แล้วตั้ง <strong>Username / Password</strong> ในเมนู <strong>🛡️ ความเป็นส่วนตัว</strong> (หรือรัน <code>setupOwnerLogin()</code> ใน Apps Script)</li>
-        <li>ครั้งต่อไปจะกรอกเพียง <strong>Username + Password</strong> เท่านั้น (บราวเซอร์จำ/สแกนนิ้วกรอกให้อัตโนมัติได้)</li>
-        <li>สำหรับเครื่องอื่น กด <strong>🔗 คัดลอกลิงก์เปิดแอป</strong> จากเครื่องแรกไปเปิดแล้วล็อกอินได้ทันที</li>
+        <li>เข้าสู่ระบบด้วย <strong>Google Account เจ้าของ</strong> ผ่าน Firebase Auth เท่านั้น</li>
+        <li>ตารางเวรคลินิกดึงทางเดียวจาก Google Calendar / ชีตตารางงาน (อ่านอย่างเดียว) คุณกรอกเฉพาะยอดผู้ป่วยและประเด็น</li>
+        <li>อีเมลใช้ <strong>Gmail Snippet + กฎจัดหมวดหมู่ในแอป</strong> ไม่ส่งเนื้อหาอีเมลเข้า AI</li>
+        <li>หากใช้คอมที่ใช้ร่วมกัน แนะนำเปิด <strong>โหมดเครื่องชั่วคราว</strong> ในเมนู 🛡️ ตั้งค่า</li>
       </ol>
     </details>
   </div>
@@ -136,7 +108,7 @@
         </div>
         <div>
           <div class="sb-title">Second Brain</div>
-          <span>FM Sukhothai</span>
+          <span id="sb-brand-sub">Personal Workspace</span>
         </div>
       </div>
       <nav class="side-nav" aria-label="เมนูหลัก">
@@ -348,6 +320,7 @@
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="empty-3x3-note" id="w3x3-empty-badge" style="display:none;">ยังไม่มีรายการสรุปปิดสัปดาห์</span>
+                <button type="button" class="btn-sm" onclick="openEdit3x3Dialog()" title="แก้ไขสรุป 3x3 สัปดาห์นี้">✏️ แก้ไข 3x3</button>
               </div>
             </div>
             <div class="grid-3x3" id="weekly-3x3-body"></div>
@@ -427,10 +400,10 @@
               <h2 class="card-title">🚀 กระดานโครงการพัฒนาระบบปฐมภูมิ (Project Board)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="system-count" aria-live="polite">0 รายการ</span>
-                <button type="button" class="btn-sm primary" onclick="openEditProjectDialog()" title="เพิ่มโครงการใหม่">＋ เพิ่มโครงการ</button>
+                <span class="schedule-ro-badge" title="ซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat)">☁️ ซิงก์จาก Gemini</span>
                 <button type="button" class="btn-sm" id="system-view-btn" onclick="toggleSystemView()">🗂️ Kanban</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="system-filter-btn" aria-expanded="false" aria-controls="system-filter-drawer" onclick="toggleFilterDrawer('system')">🔍 กรอง/เรียง</button>
-                <a class="btn-sm primary" href="https://docs.google.com/document/d/1GIDMD2eewys27z4-MGpc0leYDUEwSx1tofT6ZjDSLA0/edit" target="_blank" rel="noopener noreferrer">📄 SYS Rolling</a>
+                <a class="btn-sm primary is-hidden" id="sys-rolling-link" href="#" target="_blank" rel="noopener noreferrer">📄 SYS Rolling</a>
               </div>
             </div>
             <div class="active-filter-strip" id="system-active-strip"></div>
@@ -472,7 +445,7 @@
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="stock-count" aria-live="polite">0 รายการ</span>
                 <button type="button" class="btn-sm filter-toggle-btn" id="stock-filter-btn" aria-expanded="false" aria-controls="stock-filter-drawer" onclick="toggleFilterDrawer('stock')">🔍 กรอง/เรียง</button>
-                <a class="btn-sm primary" href="https://docs.google.com/document/d/1TNI4IgchHbbEwcVVUuG1Uo_Uwa7VuYqFJA-2Uwqi8ps/edit" target="_blank" rel="noopener noreferrer">📄 Stock Rolling</a>
+                <a class="btn-sm primary is-hidden" id="stock-rolling-link" href="#" target="_blank" rel="noopener noreferrer">📄 Stock Rolling</a>
               </div>
             </div>
             <div id="stock-price-banner" class="price-banner is-info"></div>
@@ -516,11 +489,12 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">📧 สรุปอีเมลประจำวัน (Email Digest Log)</h2>
-                <div class="card-sub" id="mail-batch-sub">รอบล่าสุด</div>
+                <h2 class="card-title">📧 อีเมลล่าสุด (Gmail Snippet)</h2>
+                <div class="card-sub" id="mail-batch-sub">จัดหมวดหมู่ด้วยกฎในเครื่อง — ไม่ส่งเมลให้ AI</div>
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="mail-count" aria-live="polite">0 รายการ</span>
+                <button type="button" class="btn-sm" onclick="openMailRulesDialog()" title="ตั้งและแก้ไขกฎจัดหมวดหมู่อีเมล">⚙️ กฎหมวดหมู่</button>
                 <button type="button" class="btn-sm read-all" id="mail-read-all-btn" onclick="markAllVisibleMailsRead()" title="ทำเครื่องหมายอ่านแล้วทั้งหมดที่แสดงอยู่และซิงก์กับ Gmail">✓ อ่านทั้งหมด</button>
                 <button type="button" class="btn-sm" id="mail-hide-read-btn" aria-pressed="false" onclick="toggleMailHideRead()" title="ซ่อนอีเมลที่ทำเครื่องหมายอ่านแล้ว">👁️ ซ่อนที่อ่านแล้ว</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="mail-filter-btn" aria-expanded="false" aria-controls="mail-filter-drawer" onclick="toggleFilterDrawer('mail')">🔍 กรอง/เรียง</button>
@@ -614,14 +588,13 @@
             </div>
             <div class="rediscovery-grid" id="note-rediscovery-body"></div>
           </div>
-          <div id="note-inbox-banner" class="note-inbox-banner is-hidden" role="region" aria-label="ไฟล์รอจัดใน 04_Inbox-Notes"></div>
           <div class="card" id="note-log-card">
             <div class="card-header">
-              <h2 class="card-title">📥 คลังโน้ต &amp; ความรู้ (Drive + Notion)</h2>
+              <h2 class="card-title">📚 คลังโน้ต &amp; ความรู้ (05_Reference + Notion)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="note-count" aria-live="polite">0 รายการ</span>
                 <button type="button" class="btn-sm filter-toggle-btn" id="note-filter-btn" aria-expanded="false" aria-controls="note-filter-drawer" onclick="toggleFilterDrawer('note')">🔍 กรอง/เรียง</button>
-                <a class="btn-sm primary is-hidden" id="note-drive-link" href="#" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
+                <a class="btn-sm primary is-hidden" id="note-drive-link" href="#" target="_blank" rel="noopener noreferrer">📂 05_Reference Drive</a>
               </div>
             </div>
             <div class="note-quick-filters" id="note-quick-filters">
@@ -662,7 +635,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.26.0 • Private Workspace</span>
+        <span>Second Brain v10.0.0 • Firebase Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -736,7 +709,7 @@
         <label class="cap-field"><span>ลิงก์โปรเจกต์</span><input type="text" id="edit-clinic-proj" list="edit-proj-datalist" placeholder="เช่น HA-001"></label>
       </div>
       <div class="cap-row-work">
-        <label class="cap-field"><span>🌅 งานเช้า</span><input type="text" id="edit-clinic-am-work" placeholder="เช่น รพ.สต.บ้านสวน"></label>
+        <label class="cap-field"><span>🌅 งานเช้า <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="edit-clinic-am-work" class="is-schedule-locked" readonly placeholder="ซิงก์จากตารางเวร"></label>
         <div class="cap-field">
           <span id="lbl-edit-am-vol">ยอดเช้า (ราย)</span>
           <div class="num-stepper">
@@ -744,10 +717,16 @@
             <input type="number" min="0" inputmode="numeric" id="edit-clinic-am-vol" aria-labelledby="lbl-edit-am-vol" placeholder="0" oninput="updateClinicEditTotal()">
             <button type="button" data-step-target="edit-clinic-am-vol" data-step-delta="1" aria-label="เพิ่มยอดเช้า">+</button>
           </div>
+          <div class="vol-presets">
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-am-vol', 0)">0</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-am-vol', 10)">10</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-am-vol', 20)">20</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-am-vol', 30)">30</button>
+          </div>
         </div>
       </div>
       <div class="cap-row-work">
-        <label class="cap-field"><span>🌇 งานบ่าย</span><input type="text" id="edit-clinic-pm-work" placeholder="เช่น OPD Fammed"></label>
+        <label class="cap-field"><span>🌇 งานบ่าย <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="edit-clinic-pm-work" class="is-schedule-locked" readonly placeholder="ซิงก์จากตารางเวร"></label>
         <div class="cap-field">
           <span id="lbl-edit-pm-vol">ยอดบ่าย (ราย)</span>
           <div class="num-stepper">
@@ -755,16 +734,28 @@
             <input type="number" min="0" inputmode="numeric" id="edit-clinic-pm-vol" aria-labelledby="lbl-edit-pm-vol" placeholder="0" oninput="updateClinicEditTotal()">
             <button type="button" data-step-target="edit-clinic-pm-vol" data-step-delta="1" aria-label="เพิ่มยอดบ่าย">+</button>
           </div>
+          <div class="vol-presets">
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-pm-vol', 0)">0</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-pm-vol', 10)">10</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-pm-vol', 20)">20</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-pm-vol', 30)">30</button>
+          </div>
         </div>
       </div>
       <div class="cap-row-work">
-        <label class="cap-field"><span>🌙 นอกเวลา (OT)</span><input type="text" id="edit-clinic-ot" placeholder="เช่น คลินิกนอกเวลา"></label>
+        <label class="cap-field"><span>🌙 นอกเวลา (OT) <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="edit-clinic-ot" class="is-schedule-locked" readonly placeholder="ซิงก์จากตารางเวร"></label>
         <div class="cap-field">
           <span id="lbl-edit-ot-vol">ยอด OT (ราย)</span>
           <div class="num-stepper">
             <button type="button" data-step-target="edit-clinic-ot-vol" data-step-delta="-1" aria-label="ลดยอดนอกเวลา">−</button>
             <input type="number" min="0" inputmode="numeric" id="edit-clinic-ot-vol" aria-labelledby="lbl-edit-ot-vol" placeholder="0" oninput="updateClinicEditTotal()">
             <button type="button" data-step-target="edit-clinic-ot-vol" data-step-delta="1" aria-label="เพิ่มยอดนอกเวลา">+</button>
+          </div>
+          <div class="vol-presets">
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-ot-vol', 0)">ไม่มี</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-ot-vol', 5)">5</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-ot-vol', 10)">10</button>
+            <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('edit-clinic-ot-vol', 20)">20</button>
           </div>
         </div>
       </div>
@@ -826,15 +817,27 @@
     </form>
 
     <form id="edit-pane-3x3" class="cap-form is-hidden" novalidate>
-      <div class="edit-3x3-group">
+      <div class="edit-3x3-group" id="edit-3x3-grp-b">
+        <div class="edit-3x3-group-title">🔴 3 Bottlenecks (ปัญหาคอขวด)</div>
+        <textarea id="edit-3x3-b0" rows="2" aria-label="Bottleneck 1" placeholder="1. หัวข้อ: รายละเอียดปัญหาคอขวด"></textarea>
+        <textarea id="edit-3x3-b1" rows="2" aria-label="Bottleneck 2" placeholder="2. (เว้นว่างได้)"></textarea>
+        <textarea id="edit-3x3-b2" rows="2" aria-label="Bottleneck 3" placeholder="3. (เว้นว่างได้)"></textarea>
+      </div>
+      <div class="edit-3x3-group" id="edit-3x3-grp-w">
+        <div class="edit-3x3-group-title">🟢 3 Systems Wins (ความก้าวหน้า)</div>
+        <textarea id="edit-3x3-w0" rows="2" aria-label="Systems Win 1" placeholder="1. หัวข้อ: ความก้าวหน้าสัปดาห์นี้"></textarea>
+        <textarea id="edit-3x3-w1" rows="2" aria-label="Systems Win 2" placeholder="2. (เว้นว่างได้)"></textarea>
+        <textarea id="edit-3x3-w2" rows="2" aria-label="Systems Win 3" placeholder="3. (เว้นว่างได้)"></textarea>
+      </div>
+      <div class="edit-3x3-group" id="edit-3x3-grp-a">
         <div class="edit-3x3-group-title" id="edit-3x3-group-title">🔵 3 Next Actions (ก้าวถัดไป)</div>
         <textarea id="edit-3x3-a0" rows="2" aria-label="Next Action 1" placeholder="1. หัวข้อ: รายละเอียดสิ่งที่จะทำต่อ"></textarea>
         <textarea id="edit-3x3-a1" rows="2" aria-label="Next Action 2" placeholder="2. (เว้นว่างได้)"></textarea>
         <textarea id="edit-3x3-a2" rows="2" aria-label="Next Action 3" placeholder="3. (เว้นว่างได้)"></textarea>
       </div>
-      <p class="cap-hint" id="edit-3x3-hint">💡 บันทึกเฉพาะ 3 Next Actions ลงไฟล์ Living Weekly สัปดาห์ปัจจุบัน (คง Bottlenecks และ Systems Wins เดิมไว้)</p>
+      <p class="cap-hint" id="edit-3x3-hint">💡 บันทึกตรงเข้า Cloud Firestore (ไม่ต้องพึ่ง Google Doc) ซิงก์ข้ามเครื่องทันที</p>
       <div class="cap-actions">
-        <button type="submit" class="btn-sm primary" id="edit-3x3-save-btn">💾 บันทึก Next Actions &amp; ซิงก์</button>
+        <button type="submit" class="btn-sm primary" id="edit-3x3-save-btn">💾 บันทึกสรุป 3x3</button>
         <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
       </div>
     </form>
@@ -854,24 +857,18 @@
     <div class="priv-box">
       <div class="priv-row">
         <span id="priv-login-status">บัญชีเข้าสู่ระบบ: กำลังตรวจสอบ...</span>
-        <button type="button" class="btn-sm" onclick="copyServerLink()">🔗 คัดลอกลิงก์เปิดแอป</button>
       </div>
-      <details class="settings-conn-details" id="settings-cred-details">
-        <summary>🔑 ตั้ง / เปลี่ยนชื่อผู้ใช้ &amp; รหัสผ่าน</summary>
-        <form id="settings-cred-form" class="cap-form" style="margin-top:8px;" novalidate>
-          <label class="cap-field"><span>ชื่อผู้ใช้ (Username)</span><input type="text" id="cred-username" autocomplete="username" spellcheck="false" autocapitalize="none" required placeholder="เช่น thanawit"></label>
-          <label class="cap-field is-hidden" id="cred-cur-pass-wrap"><span>รหัสผ่านเดิม</span><input type="password" id="cred-cur-pass" autocomplete="current-password" placeholder="กรอกรหัสผ่านเดิม"></label>
-          <label class="cap-field"><span>รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</span><input type="password" id="cred-new-pass" autocomplete="new-password" required placeholder="ตั้งรหัสผ่านใหม่"></label>
-          <div class="cap-actions">
-            <button type="submit" class="btn-sm primary" id="cred-save-btn">💾 บันทึกรหัสผ่านใหม่</button>
-          </div>
-        </form>
-      </details>
+      <div class="priv-toggle-row" style="margin-top:8px;">
+        <label for="priv-temp-device-chk">
+          <strong>โหมดเครื่องชั่วคราว</strong><br>
+          <span style="font-size:0.71rem;color:var(--muted);">ไม่เก็บ Session ข้ามการปิดแท็บ เหมาะสำหรับคอมที่ใช้ร่วมกัน</span>
+        </label>
+        <input type="checkbox" id="priv-temp-device-chk" onchange="toggleTempDeviceMode(this.checked)">
+      </div>
     </div>
 
-    <details class="priv-box settings-conn-details" id="settings-conn-details">
-      <summary>⚙️ ตัวเลือกเสริม (สแกนนิ้ว / PIN เครื่อง &amp; Token ขั้นสูง)</summary>
-      <div class="priv-row" id="priv-bio-row" style="margin-top:6px;">
+    <div class="priv-box">
+      <div class="priv-row" id="priv-bio-row">
         <span id="priv-bio-status">สแกนนิ้ว / Face ID: กำลังตรวจสอบ...</span>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button type="button" class="btn-sm" id="priv-bio-setup-btn" onclick="registerBiometricUnlock()">👆 เปิดใช้สแกนนิ้ว</button>
@@ -888,29 +885,64 @@
       <div class="priv-row">
         <label for="priv-autolock-select">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน</label>
         <select id="priv-autolock-select" onchange="setAutoLockMinutes(this.value)">
-          <option value="0">ปิด</option>
           <option value="5">5 นาที</option>
           <option value="15">15 นาที</option>
           <option value="30">30 นาที</option>
+          <option value="0">ปิด</option>
         </select>
       </div>
-      <div class="cap-sep"></div>
-      <label class="cap-field"><span>Apps Script Web App URL</span><input type="url" id="cap-cfg-url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="cap-field"><span>CAPTURE_TOKEN (สำรอง)</span><input type="password" id="cap-cfg-token" autocomplete="off" placeholder="รหัส Token หรือเซสชันปัจจุบัน"></label>
-      <div class="cap-actions">
-        <button type="button" class="btn-sm" onclick="testCaptureConnection()">💾 บันทึก &amp; ทดสอบเชื่อมต่อ</button>
-      </div>
-    </details>
+    </div>
 
-    <div class="priv-box settings-footer-box">
-      <div id="marks-sync-status" class="settings-sync-note">ซิงก์ติ๊กถูก &amp; หมุดข้ามเครื่องอัตโนมัติ</div>
-      <div class="settings-action-grid">
-        <button type="button" class="btn-sm" onclick="syncMarksWithCloud('merge')">☁️ ซิงก์ติ๊กถูก</button>
-        <button type="button" class="btn-sm" id="check-update-btn" onclick="checkAppUpdate({ silent: false })">⬆️ เช็กอัปเดต</button>
-        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
-        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: true })">🚫 ออกทุกเครื่อง</button>
+    <div class="priv-box is-hidden" id="priv-android-box">
+      <div class="priv-row">
+        <span>🔔 แจ้งเตือนบันทึกยอดคลินิก (Android)</span>
+        <button type="button" class="btn-sm" onclick="openAndroidReminderSettings()">⚙️ ตั้งเวลาเตือน</button>
       </div>
     </div>
+
+    <div class="priv-box settings-footer-box">
+      <div id="marks-sync-status" class="settings-sync-note">ซิงก์ Real-time ผ่าน Cloud Firestore อัตโนมัติ</div>
+      <div class="settings-action-grid">
+        <button type="button" class="btn-sm" onclick="openMailRulesDialog()">⚙️ กฎหมวดหมู่อีเมล</button>
+        <button type="button" class="btn-sm" id="check-update-btn" onclick="checkAppUpdate({ silent: false })">⬆️ เช็กอัปเดต</button>
+        <button type="button" class="btn-sm danger" onclick="logoutAndWipeDevice({ allDevices: false })">🚪 ออกจากระบบ</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="mail-rules-dialog" closedby="any" aria-labelledby="mail-rules-dialog-title">
+  <div class="dlg-header">
+    <h2 id="mail-rules-dialog-title">⚙️ กฎจัดหมวดหมู่อีเมล (ในแอป)</h2>
+    <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeMailRulesDialog()">✕ ปิด</button>
+  </div>
+  <div id="mail-rules-status" class="cap-status" role="status" aria-live="polite"></div>
+  <div class="dlg-body">
+    <form id="mail-rule-form" class="cap-form" novalidate>
+      <input type="hidden" id="mail-rule-id">
+      <div class="cap-row-2">
+        <label class="cap-field"><span>ชื่อกฎ *</span><input type="text" id="mail-rule-name" maxlength="100" required placeholder="เช่น ธนาคาร KBank"></label>
+        <label class="cap-field"><span>หมวดหมู่ *</span><input type="text" id="mail-rule-category" maxlength="100" required placeholder="เช่น ธุรกรรมธนาคาร"></label>
+      </div>
+      <div class="cap-row-2">
+        <label class="cap-field"><span>ตรวจจากช่อง</span>
+          <select id="mail-rule-field">
+            <option value="any">ทั้งหมด (ผู้ส่ง + หัวข้อ + ข้อความ)</option>
+            <option value="sender">ผู้ส่ง (Sender)</option>
+            <option value="subject">หัวข้อ (Subject)</option>
+            <option value="snippet">ตัวอย่างข้อความ (Snippet)</option>
+          </select>
+        </label>
+        <label class="cap-field"><span>ลำดับความสำคัญ (น้อย=ก่อน)</span><input type="number" id="mail-rule-priority" min="0" max="10000" value="50"></label>
+      </div>
+      <label class="cap-field"><span>คำค้นหา / Keywords (คั่นด้วยจุลภาค ,) *</span><input type="text" id="mail-rule-keywords" required placeholder="เช่น kbank, kasikorn, โอนเงิน"></label>
+      <div class="cap-actions">
+        <button type="submit" class="btn-sm primary" id="mail-rule-save-btn">💾 บันทึกกฎ</button>
+        <button type="button" class="btn-sm" onclick="resetMailRuleForm()">ล้างฟอร์ม</button>
+      </div>
+    </form>
+    <div class="cap-sep"></div>
+    <div class="mail-rules-list" id="mail-rules-list"></div>
   </div>
 </dialog>
 
@@ -981,8 +1013,9 @@
   <div class="ap-list" id="select-popup-list" role="listbox"></div>
 </dialog>
 
-<script src="js/core.js?v=9.26.0"></script>
-<script src="js/auth-edit.js?v=9.26.0"></script>
-<script src="js/views.js?v=9.26.0"></script>
+<script src="js/firebase-bundle.js?v=10.0.1"></script>
+<script src="js/core.js?v=10.0.1"></script>
+<script src="js/auth-edit.js?v=10.0.1"></script>
+<script src="js/views.js?v=10.0.1"></script>
 </body>
 </html>

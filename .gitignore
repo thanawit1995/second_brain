@@ -7,3 +7,8 @@ notion_index.json
 .env.local
 .clasprc.json
 .clasp.json
+node_modules/
+android/build/
+android/app/build/
+android/.gradle/
+*.apk

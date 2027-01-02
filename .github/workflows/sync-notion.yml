@@ -1,4 +1,4 @@
-name: Sync Notion Knowledge Base (Private Drive)
+name: Sync Notion Knowledge Base (Firebase Firestore)
 
 on:
   schedule:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sync-notion-private-drive
+  group: sync-notion-firestore
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Sync allowlisted Notion sources to Private Google Drive
+      - name: Sync allowlisted Notion sources to Firebase Firestore
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DB_INBOX_ID: ${{ secrets.NOTION_DB_INBOX_ID }}
@@ -35,6 +35,10 @@ jobs:
           NOTION_DB_RESOURCE_ID: ${{ secrets.NOTION_DB_RESOURCE_ID }}
           NOTION_DB_BOOK_ID: ${{ secrets.NOTION_DB_BOOK_ID }}
           NOTION_DB_COURSE_ID: ${{ secrets.NOTION_DB_COURSE_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_DATABASE_ID: ${{ secrets.FIREBASE_DATABASE_ID }}
           APPS_SCRIPT_WEBAPP_URL: ${{ secrets.APPS_SCRIPT_WEBAPP_URL }}
+          NOTION_SYNC_TOKEN: ${{ secrets.NOTION_SYNC_TOKEN }}
           CAPTURE_TOKEN: ${{ secrets.CAPTURE_TOKEN }}
         run: node scripts/sync-notion.mjs

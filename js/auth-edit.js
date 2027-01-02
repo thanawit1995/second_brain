@@ -1,5 +1,4 @@
-/* ==================== v9.18.0: QUICK CAPTURE, OFFLINE QUEUE, MARKS SYNC & DETAIL MODAL ==================== */
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzAKCgicYdiqh_KPb6n7LUKyBC4hxnQH5mdMGnNRnN2xa7DYYPWnYF7epiyrcgdy8jTcQ/exec';
+/* ==================== v10.0.0: FIREBASE AUTH, FIRESTORE EDIT, MAIL RULES & DETAIL MODAL ==================== */
 const SB_API_URL_KEY = 'sb_api_url_v1';
 const SB_AUTH_USER_KEY = 'sb_auth_user_v1';
 const SB_CAPTURE_CFG_KEY = 'sb_capture_cfg_v1';
@@ -16,24 +15,15 @@ let _gmailSyncInFlight = false;
 let _gmailPushInFlight = 0;
 let _gmailSyncAuthMissing = false;
 
-function getSavedApiUrl() {
-  if (captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url)) return captureCfg.url.trim();
-  try {
-    const u = String(localStorage.getItem(SB_API_URL_KEY) || '').trim();
-    if (/^https:\/\/script\.google\.com\//i.test(u)) return u;
-  } catch (e) {}
-  return DEFAULT_API_URL;
+function hasFirebaseBridge() {
+  return Boolean(typeof window !== 'undefined' && window.SBFirebase);
 }
 
-function saveApiUrl(url) {
-  const clean = String(url || '').trim();
-  if (/^https:\/\/script\.google\.com\//i.test(clean)) {
-    const prevUrl = String((captureCfg && captureCfg.url) || '').trim();
-    try { localStorage.setItem(SB_API_URL_KEY, clean); } catch (e) {}
-    captureCfg.url = clean;
-    if (prevUrl && clean !== prevUrl) captureCfg.token = '';
-  }
+function getSavedApiUrl() {
+  return '';
 }
+
+function saveApiUrl() {}
 
 function getDeviceLabel() {
   try {
@@ -46,71 +36,20 @@ function getDeviceLabel() {
   } catch (e) { return 'Web'; }
 }
 
-async function postToServerUrl(url, payload, opts = {}) {
-  const cleanUrl = String(url || '').trim();
-  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
-    throw new Error('URL เซิร์ฟเวอร์ต้องขึ้นต้นด้วย https://script.google.com/');
-  }
-  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 25000;
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-  let res;
-  try {
-    res = await fetch(cleanUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      ...(ctrl ? { signal: ctrl.signal } : {})
-    });
-  } catch (err) {
-    if (err && err.name === 'AbortError') throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์');
-    throw err;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  let json;
-  try {
-    if (typeof res.text === 'function') {
-      const raw = await res.text();
-      json = JSON.parse(raw);
-    } else {
-      json = await res.json();
-    }
-  } catch (_) {
-    throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (ไม่ใช่ JSON)');
-  }
-  if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Apps Script คืนค่าผิดพลาด');
-  }
-  return json;
+async function postToServerUrl() {
+  throw new Error('ระบบย้ายไปใช้ Cloud Firestore แล้ว (ไม่เรียก Apps Script Web App โดยตรง)');
 }
 
 function loadCaptureState() {
+  captureCfg = { url: '', token: '' };
+  authUsername = '';
+  captureQueue = [];
+  // Purge legacy plaintext secrets & caches from previous v9.x builds
   try {
-    const savedUrl = getSavedApiUrl();
-    const rawCfg = localStorage.getItem(SB_CAPTURE_CFG_KEY);
-    if (rawCfg) {
-      const p = JSON.parse(rawCfg);
-      if (p && typeof p === 'object') {
-        captureCfg = {
-          url: String(p.url || savedUrl || '').trim(),
-          token: String(p.token || '').trim()
-        };
-      }
-    } else if (savedUrl) {
-      captureCfg = { url: savedUrl, token: '' };
-    }
-    if (captureCfg.url) saveApiUrl(captureCfg.url);
+    ['sb_api_url_v1', 'sb_capture_cfg_v1', 'sb_capture_queue_v1', 'sb_master_data_cache', 'sb_notion_index_cache_v1'].forEach(k => {
+      localStorage.removeItem(k);
+    });
   } catch (e) {}
-  try { authUsername = String(localStorage.getItem(SB_AUTH_USER_KEY) || '').trim(); } catch (e) { authUsername = ''; }
-  try {
-    const rawQ = localStorage.getItem(SB_CAPTURE_QUEUE_KEY);
-    if (rawQ) {
-      const q = JSON.parse(rawQ);
-      captureQueue = Array.isArray(q) ? q : [];
-    } else captureQueue = [];
-  } catch (e) { captureQueue = []; }
 }
 
 function setSettingsStatus(type, msg) {
@@ -124,15 +63,7 @@ function setSettingsStatus(type, msg) {
 function openSettingsDialog() {
   const dlg = document.getElementById('settings-dialog');
   if (!dlg) return;
-  const urlEl = document.getElementById('cap-cfg-url');
-  const tokEl = document.getElementById('cap-cfg-token');
-  if (urlEl) urlEl.value = getSavedApiUrl() || captureCfg.url;
-  if (tokEl) tokEl.value = captureCfg.token;
   refreshPrivacySettingsUi();
-  const connDet = document.getElementById('settings-conn-details');
-  if (connDet) connDet.open = !isCaptureConfigured();
-  const credDet = document.getElementById('settings-cred-details');
-  if (credDet && !authUsername) credDet.open = true;
   setSettingsStatus('', '');
   openAnimatedDialog(dlg, 'settings');
 }
@@ -143,39 +74,28 @@ function closeSettingsDialog(opts = {}) {
 
 function initSettingsDialog() {
   initDialogDismiss(document.getElementById('settings-dialog'), opts => closeSettingsDialog(opts));
-  const credForm = document.getElementById('settings-cred-form');
-  if (credForm) {
-    credForm.addEventListener('submit', e => {
-      e.preventDefault();
-      submitSetCredentials();
-    });
-  }
 }
 
-function saveCaptureCfg() {
-  const urlEl = document.getElementById('cap-cfg-url');
-  const tokEl = document.getElementById('cap-cfg-token');
-  captureCfg = {
-    url: urlEl ? urlEl.value.trim() : captureCfg.url,
-    token: tokEl ? tokEl.value.trim() : captureCfg.token
-  };
-  if (captureCfg.url) saveApiUrl(captureCfg.url);
-  try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
-  setSettingsStatus('ok', isCaptureConfigured() ? '✅ บันทึกการตั้งค่า Web App แล้ว' : '⚠️ ล้างค่าแล้ว — กรอก URL และ Token ให้ครบเพื่อเชื่อมต่อ Apps Script');
-  showToast(isCaptureConfigured() ? '✅ บันทึกการตั้งค่าแล้ว' : '⚠️ ล้างค่าการเชื่อมต่อแล้ว', 2000);
-  refreshPrivacySettingsUi();
-  renderPriceBannerHtml('stock-price-banner');
-  renderPriceBannerHtml('watchlist-price-banner');
-}
+function saveCaptureCfg() {}
 
 function saveCaptureQueue() {
-  try { localStorage.setItem(SB_CAPTURE_QUEUE_KEY, JSON.stringify(captureQueue)); } catch (e) {}
-  renderEditQueue();
   updateOfflineQueueUi();
 }
 
 function isCaptureConfigured() {
-  return Boolean(captureCfg && /^https:\/\/script\.google\.com\//i.test(captureCfg.url) && captureCfg.token);
+  return Boolean(_fbUserSignedIn);
+}
+
+function setEditVolPreset(inputId, val) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.value = String(Math.max(0, Number(val) || 0));
+  if (inputId.startsWith('det-clinic-')) {
+    if (typeof updateDetailClinicTotal === 'function') updateDetailClinicTotal();
+  } else {
+    updateClinicEditTotal();
+  }
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function cleanEditableVal(v) {
@@ -449,23 +369,35 @@ function openEdit3x3Dialog(focusFieldId = '') {
 
   const titleEl = document.getElementById('edit-dialog-title');
   const groupTitleEl = document.getElementById('edit-3x3-group-title');
+  const grpB = document.getElementById('edit-3x3-grp-b');
+  const grpW = document.getElementById('edit-3x3-grp-w');
   const hintEl = document.getElementById('edit-3x3-hint');
   const saveBtn = document.getElementById('edit-3x3-save-btn');
   if (singleIdx !== null) {
     if (titleEl) titleEl.textContent = `✏️ แก้ไข Next Action #${singleIdx + 1}`;
     if (groupTitleEl) groupTitleEl.textContent = `🔵 Next Action #${singleIdx + 1}`;
-    if (hintEl) hintEl.textContent = '💡 บันทึกเฉพาะรายการนี้ลงไฟล์ Living Weekly (คงรายการอื่น, Bottlenecks และ Wins เดิมไว้)';
-    if (saveBtn) saveBtn.textContent = '💾 บันทึก & ซิงก์';
+    if (grpB) grpB.classList.add('is-hidden');
+    if (grpW) grpW.classList.add('is-hidden');
+    if (hintEl) hintEl.textContent = '💡 บันทึกตรงเข้า Cloud Firestore (คง Bottlenecks และ Wins เดิมไว้)';
+    if (saveBtn) saveBtn.textContent = '💾 บันทึก Next Action';
   } else {
-    if (titleEl) titleEl.textContent = '🔵 แก้ไข 3 Next Actions';
+    if (titleEl) titleEl.textContent = '💡 แก้ไขสรุปประจำสัปดาห์ 3x3';
     if (groupTitleEl) groupTitleEl.textContent = '🔵 3 Next Actions (ก้าวถัดไป)';
-    if (hintEl) hintEl.textContent = '💡 บันทึกเฉพาะ 3 Next Actions ลงไฟล์ Living Weekly สัปดาห์ปัจจุบัน (คง Bottlenecks และ Systems Wins เดิมไว้)';
-    if (saveBtn) saveBtn.textContent = '💾 บันทึก Next Actions & ซิงก์';
+    if (grpB) grpB.classList.remove('is-hidden');
+    if (grpW) grpW.classList.remove('is-hidden');
+    if (hintEl) hintEl.textContent = '💡 บันทึกตรงเข้า Cloud Firestore (ไม่ต้องพึ่ง Google Doc) ซิงก์ข้ามเครื่องทันที';
+    if (saveBtn) saveBtn.textContent = '💾 บันทึกสรุป 3x3';
   }
 
-  const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
+  const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || {};
+  const bottlenecks = w3.bottlenecks || w3['3_bottlenecks'] || w3.Bottlenecks || [];
+  const wins = w3.systems_wins || w3.wins || w3['3_systems_wins'] || w3['Systems Wins'] || [];
   const actions = w3.next_actions || w3.actions || w3['3_next_actions'] || w3['Next Actions'] || [];
   for (let i = 0; i < 3; i++) {
+    const bInp = document.getElementById(`edit-3x3-b${i}`);
+    if (bInp) bInp.value = format3x3Raw(Array.isArray(bottlenecks) ? bottlenecks[i] : null);
+    const wInp = document.getElementById(`edit-3x3-w${i}`);
+    if (wInp) wInp.value = format3x3Raw(Array.isArray(wins) ? wins[i] : null);
     const inp = document.getElementById(`edit-3x3-a${i}`);
     if (!inp) continue;
     inp.value = format3x3Raw(Array.isArray(actions) ? actions[i] : null);
@@ -482,7 +414,7 @@ function openEdit3x3Dialog(focusFieldId = '') {
   setEditStatus('', '');
   openAnimatedDialog(dlg, 'edit');
   setTimeout(() => {
-    const targetId = singleIdx !== null ? `edit-3x3-a${singleIdx}` : (focusFieldId || 'edit-3x3-a0');
+    const targetId = singleIdx !== null ? `edit-3x3-a${singleIdx}` : (focusFieldId || 'edit-3x3-b0');
     const target = document.getElementById(targetId) || document.getElementById('edit-3x3-a0');
     if (target) {
       if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest' });
@@ -599,6 +531,21 @@ async function postToCaptureEndpoint(payload, opts = {}) {
   return json;
 }
 
+function getCurrentIsoWeekCode(dateIso) {
+  try {
+    const iso = String(dateIso || getTodayBangkokIso()).trim();
+    const parts = iso.split('-').map(Number);
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    const day = dt.getUTCDay() || 7;
+    dt.setUTCDate(dt.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+    return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  } catch (e) {
+    return 'W01';
+  }
+}
+
 function buildDirectEditPayload(type) {
   if (type === 'clinic') {
     const date = (document.getElementById('edit-clinic-date').value || getTodayBangkokIso()).trim();
@@ -607,11 +554,8 @@ function buildDirectEditPayload(type) {
       action: 'capture_clinic',
       replace: true,
       date,
-      am_work: (document.getElementById('edit-clinic-am-work').value || '').trim(),
       am_volume: (document.getElementById('edit-clinic-am-vol').value || '').trim(),
-      pm_work: (document.getElementById('edit-clinic-pm-work').value || '').trim(),
       pm_volume: (document.getElementById('edit-clinic-pm-vol').value || '').trim(),
-      overtime: (document.getElementById('edit-clinic-ot').value || '').trim(),
       ot_volume: (document.getElementById('edit-clinic-ot-vol').value || '').trim(),
       home_ward: document.getElementById('edit-clinic-hw').checked ? 'Y' : 'N',
       palliative: document.getElementById('edit-clinic-pal').checked ? 'Y' : 'N',
@@ -621,26 +565,15 @@ function buildDirectEditPayload(type) {
     };
   }
   if (type === 'system') {
-    const proj_id = (document.getElementById('edit-proj-id').value || '').trim().toUpperCase();
-    const name = (document.getElementById('edit-proj-name').value || '').trim();
-    if (!proj_id) throw new Error('กรุณาระบุรหัสโครงการ เช่น HA-001');
-    if (!name) throw new Error('กรุณาระบุชื่อโครงการ');
-    return {
-      action: 'capture_project',
-      replace: true,
-      proj_id,
-      name,
-      domain: (document.getElementById('edit-proj-domain').value || '').trim(),
-      phase: (document.getElementById('edit-proj-phase').value || 'planning').trim(),
-      impact: (document.getElementById('edit-proj-impact').value || '-').trim(),
-      due: (document.getElementById('edit-proj-due').value || '').trim(),
-      stakeholder: (document.getElementById('edit-proj-stakeholder').value || '').trim(),
-      blocker: (document.getElementById('edit-proj-blocker').value || '').trim(),
-      next_action: (document.getElementById('edit-proj-next').value || '').trim()
-    };
+    throw new Error('โครงการระบบ (System) ยังซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat)');
   }
   if (type === '3x3') {
-    const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
+    const w3 = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || {};
+    const keepList = arr => (Array.isArray(arr) ? arr : [])
+      .map(format3x3Raw)
+      .filter(v => v && v !== '-');
+    let bottlenecks = keepList(w3.bottlenecks || w3['3_bottlenecks'] || w3.Bottlenecks);
+    let wins = keepList(w3.systems_wins || w3.wins || w3['3_systems_wins'] || w3['Systems Wins']);
     let actions = [];
     if (_edit3x3SingleIdx !== null) {
       const rawActions = w3.next_actions || w3.actions || w3['3_next_actions'] || w3['Next Actions'] || [];
@@ -649,21 +582,22 @@ function buildDirectEditPayload(type) {
       merged[_edit3x3SingleIdx] = String(document.getElementById(`edit-3x3-a${_edit3x3SingleIdx}`)?.value || '').trim();
       actions = merged.map(v => String(v || '').trim()).filter(v => v && v !== '-');
     } else {
+      bottlenecks = [];
+      wins = [];
       for (let i = 0; i < 3; i++) {
-        const val = String(document.getElementById(`edit-3x3-a${i}`)?.value || '').trim();
-        if (val && val !== '-') actions.push(val);
+        const bv = String(document.getElementById(`edit-3x3-b${i}`)?.value || '').trim();
+        if (bv && bv !== '-') bottlenecks.push(bv);
+        const wv = String(document.getElementById(`edit-3x3-w${i}`)?.value || '').trim();
+        if (wv && wv !== '-') wins.push(wv);
+        const av = String(document.getElementById(`edit-3x3-a${i}`)?.value || '').trim();
+        if (av && av !== '-') actions.push(av);
       }
     }
-    if (!actions.length) {
-      throw new Error('กรุณากรอกอย่างน้อย 1 รายการใน 3 Next Actions');
-    }
-    const keepList = arr => (Array.isArray(arr) ? arr : [])
-      .map(format3x3Raw)
-      .filter(v => v && v !== '-');
-    const bottlenecks = keepList(w3.bottlenecks || w3['3_bottlenecks'] || w3.Bottlenecks);
-    const wins = keepList(w3.systems_wins || w3.wins || w3['3_systems_wins'] || w3['Systems Wins']);
+    const week_code = w3.week_code || DB.weekly_meta?.week_code || getCurrentIsoWeekCode();
     return {
       action: 'capture_weekly_3x3',
+      week_code,
+      range_thai: w3.range_thai || DB.weekly_meta?.date_range_short || '',
       bottlenecks,
       wins,
       actions
@@ -682,14 +616,20 @@ function parse3x3ClientItem(raw) {
 }
 
 function applyOptimistic3x3Edit(payload) {
-  const prev = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || DB.w42_summary_3x3 || {};
-  const parsedActions = (payload.actions || []).map(parse3x3ClientItem);
-  const next = Object.assign({}, prev, { actions: parsedActions });
-  if (Object.prototype.hasOwnProperty.call(prev, 'next_actions')) {
-    next.next_actions = parsedActions;
-  }
+  const prev = (typeof findWeekly3x3 === 'function' ? findWeekly3x3() : null) || DB.weekly_summary_3x3 || {};
+  const parsedB = (payload.bottlenecks || []).map(parse3x3ClientItem);
+  const parsedW = (payload.wins || []).map(parse3x3ClientItem);
+  const parsedA = (payload.actions || []).map(parse3x3ClientItem);
+  const next = Object.assign({}, prev, {
+    week_code: payload.week_code || prev.week_code || getCurrentIsoWeekCode(),
+    range_thai: payload.range_thai || prev.range_thai || '',
+    bottlenecks: parsedB,
+    systems_wins: parsedW,
+    wins: parsedW,
+    next_actions: parsedA,
+    actions: parsedA
+  });
   DB.weekly_summary_3x3 = next;
-  if (DB.w42_summary_3x3) DB.w42_summary_3x3 = next;
   updateTabCounts();
   ['today', 'clinic'].forEach(t => dirtyTabs.add(t));
   ensureTabRendered(activeTab);
@@ -698,26 +638,23 @@ function applyOptimistic3x3Edit(payload) {
 
 function applyOptimisticClinicEdit(payload) {
   if (!DB.brief_log) DB.brief_log = [];
-  const nextRow = {
+  const bIdx = DB.brief_log.findIndex(r => r.date === payload.date);
+  const existing = bIdx >= 0 ? DB.brief_log[bIdx] : {};
+  const nextRow = Object.assign({}, existing, {
     date: payload.date,
-    am_work: payload.am_work || '-',
     am_volume: payload.am_volume !== '' ? payload.am_volume : '-',
-    pm_work: payload.pm_work || '-',
     pm_volume: payload.pm_volume !== '' ? payload.pm_volume : '-',
-    overtime: payload.overtime || 'ไม่มี',
     ot_volume: payload.ot_volume !== '' ? payload.ot_volume : '-',
     home_ward: payload.home_ward || 'N',
     palliative: payload.palliative || 'N',
     issue: payload.issue || '-',
     action: payload.action_note || '-',
     link_proj: payload.link_proj || '-'
-  };
+  });
   nextRow._q = Object.values(nextRow).filter(v => v != null).join(' ').toLowerCase();
 
-  const bIdx = DB.brief_log.findIndex(r => r.date === payload.date);
   if (bIdx >= 0) {
-    const existing = DB.brief_log[bIdx];
-    DB.brief_log[bIdx] = Object.assign({}, existing, nextRow);
+    DB.brief_log[bIdx] = nextRow;
   } else {
     DB.brief_log.push(nextRow);
   }
@@ -727,16 +664,13 @@ function applyOptimisticClinicEdit(payload) {
   const otN = num(nextRow.ot_volume);
   const totN = amN + pmN + otN;
   const noteStr = [payload.issue, payload.action_note].filter(Boolean).join(' • ') || '-';
-  [DB.weekly_living_schedule, DB.weekly_schedule, DB.w42_living_schedule].forEach(arr => {
+  [DB.weekly_living_schedule, DB.weekly_schedule].forEach(arr => {
     if (!Array.isArray(arr)) return;
     const wkIdx = arr.findIndex(r => r && r.date === payload.date);
     if (wkIdx >= 0) {
       arr[wkIdx] = Object.assign({}, arr[wkIdx], {
-        am_work: nextRow.am_work,
         am_volume: nextRow.am_volume,
-        pm_work: nextRow.pm_work,
         pm_volume: nextRow.pm_volume,
-        overtime: nextRow.overtime,
         ot_volume: nextRow.ot_volume,
         total: totN > 0 ? String(totN) : '-',
         home_ward: nextRow.home_ward,
@@ -794,182 +728,86 @@ async function submitDirectEdit(type) {
   const saveBtn = document.getElementById(btnId);
   if (type === 'clinic') applyOptimisticClinicEdit(payload);
   else if (type === '3x3') applyOptimistic3x3Edit(payload);
-  else applyOptimisticProjectEdit(payload);
 
-  if (!isCaptureConfigured() || !navigator.onLine) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    closeEditDialog();
-    showToast(!isCaptureConfigured() ? '⏳ บันทึกในเครื่องและเก็บเข้าคิวรอส่งแล้ว' : '⏳ ไม่มีอินเทอร์เน็ต — เก็บเข้าคิวรอซิงก์อัตโนมัติแล้ว', 2800);
+  if (!hasFirebaseBridge() || !_fbUserSignedIn) {
+    setEditStatus('err', '🔒 กรุณาเข้าสู่ระบบด้วย Google Account ก่อนบันทึก');
     return;
   }
 
   if (saveBtn) saveBtn.disabled = true;
-  setEditStatus('ok', '⏳ กำลังบันทึกและซิงก์...');
+  setEditStatus('ok', '⏳ กำลังบันทึกลง Cloud Firestore...');
   try {
-    const res = await postToCaptureEndpoint(payload);
+    if (type === 'clinic') {
+      await window.SBFirebase.saveClinicLog(payload.date, {
+        am_volume: payload.am_volume,
+        pm_volume: payload.pm_volume,
+        ot_volume: payload.ot_volume,
+        home_ward: payload.home_ward,
+        palliative: payload.palliative,
+        issue: payload.issue,
+        action: payload.action_note,
+        link_proj: payload.link_proj
+      });
+    } else if (type === '3x3') {
+      await window.SBFirebase.saveWeeklySummary(payload.week_code, {
+        range_thai: payload.range_thai,
+        bottlenecks: payload.bottlenecks.map(parse3x3ClientItem),
+        systems_wins: payload.wins.map(parse3x3ClientItem),
+        next_actions: payload.actions.map(parse3x3ClientItem)
+      });
+    }
     closeEditDialog();
-    const wkNote = (type === 'clinic' && res.weekly_updated) ? ' & ตารางสัปดาห์' : '';
-    const label = type === 'clinic' ? 'ข้อมูลคลินิก' : (type === '3x3' ? 'สรุป 3x3' : 'โครงการ');
-    const syncNote = res.synced === false
-      ? ` (เขียนลง Doc แล้ว แต่ซิงก์พลาด: ${res.sync_error || 'error'})`
-      : '';
-    showToast(`✅ บันทึก${label}${wkNote}สำเร็จ${syncNote}`, 2800);
-    if (res.synced !== false) setTimeout(() => syncData(true), 1200);
+    const label = type === 'clinic' ? 'ข้อมูลคลินิก' : 'สรุป 3x3';
+    showToast(`✅ บันทึก${label}ลง Firestore แล้ว`, 2400);
   } catch (err) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    setEditStatus('err', `⚠️ ส่งไม่สำเร็จ (${err.message}) — เก็บเข้าคิวรอส่งอัตโนมัติแล้ว`);
-    showToast('⚠️ ส่งไม่สำเร็จ เก็บไว้ในคิวแล้ว', 2800);
+    setEditStatus('err', `❌ บันทึกไม่สำเร็จ: ${err.message}`);
+    showToast(`❌ บันทึกไม่สำเร็จ: ${err.message}`, 3200);
   } finally {
     if (saveBtn) saveBtn.disabled = false;
   }
 }
 
-async function quickUpdateProjectField(projId, patch, toastOk) {
-  const pid = String(projId || '').trim().toUpperCase();
-  if (!pid) return;
-  const existing = (DB.project_board || []).find(p => String(p.proj_id || '').trim().toUpperCase() === pid);
-  if (!existing) {
-    showToast('⚠️ ไม่พบโครงการ ' + pid, 2200);
-    return;
-  }
-  const basePayload = {
-    action: 'capture_project',
-    replace: true,
-    proj_id: existing.proj_id || pid,
-    name: cleanEditableVal(existing.name) || pid,
-    domain: cleanEditableVal(existing.domain),
-    phase: cleanEditableVal(existing.phase) || 'planning',
-    impact: cleanEditableVal(existing.impact) || '-',
-    due: cleanEditableVal(existing.due),
-    stakeholder: cleanEditableVal(existing.stakeholder),
-    blocker: cleanEditableVal(existing.blocker),
-    next_action: cleanEditableVal(existing.next_action)
-  };
-  const payload = Object.assign({}, basePayload, patch || {});
-  applyOptimisticProjectEdit(payload);
-
-  if (!isCaptureConfigured() || !navigator.onLine) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    showToast(`${toastOk} (เก็บเข้าคิวรอซิงก์แล้ว)`, 2600);
-    return;
-  }
-  try {
-    const res = await postToCaptureEndpoint(payload);
-    showToast(toastOk, 2200);
-    if (res.synced !== false) setTimeout(() => syncData(true), 1200);
-  } catch (err) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    showToast(`⚠️ ซิงก์ไม่สำเร็จ (${err.message}) — เก็บไว้ในคิวแล้ว`, 2800);
-  }
+async function quickUpdateProjectField() {
+  showToast('ℹ️ โครงการระบบ (System) ยังซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat)', 3000);
 }
 
-function quickAdvanceProjectPhase(projId, nextPhase) {
-  const phase = String(nextPhase || '').trim() || 'in-progress';
-  const msg = phase === 'done'
-    ? `✅ ปิดงาน ${projId} แล้ว`
-    : `▶ ย้าย ${projId} ไปเป็น ${phase} แล้ว`;
-  return quickUpdateProjectField(projId, { phase }, msg);
+function quickAdvanceProjectPhase() {
+  return quickUpdateProjectField();
 }
 
-function quickClearProjectBlocker(projId) {
-  return quickUpdateProjectField(projId, { blocker: '' }, '🔓 ปลด Blocker แล้ว');
+function quickClearProjectBlocker() {
+  return quickUpdateProjectField();
 }
 
 async function flushCaptureQueue(opts = {}) {
-  if (_queueFlushing) return;
-  if (!captureQueue.length) {
-    if (!opts.silentEmpty) setEditStatus('ok', 'ไม่มีรายการค้างในคิว');
-    return;
-  }
-  if (!isCaptureConfigured()) {
-    setEditStatus('err', '⚠️ กรุณาเข้าสู่ระบบก่อนส่งคิว');
-    return;
-  }
-  _queueFlushing = true;
-  setEditStatus('ok', `⏳ กำลังส่งคิว ${captureQueue.length} รายการ...`);
-  let sent = 0;
-  try {
-    while (captureQueue.length > 0) {
-      const item = captureQueue[0];
-      try {
-        const payload = Object.assign({}, item);
-        delete payload.queued_at;
-        await postToCaptureEndpoint(payload);
-        captureQueue.shift();
-        sent++;
-        saveCaptureQueue();
-      } catch (err) {
-        const msg = String((err && err.message) || err || '');
-        if (/เซสชัน|หมดอายุ|unauthorized|invalid token|invalid session|HTTP 401|HTTP 403/i.test(msg)) {
-          setEditStatus('err', '🔒 เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
-          wipeLocalSessionData();
-          showAuthGate('login', '🔒 เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
-          return;
-        }
-        setEditStatus('err', `⚠️ ส่งสำเร็จ ${sent} รายการ, ค้าง ${captureQueue.length} รายการ (${msg})`);
-        saveCaptureQueue();
-        return;
-      }
-    }
-    setEditStatus('ok', `✅ ส่งคิวครบ ${sent} รายการแล้ว`);
-    showToast(`✅ ส่งคิวครบ ${sent} รายการแล้ว`, 2600);
-    setTimeout(() => syncData(true), 1200);
-  } finally {
-    _queueFlushing = false;
-  }
+  if (!opts.silentEmpty) setEditStatus('ok', 'Firestore ซิงก์ข้อมูลอัตโนมัติในตัวแล้ว');
 }
 
-async function testCaptureConnection() {
-  saveCaptureCfg();
-  if (!isCaptureConfigured()) return;
-  setSettingsStatus('ok', '⏳ กำลังทดสอบเชื่อมต่อ Apps Script...');
-  try {
-    const res = await postToCaptureEndpoint({ action: 'ping' });
-    setSettingsStatus('ok', `✅ เชื่อมต่อสำเร็จ! Sync Engine v${res.version || '-'} (${res.server_time || ''})`);
-    showToast('✅ เชื่อมต่อ Apps Script สำเร็จ', 2200);
-  } catch (err) {
-    setSettingsStatus('err', `❌ เชื่อมต่อไม่สำเร็จ: ${err.message}`);
-  }
-}
+async function testCaptureConnection() {}
 
 async function triggerRemotePriceRefresh() {
-  if (!isCaptureConfigured()) {
-    openSettingsDialog();
-    setSettingsStatus('warn', 'ℹ️ ตั้งค่า Web App URL & Token ก่อนสั่งอัปเดตราคาทันทีจากในแอป (หรือรันอัตโนมัติทุกวัน 04:00 น.)');
+  if (!hasFirebaseBridge() || !_fbUserSignedIn) {
+    showToast('🔒 กรุณาเข้าสู่ระบบก่อนขออัปเดตราคา', 2600);
     return;
   }
-  showToast('⏳ กำลังสั่งอัปเดตราคาสินทรัพย์ทั้งหมด...', 2400);
+  showToast('⏳ ส่งคำขออัปเดตราคาแล้ว (Apps Script จะดึงรอบถัดไปหรือทุกวัน 04:00 น.)', 3200);
   try {
-    const res = await postToCaptureEndpoint({ action: 'refresh_prices' });
-    const ps = res.price_sync || {};
-    if (ps.failed > 0) {
-      showToast(`⚠️ อัปเดตราคาแล้ว: สำเร็จ ${ps.ok}/${ps.total}, พลาด ${ps.failed} ตัว`, 3800);
-    } else {
-      showToast(`🟢 อัปเดตราคาสินทรัพย์ครบ ${ps.ok}/${ps.total} ตัวแล้ว`, 2800);
-    }
-    setTimeout(() => syncData(false), 1200);
+    await window.SBFirebase.requestManualSync('prices');
   } catch (err) {
-    showToast(`❌ อัปเดตราคาไม่สำเร็จ: ${err.message}`, 3600);
+    showToast(`❌ ส่งคำขอไม่สำเร็จ: ${err.message}`, 3200);
   }
 }
 
 async function syncNoteSummariesWithCloud(opts = {}) {
-  if (_noteSumSyncInFlight) return false;
-  if (!noteSummariesDirty || !isCaptureConfigured()) return false;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (_noteSumSyncInFlight || !hasFirebaseBridge() || !_fbUserSignedIn) return false;
+  if (!noteSummariesDirty) return false;
   _noteSumSyncInFlight = true;
   const startSeq = noteSummariesMutSeq;
   try {
-    const res = await postToCaptureEndpoint({
-      action: 'save_note_summary',
-      note_summaries: noteSummariesMap
-    });
-    if (res && res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
-      applyMergedCloudNoteSummaries(res.note_summaries);
+    const entries = Object.entries(noteSummariesMap || {});
+    for (let i = 0; i < entries.length; i++) {
+      const [k, v] = entries[i];
+      await window.SBFirebase.saveNoteSummary(k, v && v.text ? v.text : '', v && v.ts ? v.ts : Date.now());
     }
     if (noteSummariesMutSeq === startSeq) {
       noteSummariesDirty = false;
@@ -977,9 +815,7 @@ async function syncNoteSummariesWithCloud(opts = {}) {
     }
     return true;
   } catch (err) {
-    const msg = String((err && err.message) || err || '');
-    if (/ไม่รู้จัก\s*action/i.test(msg)) return false;
-    if (!opts.silent) setSettingsStatus('err', `❌ ซิงก์สรุปโน้ตไม่สำเร็จ: ${msg}`);
+    if (!opts.silent) setSettingsStatus('err', `❌ ซิงก์สรุปโน้ตไม่สำเร็จ: ${err.message}`);
     return false;
   } finally {
     _noteSumSyncInFlight = false;
@@ -988,23 +824,16 @@ async function syncNoteSummariesWithCloud(opts = {}) {
 
 async function syncMarksWithCloud(mode = 'merge', opts = {}) {
   const silent = Boolean(opts && opts.silent);
-  if (!isCaptureConfigured()) return false;
+  if (!hasFirebaseBridge() || !_fbUserSignedIn) return false;
   if (_marksSyncInFlight) {
     _marksSyncPending = true;
     return false;
   }
   _marksSyncInFlight = true;
   const startSeq = marksMutSeq;
-  if (!silent) setSettingsStatus('ok', '⏳ กำลังซิงก์หมุดปัก & รายการติ๊กเสร็จ...');
   try {
-    const payload = mode === 'pull'
-      ? { action: 'sync_marks', mode: 'pull' }
-      : Object.assign({ action: 'sync_marks', mode }, buildMarksPayload());
-    const res = await postToCaptureEndpoint(payload);
-    if (res.marks) {
-      applyMergedCloudMarks(res.marks);
-    }
-    if (mode !== 'pull' && marksMutSeq === startSeq) {
+    await window.SBFirebase.saveMarks(buildMarksPayload());
+    if (marksMutSeq === startSeq) {
       marksDirty = false;
       saveLocalMarks();
     }
@@ -1013,20 +842,11 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
     if (statusEl) {
       statusEl.textContent = `ซิงก์ล่าสุดเมื่อ ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`;
     }
-    if (!silent) {
-      setSettingsStatus('ok', `✅ ซิงก์หมุด & ติ๊กเสร็จเรียบร้อย (${Object.keys(pinMap).length} หมุด, ${Object.keys(doneMap).length} เสร็จ)`);
-      showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2400);
-    }
-    if (marksDirty && marksMutSeq !== startSeq) {
-      _marksSyncPending = true;
-    }
+    if (!silent) showToast('☁️ ซิงก์หมุดและติ๊กเสร็จข้ามเครื่องแล้ว', 2000);
+    if (marksDirty && marksMutSeq !== startSeq) _marksSyncPending = true;
     return true;
   } catch (err) {
     if (!silent) setSettingsStatus('err', `❌ ซิงก์ไม่สำเร็จ: ${err.message}`);
-    else {
-      const statusEl = document.getElementById('marks-sync-status');
-      if (statusEl) statusEl.textContent = `⚠️ ซิงก์อัตโนมัติรอเชื่อมต่อ: ${err.message}`;
-    }
     return false;
   } finally {
     _marksSyncInFlight = false;
@@ -1037,7 +857,7 @@ async function syncMarksWithCloud(mode = 'merge', opts = {}) {
   }
 }
 
-/* ==================== v9.19.0 / v9.24.0: OWNER LOCK GATE, LOCAL PIN, BIOMETRIC, AUTO-LOCK & PAIRING ==================== */
+/* ==================== v10.0.0: FIREBASE AUTH, LOCAL PIN, BIOMETRIC, AUTO-LOCK & TEMP MODE ==================== */
 function getStoredPinRecord() {
   try {
     const raw = localStorage.getItem(SB_LOCAL_PIN_KEY);
@@ -1080,9 +900,15 @@ function isAppUnlocked() {
 function getAutoLockMinutes() {
   if (_cachedAutoLockMins !== null) return _cachedAutoLockMins;
   try {
-    const v = Number(localStorage.getItem(SB_AUTOLOCK_MIN_KEY) || 0);
-    _cachedAutoLockMins = [0, 5, 15, 30].includes(v) ? v : 0;
-  } catch (e) { _cachedAutoLockMins = 0; }
+    const raw = localStorage.getItem(SB_AUTOLOCK_MIN_KEY);
+    if (raw === null || raw === '') {
+      // Security default: 15 minutes when device lock is configured
+      _cachedAutoLockMins = 15;
+    } else {
+      const v = Number(raw);
+      _cachedAutoLockMins = [0, 5, 15, 30].includes(v) ? v : 15;
+    }
+  } catch (e) { _cachedAutoLockMins = 15; }
   return _cachedAutoLockMins;
 }
 
@@ -1523,6 +1349,7 @@ const ALL_DIALOG_OVERLAYS = [
   ['backlink-dialog', 'backlink'],
   ['edit-dialog', 'edit'],
   ['settings-dialog', 'settings'],
+  ['mail-rules-dialog', 'mail-rules'],
   ['detail-dialog', 'detail'],
   ['confirm-dialog', 'confirm'],
   ['pin-dialog', 'pin'],
@@ -1564,19 +1391,46 @@ function closeAllOpenDialogs(opts = {}) {
   if (typeof closePagePicker === 'function') closePagePicker({ skipHistoryBack: true });
 }
 
+function clearSensitiveDomAndMemory() {
+  DB = {};
+  NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
+  if (typeof _fbClinicLogs !== 'undefined') _fbClinicLogs = [];
+  if (typeof _fbWeeklySummaries !== 'undefined') _fbWeeklySummaries = [];
+  if (typeof _fbEmails !== 'undefined') _fbEmails = [];
+  if (typeof _fbGeminiDoc !== 'undefined') _fbGeminiDoc = null;
+  if (typeof _fbRefIndex !== 'undefined') _fbRefIndex = { generated_at: '', categories: 0, counts: { total: 0, by_collection: {} }, items: [] };
+  if (typeof MAIL_RULES !== 'undefined') MAIL_RULES = [];
+  if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
+  lastDataStamp = '';
+  [
+    'today-content', 'kpi-today', 'weekly-tbody', 'weekly-mobile', 'weekly-chart', 'weekly-3x3-body',
+    'clinic-tbody', 'clinic-mobile', 'kpi-clinic', 'clinic-analytics-body',
+    'system-tbody', 'system-mobile', 'system-kanban', 'kpi-system',
+    'stock-tbody', 'stock-mobile', 'kpi-stock',
+    'mail-tbody', 'mail-mobile', 'kpi-mail',
+    'watchlist-tbody', 'watchlist-mobile', 'kpi-watchlist',
+    'note-tbody', 'note-mobile', 'note-rediscovery-body', 'kpi-note',
+    'detail-dialog-body'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+  if (typeof TAB_ORDER !== 'undefined' && typeof dirtyTabs !== 'undefined') {
+    TAB_ORDER.forEach(t => dirtyTabs.add(t));
+  }
+}
+
 function showAuthGate(mode = 'login', msg = '') {
   abortPendingBiometric();
   closeAllOpenDialogs({ skipHistoryBack: true });
   setShellLocked(true);
   const loginForm = document.getElementById('auth-login-form');
-  const setupForm = document.getElementById('auth-setup-form');
   const pinForm = document.getElementById('auth-pin-form');
   const title = document.getElementById('auth-gate-title');
   const sub = document.getElementById('auth-gate-sub');
   const guide = document.getElementById('auth-setup-guide');
-  const savedUrl = getSavedApiUrl();
+  const fbLink = document.getElementById('auth-browser-fallback');
   if (loginForm) loginForm.classList.add('is-hidden');
-  if (setupForm) setupForm.classList.add('is-hidden');
   if (pinForm) pinForm.classList.add('is-hidden');
 
   if (mode === 'pin') {
@@ -1600,92 +1454,50 @@ function showAuthGate(mode = 'login', msg = '') {
       if (hasBio) document.getElementById('auth-bio-btn')?.focus();
       else if (hasPin) document.getElementById('auth-pin-input')?.focus();
     }, 50);
-  } else if (mode === 'setup') {
-    if (setupForm) setupForm.classList.remove('is-hidden');
-    if (guide) guide.style.display = '';
-    if (title) title.textContent = 'เข้าสู่ระบบครั้งแรก';
-    if (sub) sub.textContent = 'เชื่อมต่อด้วย CAPTURE_TOKEN เพื่อเข้าไปตั้ง Username / Password';
-    const urlEl = document.getElementById('auth-url');
-    if (urlEl && savedUrl) urlEl.value = savedUrl;
-    setTimeout(() => {
-      if (urlEl && !urlEl.value) urlEl.focus();
-      else document.getElementById('auth-token')?.focus();
-    }, 50);
   } else {
     if (loginForm) loginForm.classList.remove('is-hidden');
     if (guide) guide.style.display = '';
     if (title) title.textContent = 'Second Brain (Private)';
-    if (sub) sub.textContent = 'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านของคุณ';
-    const urlWrap = document.getElementById('auth-login-url-wrap');
-    const urlEl = document.getElementById('auth-login-url');
-    if (urlEl && savedUrl) urlEl.value = savedUrl;
-    if (urlWrap) urlWrap.style.display = savedUrl ? 'none' : '';
-    const userEl = document.getElementById('auth-user');
-    if (userEl && authUsername && !userEl.value) userEl.value = authUsername;
-    setTimeout(() => {
-      if (!savedUrl && urlEl && !urlEl.value) urlEl.focus();
-      else if (userEl && !userEl.value) userEl.focus();
-      else document.getElementById('auth-pass')?.focus();
-    }, 50);
+    if (sub) sub.textContent = 'พื้นที่ส่วนตัว — เข้าสู่ระบบด้วยบัญชี Google เจ้าของ';
+    if (fbLink && hasFirebaseBridge()) {
+      fbLink.href = window.SBFirebase.getStandaloneUrl();
+      fbLink.classList.toggle('is-hidden', !window.SBFirebase.isEmbeddedContext());
+    }
   }
   setAuthStatus(msg ? 'err' : '', msg);
 }
 
 function applyPrivateMetadataUi() {
   const meta = (DB && DB.metadata) || {};
-  const owner = String(meta.owner || '').trim();
+  const owner = _appUnlocked ? String(meta.owner || '').trim() : '';
   const h1 = document.getElementById('hero-greeting');
   if (h1) h1.textContent = owner ? `สวัสดีค่ะ ${owner} ✨` : 'Second Brain ✨';
+  const brandSub = document.getElementById('sb-brand-sub');
+  if (brandSub) brandSub.textContent = _appUnlocked ? (String(meta.workspace_label || '').trim() || 'Private Workspace') : 'Personal Workspace';
   if (_appUnlocked && owner) {
     document.title = `Second Brain — ${owner}`;
   } else {
     document.title = 'Second Brain — Private Workspace';
   }
-  const links = meta.links || {};
-  const weeklyA = document.getElementById('mp-link-weekly');
-  const masterA = document.getElementById('mp-link-master');
-  const weeklyUrl = safeGoogleUrl(links.weekly_folder);
-  if (weeklyA) {
-    if (weeklyUrl) {
-      weeklyA.href = weeklyUrl;
-      weeklyA.classList.remove('is-hidden');
+  const links = _appUnlocked ? (meta.links || {}) : {};
+  const setGoogleLink = (id, url) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const clean = safeGoogleUrl(url);
+    if (clean) {
+      el.href = clean;
+      el.classList.remove('is-hidden');
     } else {
-      weeklyA.href = '#';
-      weeklyA.classList.add('is-hidden');
+      el.href = '#';
+      el.classList.add('is-hidden');
     }
-  }
-  const wkCardLink = document.getElementById('weekly-doc-link');
-  if (wkCardLink) {
-    const wkUrl = safeGoogleUrl(DB?.weekly_doc_url || DB?.w42_doc_url || links.weekly_folder || '');
-    if (wkUrl) {
-      wkCardLink.href = wkUrl;
-      wkCardLink.classList.remove('is-hidden');
-    } else {
-      wkCardLink.href = '#';
-      wkCardLink.classList.add('is-hidden');
-    }
-  }
-  const noteDriveA = document.getElementById('note-drive-link');
-  const idxUrl = safeGoogleUrl(links.reference_folder) || safeGoogleUrl(links.index_folder);
-  if (noteDriveA) {
-    if (idxUrl) {
-      noteDriveA.href = idxUrl;
-      noteDriveA.classList.remove('is-hidden');
-    } else {
-      noteDriveA.href = '#';
-      noteDriveA.classList.add('is-hidden');
-    }
-  }
-  const masterUrl = safeGoogleUrl(links.master_doc);
-  if (masterA) {
-    if (masterUrl) {
-      masterA.href = masterUrl;
-      masterA.classList.remove('is-hidden');
-    } else {
-      masterA.href = '#';
-      masterA.classList.add('is-hidden');
-    }
-  }
+  };
+  setGoogleLink('mp-link-weekly', links.weekly_folder);
+  setGoogleLink('weekly-doc-link', DB?.weekly_doc_url || links.weekly_folder || '');
+  setGoogleLink('note-drive-link', links.reference_folder || '');
+  setGoogleLink('mp-link-master', links.master_doc);
+  setGoogleLink('sys-rolling-link', links.sys_rolling_doc || links.sys_rolling);
+  setGoogleLink('stock-rolling-link', links.stock_rolling_doc || links.stock_rolling);
   const lockBtn = document.getElementById('mp-lock-btn');
   if (lockBtn) lockBtn.classList.toggle('is-hidden', !hasDeviceLock());
 }
@@ -1693,15 +1505,20 @@ function applyPrivateMetadataUi() {
 function refreshPrivacySettingsUi() {
   const loginSt = document.getElementById('priv-login-status');
   if (loginSt) {
-    loginSt.textContent = authUsername
-      ? `บัญชี: ${authUsername} ✅`
-      : (isCaptureConfigured() ? 'ยังไม่ได้ตั้ง Username / Password' : 'ยังไม่ได้เข้าสู่ระบบ');
+    const u = hasFirebaseBridge() ? window.SBFirebase.getCurrentUser() : null;
+    loginSt.textContent = u && u.email
+      ? `บัญชี Google: ${u.email} ✅`
+      : (_fbUserSignedIn ? 'เข้าสู่ระบบแล้ว ✅' : 'ยังไม่ได้เข้าสู่ระบบ');
   }
-  const credUser = document.getElementById('cred-username');
-  if (credUser && authUsername && !credUser.value) credUser.value = authUsername;
-  const curWrap = document.getElementById('cred-cur-pass-wrap');
-  const isSessionTok = String(captureCfg.token || '').startsWith('sess_');
-  if (curWrap) curWrap.classList.toggle('is-hidden', !isSessionTok);
+  const tempChk = document.getElementById('priv-temp-device-chk');
+  if (tempChk && hasFirebaseBridge()) {
+    tempChk.checked = Boolean(window.SBFirebase.isTempDeviceMode());
+  }
+  const androidBox = document.getElementById('priv-android-box');
+  if (androidBox) {
+    const hasBridge = Boolean(typeof window !== 'undefined' && window.SecondBrainAndroid && typeof window.SecondBrainAndroid.openNotificationSettings === 'function');
+    androidBox.classList.toggle('is-hidden', !hasBridge);
+  }
   const pinSt = document.getElementById('priv-pin-status');
   const rmBtn = document.getElementById('priv-pin-remove-btn');
   const hasPin = hasLocalPin();
@@ -1733,6 +1550,25 @@ function refreshPrivacySettingsUi() {
   if (lockBtn) lockBtn.classList.toggle('is-hidden', !hasLock);
 }
 
+async function toggleTempDeviceMode(enabled) {
+  if (!hasFirebaseBridge()) return;
+  const flag = await window.SBFirebase.setTempDeviceMode(Boolean(enabled));
+  showToast(
+    flag
+      ? '🛡️ เปิดโหมดเครื่องชั่วคราวแล้ว (ปิดแท็บจะหลุดออกจากระบบทันที)'
+      : 'ℹ️ ปิดโหมดเครื่องชั่วคราวแล้ว (จำการล็อกอินบนเครื่องนี้)',
+    3000
+  );
+}
+
+function openAndroidReminderSettings() {
+  try {
+    if (window.SecondBrainAndroid && typeof window.SecondBrainAndroid.openNotificationSettings === 'function') {
+      window.SecondBrainAndroid.openNotificationSettings();
+    }
+  } catch (e) {}
+}
+
 function promptSetLocalPin() {
   if (!window.crypto || !window.crypto.subtle) {
     showToast('⚠️ เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส PIN (ต้องเปิดผ่าน HTTPS)', 3200);
@@ -1744,7 +1580,7 @@ function promptSetLocalPin() {
 async function removeLocalPin() {
   const ok = await openConfirmDialog({
     title: 'ลบรหัส PIN',
-    message: 'ต้องการลบรหัส PIN สำหรับปลดล็อกเครื่องนี้หรือไม่? (ยังต้องใช้รหัสผ่านหากล็อกเอาท์)',
+    message: 'ต้องการลบรหัส PIN สำหรับปลดล็อกเครื่องนี้หรือไม่?',
     confirmLabel: 'ลบ PIN',
     danger: true
   });
@@ -1765,306 +1601,123 @@ function lockAppNow() {
     return;
   }
   try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
+  clearSensitiveDomAndMemory();
   showAuthGate('pin');
 }
 
 function copyServerLink() {
-  const url = getSavedApiUrl();
-  if (!url) {
-    showToast('⚠️ กรุณาเชื่อมต่อเซิร์ฟเวอร์ก่อนคัดลอกลิงก์', 2600);
-    return;
-  }
-  try {
-    const link = window.location.origin + window.location.pathname + '#server=' + utf8ToB64Url(url);
-    copyTextToClipboard(link, '🔗 คัดลอกลิงก์เปิดแอปแล้ว (ไม่มีรหัสผ่าน) — เปิดในอีกเครื่องแล้วล็อกอินด้วย Username / Password');
-  } catch (e) {
-    showToast('❌ สร้างลิงก์ไม่สำเร็จ', 2400);
-  }
+  copyTextToClipboard(window.location.origin + window.location.pathname, '🔗 คัดลอกลิงก์เปิดแอปแล้ว');
 }
 
 function copyDevicePairingLink() {
   copyServerLink();
 }
 
-function wipeLocalSessionData(opts = {}) {
+function wipeLocalSessionData() {
   abortPendingBiometric();
   closeAllOpenDialogs({ skipHistoryBack: true });
-  const keepApiUrl = !opts.wipeServerUrl;
-  const savedUrl = keepApiUrl ? getSavedApiUrl() : '';
   if (_marksSyncTimer) { clearTimeout(_marksSyncTimer); _marksSyncTimer = null; }
   _marksSyncPending = false;
   try {
     Object.keys(localStorage).forEach(k => {
-      if (!k.startsWith('sb_')) return;
-      if (keepApiUrl && k === SB_API_URL_KEY) return;
-      localStorage.removeItem(k);
+      if (k.startsWith('sb_')) localStorage.removeItem(k);
     });
-    Object.keys(sessionStorage).forEach(k => { if (k.startsWith('sb_')) sessionStorage.removeItem(k); });
-    if (savedUrl) localStorage.setItem(SB_API_URL_KEY, savedUrl);
+    Object.keys(sessionStorage).forEach(k => {
+      if (k.startsWith('sb_')) sessionStorage.removeItem(k);
+    });
   } catch (e) {}
-  DB = {};
-  NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
-  if (typeof invalidateUnifiedNotesCache === 'function') invalidateUnifiedNotesCache();
+  _fbClinicLogs = [];
+  _fbWeeklySummaries = [];
+  _fbEmails = [];
+  _fbGeminiDoc = null;
+  _fbRefIndex = { generated_at: '', categories: 0, counts: { total: 0, by_collection: {} }, items: [] };
+  MAIL_RULES = [];
+  _fbUserSignedIn = false;
   doneMap = {}; doneDelMap = {};
   pinMap = {}; pinDelMap = {};
   marksDirty = false;
   noteSummariesMap = {};
   noteSummariesDirty = false;
   noteSummariesMutSeq = 0;
-  _cachedAutoLockMins = 0;
-  lastDataStamp = '';
+  _cachedAutoLockMins = null;
   lastSyncSource = 'unknown';
   authUsername = '';
-  captureCfg = { url: savedUrl, token: '' };
+  captureCfg = { url: '', token: '' };
   captureQueue = [];
   clinicPeriod = 'all';
   mailHideRead = false;
   _openedGmailAt = 0;
   _lastGmailPullAt = 0;
   _gmailSyncAuthMissing = false;
-  [
-    'cap-cfg-token', 'auth-token', 'auth-pass', 'auth-pin-input',
-    'cred-cur-pass', 'cred-new-pass', 'pin-input-1', 'pin-input-2'
-  ].forEach(id => {
+  clearSensitiveDomAndMemory();
+  ['auth-pin-input', 'pin-input-1', 'pin-input-2'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  [
-    'today-content', 'weekly-tbody', 'weekly-mobile',
-    'clinic-tbody', 'clinic-mobile',
-    'system-tbody', 'system-mobile', 'system-kanban',
-    'stock-tbody', 'stock-mobile',
-    'mail-tbody', 'mail-mobile',
-    'watchlist-tbody', 'watchlist-mobile',
-    'note-tbody', 'note-mobile', 'note-rediscovery-list'
-  ].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = '';
-  });
-  if (typeof TAB_ORDER !== 'undefined' && typeof dirtyTabs !== 'undefined') {
-    TAB_ORDER.forEach(t => dirtyTabs.add(t));
-  }
   updateOfflineQueueUi();
   if (typeof syncMailHideReadBtn === 'function') syncMailHideReadBtn();
   applyPrivateMetadataUi();
 }
 
-async function logoutAndWipeDevice(opts = {}) {
-  const allDevices = Boolean(opts && opts.allDevices);
-  const confirmMsg = allDevices
-    ? 'ออกจากระบบทุกเครื่องพร้อมกัน? เครื่องอื่นทั้งหมดจะต้องล็อกอินด้วยรหัสผ่านใหม่ทันที'
-    : 'ออกจากระบบและล้างข้อมูลออกจากเครื่องนี้?';
+async function logoutAndWipeDevice() {
   const ok = await openConfirmDialog({
-    title: allDevices ? 'ออกจากระบบทุกเครื่อง' : 'ออกจากระบบเครื่องนี้',
-    message: confirmMsg,
-    confirmLabel: allDevices ? 'ออกทุกเครื่อง' : 'ออกจากระบบ',
+    title: 'ออกจากระบบเครื่องนี้',
+    message: 'ออกจากระบบ Google Account และล้างข้อมูลในหน่วยความจำของเครื่องนี้?',
+    confirmLabel: 'ออกจากระบบ',
     danger: true
   });
   if (!ok) return;
-  let remoteLogoutFailed = false;
-  if (isCaptureConfigured()) {
-    try {
-      await postToServerUrl(captureCfg.url, { token: captureCfg.token, action: 'logout', all_devices: allDevices }, { timeoutMs: 4000 });
-    } catch (e) {
-      remoteLogoutFailed = true;
-    }
-  }
-  if (allDevices && remoteLogoutFailed) {
-    const proceed = await openConfirmDialog({
-      title: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ',
-      message: 'ไม่สามารถเพิกถอนเซสชันบนเครื่องอื่นได้ในขณะนี้ เซสชันอื่นอาจยังใช้งานได้จนกว่าจะลองใหม่ตอนออนไลน์ ต้องการล้างข้อมูลออกจากเครื่องนี้เลยหรือไม่?',
-      confirmLabel: 'ล้างเครื่องนี้เลย',
-      danger: true
-    });
-    if (!proceed) return;
-  }
-  wipeLocalSessionData(opts);
-  showAuthGate('login');
-  showToast(
-    allDevices && remoteLogoutFailed
-      ? '⚠️ ล้างเครื่องนี้แล้ว แต่เซสชันเครื่องอื่นอาจยังทำงานอยู่ (กรุณาลองใหม่เมื่อออนไลน์)'
-      : (allDevices ? '🚫 ออกจากระบบทุกเครื่องเรียบร้อยแล้ว' : '🚪 ออกจากระบบและล้างข้อมูลเครื่องนี้แล้ว'),
-    allDevices && remoteLogoutFailed ? 4200 : 2600
-  );
-}
-
-async function loginWithPassword(url, username, password) {
-  const cleanUrl = String(url || getSavedApiUrl() || '').trim();
-  const cleanUser = String(username || '').trim();
-  const cleanPass = String(password || '').trim();
-  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
-    throw new Error('กรุณากรอกลิงก์ Apps Script Web App URL ให้ถูกต้อง');
-  }
-  if (!cleanUser || !cleanPass) {
-    throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบ');
-  }
-  const res = await postToServerUrl(cleanUrl, {
-    action: 'login',
-    username: cleanUser,
-    password: cleanPass,
-    device_label: getDeviceLabel()
-  });
-  saveApiUrl(cleanUrl);
-  captureCfg = { url: cleanUrl, token: String(res.session_token || '').trim() };
-  authUsername = String(res.username || cleanUser).trim();
   try {
-    localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg));
-    localStorage.setItem(SB_AUTH_USER_KEY, authUsername);
-    sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
+    if (hasFirebaseBridge()) await window.SBFirebase.signOut();
   } catch (e) {}
-  if (res.marks) applyMergedCloudMarks(res.marks);
-  if (res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
-    applyMergedCloudNoteSummaries(res.note_summaries);
-  }
-  if (res.notion_index && typeof setNotionIndexData === 'function') {
-    setNotionIndexData(res.notion_index);
-  }
-  if (res.data) {
-    DB = normalizeDbClient(res.data);
-    lastDataStamp = dataStampOf(res.data);
-    lastSyncSource = 'live';
-    try { localStorage.setItem('sb_master_data_cache', JSON.stringify(res.data)); } catch (e) {}
-  }
-  const passEl = document.getElementById('auth-pass');
-  if (passEl) passEl.value = '';
-  enterUnlockedApp({ skipInitialSync: Boolean(res.data) });
-  showToast(`✅ ยินดีต้อนรับ ${authUsername}`, 2200);
-  return true;
+  wipeLocalSessionData();
+  showAuthGate('login');
+  showToast('🚪 ออกจากระบบและล้างข้อมูลออกจากเครื่องแล้ว', 2600);
 }
 
-async function submitSetCredentials() {
-  if (!isCaptureConfigured()) {
-    setSettingsStatus('err', '⚠️ กรุณาเข้าสู่ระบบก่อนตั้งชื่อผู้ใช้และรหัสผ่าน');
+async function signInWithGoogleAccount() {
+  if (!hasFirebaseBridge()) {
+    setAuthStatus('err', '❌ ไม่สามารถโหลดระบบยืนยันตัวตน Firebase ได้');
     return;
   }
-  const u = String(document.getElementById('cred-username')?.value || '').trim();
-  const curPass = String(document.getElementById('cred-cur-pass')?.value || '').trim();
-  const newPass = String(document.getElementById('cred-new-pass')?.value || '').trim();
-  if (u.length < 3) {
-    setSettingsStatus('err', '⚠️ ชื่อผู้ใช้ต้องมีอย่างน้อย 3 ตัวอักษร');
-    return;
-  }
-  if (newPass.length < 6) {
-    setSettingsStatus('err', '⚠️ รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
-    return;
-  }
-  const btn = document.getElementById('cred-save-btn');
+  const btn = document.getElementById('auth-google-btn');
+  const fbLink = document.getElementById('auth-browser-fallback');
   if (btn) btn.disabled = true;
-  setSettingsStatus('ok', '⏳ กำลังบันทึกรหัสผ่านใหม่...');
+  setAuthStatus('info', '⏳ กำลังเปิดหน้าต่างเข้าสู่ระบบ Google...');
   try {
-    const res = await postToCaptureEndpoint({
-      action: 'set_credentials',
-      username: u,
-      current_password: curPass,
-      new_password: newPass,
-      device_label: getDeviceLabel()
-    });
-    if (res.session_token) {
-      captureCfg.token = String(res.session_token).trim();
-      try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
-    }
-    authUsername = String(res.username || u).trim();
-    try { localStorage.setItem(SB_AUTH_USER_KEY, authUsername); } catch (e) {}
-    const cpEl = document.getElementById('cred-cur-pass');
-    const npEl = document.getElementById('cred-new-pass');
-    if (cpEl) cpEl.value = '';
-    if (npEl) npEl.value = '';
-    refreshPrivacySettingsUi();
-    setSettingsStatus('ok', `✅ ตั้งบัญชี ${authUsername} เรียบร้อยแล้ว (เครื่องอื่นต้องล็อกอินใหม่)`);
-    showToast('✅ บันทึก Username / Password เรียบร้อย', 2400);
+    const res = await window.SBFirebase.signInWithGoogle();
+    if (res && res.redirecting) return;
+    setAuthStatus('ok', '✅ ยืนยันตัวตนสำเร็จ กำลังโหลดข้อมูล...');
   } catch (err) {
-    setSettingsStatus('err', `❌ บันทึกไม่สำเร็จ: ${err.message}`);
+    const msg = (err && err.message) || 'เข้าสู่ระบบไม่สำเร็จ';
+    setAuthStatus('err', '❌ ' + msg);
+    if (fbLink && err && err.showOpenInBrowser) {
+      fbLink.href = err.standaloneUrl || window.SBFirebase.getStandaloneUrl();
+      fbLink.classList.remove('is-hidden');
+    }
   } finally {
     if (btn) btn.disabled = false;
   }
 }
 
-async function verifyAndPairCredentials(url, token, opts = {}) {
-  const cleanUrl = String(url || '').trim();
-  const cleanTok = String(token || '').trim();
-  if (!/^https:\/\/script\.google\.com\//i.test(cleanUrl)) {
-    throw new Error('URL ต้องขึ้นต้นด้วย https://script.google.com/');
-  }
-  if (!cleanTok) {
-    throw new Error('กรุณากรอก CAPTURE_TOKEN');
-  }
-  const prevCfg = Object.assign({}, captureCfg);
-  captureCfg = { url: cleanUrl, token: cleanTok };
-  try {
-    const res = await postToCaptureEndpoint({ action: 'get_data', known_updated: '' });
-    saveApiUrl(cleanUrl);
-    try { localStorage.setItem(SB_CAPTURE_CFG_KEY, JSON.stringify(captureCfg)); } catch (e) {}
-    if (res.marks) applyMergedCloudMarks(res.marks);
-    if (res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
-      applyMergedCloudNoteSummaries(res.note_summaries);
-    }
-    if (res.notion_index && typeof setNotionIndexData === 'function') {
-      setNotionIndexData(res.notion_index);
-    }
-    if (res.data) {
-      DB = normalizeDbClient(res.data);
-      lastDataStamp = dataStampOf(res.data);
-      lastSyncSource = 'live';
-      try { localStorage.setItem('sb_master_data_cache', JSON.stringify(res.data)); } catch (e) {}
-    }
-    try { sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1'); } catch (e) {}
-    enterUnlockedApp({ skipInitialSync: Boolean(res.data) });
-    if (!opts.silent) showToast('✅ ยืนยันตัวตนสำเร็จ — ตั้ง Username / Password ในเมนู 🛡️ ความเป็นส่วนตัว ได้เลย', 3200);
-    return true;
-  } catch (err) {
-    captureCfg = prevCfg;
-    throw err;
-  }
+async function loginWithPassword() {
+  return signInWithGoogleAccount();
+}
+
+async function submitSetCredentials() {}
+
+async function verifyAndPairCredentials() {
+  return signInWithGoogleAccount();
 }
 
 async function handlePairingHash() {
   const h = String(window.location.hash || '');
-  const sm = h.match(/#server=([A-Za-z0-9\-_]+)/);
-  if (sm) {
-    const encodedUrl = sm[1];
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
-    try {
-      const serverUrl = b64UrlToUtf8(encodedUrl).trim();
-      if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/i.test(serverUrl)) {
-        throw new Error('ลิงก์เซิร์ฟเวอร์ไม่ถูกต้อง');
-      }
-      const prevUrl = getSavedApiUrl();
-      if (prevUrl && serverUrl === prevUrl) {
-        showAuthGate('login');
-        setAuthStatus('ok', '🔗 เชื่อมต่อเซิร์ฟเวอร์เดิมแล้ว');
-        return true;
-      }
-      if (prevUrl && serverUrl !== prevUrl) {
-        captureCfg.token = '';
-        showAuthGate('login');
-        const urlWrap = document.getElementById('auth-login-url-wrap');
-        const urlEl = document.getElementById('auth-login-url');
-        if (urlWrap) urlWrap.style.display = '';
-        if (urlEl) urlEl.value = serverUrl;
-        setAuthStatus('warn', '⚠️ ลิงก์นี้ขอเปลี่ยนเซิร์ฟเวอร์ปลายทาง — โปรดตรวจสอบ URL ด้านบนก่อนกรอกรหัสผ่าน');
-        return true;
-      }
-      saveApiUrl(serverUrl);
-      showAuthGate('login');
-      const urlEl = document.getElementById('auth-login-url');
-      if (urlEl) urlEl.value = serverUrl;
-      setAuthStatus('ok', '🔗 เชื่อมต่อลิงก์เซิร์ฟเวอร์แล้ว — กรอก Username / Password เพื่อเข้าสู่ระบบ');
-      return true;
-    } catch (err) {
-      showAuthGate('login', '❌ ลิงก์เปิดแอปไม่ถูกต้อง: ' + (err.message || err));
-      return false;
-    }
-  }
-  const m = h.match(/#pair=([A-Za-z0-9\-_]+)/);
-  if (!m) return false;
-  // Immediately wipe deprecated pairing token from URL bar and history
+  if (!/#(?:pair|server)=/.test(h)) return false;
   if (window.history && window.history.replaceState) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   showAuthGate('login');
-  setAuthStatus('err', '⚠️ ลิงก์จับคู่แบบเก่า (#pair=) ถูกปิดใช้งานเพื่อความปลอดภัย — ใช้ลิงก์เปิดแอป (#server=) แล้วล็อกอินด้วย Username / Password แทน');
+  setAuthStatus('err', '⚠️ ลิงก์จับคู่แบบเก่าถูกปิดใช้งานเพื่อความปลอดภัย — เข้าสู่ระบบด้วย Google Account แทน');
   return false;
 }
 
@@ -2091,43 +1744,6 @@ function clearPinFailState() {
 }
 
 function initAuthGate() {
-  const loginForm = document.getElementById('auth-login-form');
-  if (loginForm) {
-    loginForm.addEventListener('submit', async e => {
-      e.preventDefault();
-      const url = document.getElementById('auth-login-url')?.value || getSavedApiUrl();
-      const user = document.getElementById('auth-user')?.value || '';
-      const pass = document.getElementById('auth-pass')?.value || '';
-      const btn = document.getElementById('auth-login-btn');
-      if (btn) btn.disabled = true;
-      setAuthStatus('info', '⏳ กำลังตรวจสอบชื่อผู้ใช้และรหัสผ่าน...');
-      try {
-        await loginWithPassword(url, user, pass);
-      } catch (err) {
-        setAuthStatus('err', '❌ ' + (err.message || err));
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-  }
-  const setupForm = document.getElementById('auth-setup-form');
-  if (setupForm) {
-    setupForm.addEventListener('submit', async e => {
-      e.preventDefault();
-      const url = document.getElementById('auth-url')?.value || '';
-      const tok = document.getElementById('auth-token')?.value || '';
-      const btn = document.getElementById('auth-submit-btn');
-      if (btn) btn.disabled = true;
-      setAuthStatus('info', '⏳ กำลังตรวจสอบสิทธิ์กับ Apps Script...');
-      try {
-        await verifyAndPairCredentials(url, tok);
-      } catch (err) {
-        setAuthStatus('err', '❌ เข้าสู่ระบบไม่สำเร็จ: ' + (err.message || err));
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-  }
   const pinForm = document.getElementById('auth-pin-form');
   if (pinForm) {
     pinForm.addEventListener('submit', async e => {
@@ -2162,9 +1778,10 @@ function initAuthGate() {
         } else {
           const nextCount = failSt.count + 1;
           if (nextCount >= 10) {
+            if (hasFirebaseBridge()) window.SBFirebase.signOut().catch(() => {});
             wipeLocalSessionData();
             clearPinFailState();
-            showAuthGate('login', '🔒 กรอก PIN ผิดครบ 10 ครั้ง — ล้างแคชเครื่องแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
+            showAuthGate('login', '🔒 กรอก PIN ผิดครบ 10 ครั้ง — ออกจากระบบเพื่อความปลอดภัยแล้ว');
             return;
           }
           if (nextCount >= 5) {
@@ -2191,6 +1808,7 @@ function initAuthGate() {
       if (mins <= 0 || !hasDeviceLock()) return;
       if (Date.now() - _lastActivityAt >= mins * 60 * 1000) {
         try { sessionStorage.removeItem(SB_PIN_UNLOCKED_KEY); } catch (e) {}
+        clearSensitiveDomAndMemory();
         showAuthGate('pin');
       }
     }, 15000);
@@ -2202,21 +1820,8 @@ function enterUnlockedApp(opts = {}) {
   _lastActivityAt = Date.now();
   clearPinFailState();
   setShellLocked(false);
-  if (!lastDataStamp) {
-    try {
-      const cached = localStorage.getItem('sb_master_data_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') {
-          DB = normalizeDbClient(parsed);
-          lastDataStamp = dataStampOf(parsed);
-          lastSyncSource = 'cache';
-        }
-      }
-    } catch (e) {}
-  }
-  if (typeof loadCachedNotionIndex === 'function' && !(NOTION_INDEX && Array.isArray(NOTION_INDEX.items) && NOTION_INDEX.items.length)) {
-    loadCachedNotionIndex();
+  if (typeof rebuildDbFromFirestoreState === 'function') {
+    rebuildDbFromFirestoreState({ skipRender: true });
   }
   applyPrivateMetadataUi();
   refreshPrivacySettingsUi();
@@ -2231,8 +1836,8 @@ function enterUnlockedApp(opts = {}) {
   if (!_appBootedOnce) {
     _appBootedOnce = true;
   }
-  if (!opts.skipInitialSync) {
-    syncData(true);
+  if (!opts.skipInitialSync && typeof consumePendingDeepLink === 'function') {
+    consumePendingDeepLink();
   }
 }
 
@@ -2418,7 +2023,7 @@ function editCurrentDetailItem() {
       <form id="detail-inline-form" class="cap-form" novalidate>
         <div class="edit-total-bar" id="det-clinic-total"><span>รวมทั้งหมด: 0 ราย</span><small>เช้า 0 • บ่าย 0 • OT 0</small></div>
         <div class="cap-row-work">
-          <label class="cap-field"><span>🌅 งานเช้า</span><input type="text" id="det-clinic-am-work" value="${esc(amWork)}" placeholder="เช่น รพ.สต.บ้านสวน"></label>
+          <label class="cap-field"><span>🌅 งานเช้า <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="det-clinic-am-work" class="is-schedule-locked" readonly value="${esc(amWork)}" placeholder="ซิงก์จากตารางเวร"></label>
           <div class="cap-field">
             <span id="lbl-det-am-vol">ยอดเช้า (ราย)</span>
             <div class="num-stepper">
@@ -2426,10 +2031,16 @@ function editCurrentDetailItem() {
               <input type="number" min="0" inputmode="numeric" id="det-clinic-am-vol" value="${esc(amVol)}" aria-labelledby="lbl-det-am-vol" placeholder="0" oninput="updateDetailClinicTotal()">
               <button type="button" data-step-target="det-clinic-am-vol" data-step-delta="1" aria-label="เพิ่มยอดเช้า">+</button>
             </div>
+            <div class="vol-presets">
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-am-vol', 0)">0</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-am-vol', 10)">10</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-am-vol', 20)">20</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-am-vol', 30)">30</button>
+            </div>
           </div>
         </div>
         <div class="cap-row-work">
-          <label class="cap-field"><span>🌇 งานบ่าย</span><input type="text" id="det-clinic-pm-work" value="${esc(pmWork)}" placeholder="เช่น OPD Fammed"></label>
+          <label class="cap-field"><span>🌇 งานบ่าย <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="det-clinic-pm-work" class="is-schedule-locked" readonly value="${esc(pmWork)}" placeholder="ซิงก์จากตารางเวร"></label>
           <div class="cap-field">
             <span id="lbl-det-pm-vol">ยอดบ่าย (ราย)</span>
             <div class="num-stepper">
@@ -2437,16 +2048,28 @@ function editCurrentDetailItem() {
               <input type="number" min="0" inputmode="numeric" id="det-clinic-pm-vol" value="${esc(pmVol)}" aria-labelledby="lbl-det-pm-vol" placeholder="0" oninput="updateDetailClinicTotal()">
               <button type="button" data-step-target="det-clinic-pm-vol" data-step-delta="1" aria-label="เพิ่มยอดบ่าย">+</button>
             </div>
+            <div class="vol-presets">
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-pm-vol', 0)">0</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-pm-vol', 10)">10</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-pm-vol', 20)">20</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-pm-vol', 30)">30</button>
+            </div>
           </div>
         </div>
         <div class="cap-row-work">
-          <label class="cap-field"><span>🌙 นอกเวลา (OT)</span><input type="text" id="det-clinic-ot" value="${esc(otWork)}" placeholder="เช่น คลินิกนอกเวลา"></label>
+          <label class="cap-field"><span>🌙 นอกเวลา (OT) <span class="schedule-ro-badge">🔒 Calendar/Sheet</span></span><input type="text" id="det-clinic-ot" class="is-schedule-locked" readonly value="${esc(otWork)}" placeholder="ซิงก์จากตารางเวร"></label>
           <div class="cap-field">
             <span id="lbl-det-ot-vol">ยอด OT (ราย)</span>
             <div class="num-stepper">
               <button type="button" data-step-target="det-clinic-ot-vol" data-step-delta="-1" aria-label="ลดยอดนอกเวลา">−</button>
               <input type="number" min="0" inputmode="numeric" id="det-clinic-ot-vol" value="${esc(otVol)}" aria-labelledby="lbl-det-ot-vol" placeholder="0" oninput="updateDetailClinicTotal()">
               <button type="button" data-step-target="det-clinic-ot-vol" data-step-delta="1" aria-label="เพิ่มยอดนอกเวลา">+</button>
+            </div>
+            <div class="vol-presets">
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-ot-vol', 0)">ไม่มี</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-ot-vol', 5)">5</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-ot-vol', 10)">10</button>
+              <button type="button" class="vol-preset-btn" onclick="setEditVolPreset('det-clinic-ot-vol', 20)">20</button>
             </div>
           </div>
         </div>
@@ -2461,48 +2084,8 @@ function editCurrentDetailItem() {
     `;
     focusId = 'det-clinic-am-vol';
   } else if (ctx.type === 'system') {
-    const pid = String(ctx.key || '').trim().toUpperCase();
-    const p = (DB.project_board || []).find(r => String(r.proj_id || '').trim().toUpperCase() === pid);
-    if (!p) return;
-    const phaseVal = String(p.phase || 'planning').trim().toLowerCase() || 'planning';
-    const basePhases = ['planning', 'in-progress', 'doing', 'pilot', 'review', 'done', 'dropped'];
-    if (!basePhases.includes(phaseVal)) basePhases.push(phaseVal);
-    const impRaw = String(p.impact || 'medium').trim().toLowerCase();
-    const impVal = /high/i.test(impRaw) ? 'high' : (/med/i.test(impRaw) ? 'medium' : (/low/i.test(impRaw) ? 'low' : '-'));
-    const dueRaw = cleanEditableVal(p.due);
-    const dueVal = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : '';
-    const bucket = typeof kanbanBucketOf === 'function' ? kanbanBucketOf(p.phase) : 'plan';
-    const hasBlk = !isEmptyPlaceholder(p.blocker);
-    const showStart = bucket === 'plan';
-    const showDone = bucket !== 'done';
-    titleEl.textContent = `✏️ แก้ไขโครงการ (${p.proj_id})`;
-    formHtml = `
-      <form id="detail-inline-form" class="cap-form" novalidate>
-        ${(showStart || showDone || hasBlk) ? `<div class="edit-quick-row">
-          <span class="edit-quick-lbl">⚡ ทางลัด:</span>
-          ${showStart ? `<button type="button" class="btn-sm quick-phase-btn" onclick="quickDetailProjectAction('start')">▶ เริ่มทำ</button>` : ''}
-          ${showDone ? `<button type="button" class="btn-sm quick-phase-btn is-done" onclick="quickDetailProjectAction('done')">✅ เสร็จแล้ว</button>` : ''}
-          ${hasBlk ? `<button type="button" class="btn-sm quick-unblock-btn" onclick="quickDetailProjectAction('unblock')">🔓 ปลด Blocker</button>` : ''}
-        </div>` : ''}
-        <label class="cap-field"><span>ชื่อโครงการ *</span><input type="text" id="det-proj-name" value="${esc(cleanEditableVal(p.name))}" placeholder="ระบุชื่อโครงการ"></label>
-        <div class="cap-row-2">
-          <label class="cap-field"><span>Phase</span>
-            <select id="det-proj-phase">${basePhases.map(ph => `<option value="${esc(ph)}"${ph === phaseVal ? ' selected' : ''}>${esc(ph)}</option>`).join('')}</select>
-          </label>
-          <label class="cap-field"><span>Impact</span>
-            <select id="det-proj-impact">${['high', 'medium', 'low', '-'].map(iv => `<option value="${iv}"${iv === impVal ? ' selected' : ''}>${iv}</option>`).join('')}</select>
-          </label>
-        </div>
-        <div class="cap-row-2">
-          <label class="cap-field"><span>Domain</span><input type="text" id="det-proj-domain" value="${esc(cleanEditableVal(p.domain))}" list="edit-domain-datalist" placeholder="เช่น quality"></label>
-          <label class="cap-field"><span>กำหนดส่ง (Due)</span><input type="date" id="det-proj-due" value="${esc(dueVal)}"></label>
-        </div>
-        <label class="cap-field"><span>ผู้เกี่ยวข้อง</span><input type="text" id="det-proj-stakeholder" value="${esc(cleanEditableVal(p.stakeholder))}" placeholder="ชื่อทีม/ผู้เกี่ยวข้อง"></label>
-        <label class="cap-field"><span>Blocker</span><input type="text" id="det-proj-blocker" value="${esc(cleanEditableVal(p.blocker))}" placeholder="เว้นว่างหากไม่มี Blocker"></label>
-        <label class="cap-field"><span>Next Action</span><textarea id="det-proj-next" rows="2" placeholder="ขั้นตอนถัดไป">${esc(cleanEditableVal(p.next_action))}</textarea></label>
-      </form>
-    `;
-    focusId = 'det-proj-next';
+    showToast('☁️ โครงการระบบซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat) — แก้ไขผ่าน Gemini หรือ Docs โดยตรง', 3200);
+    return;
   } else if (ctx.type === 'note') {
     const n = getUnifiedNotes().find(it => (it.pinKey || getPinKey('note', it)) === ctx.key);
     if (!n) return;
@@ -2515,7 +2098,7 @@ function editCurrentDetailItem() {
           <span>📝 สรุปสั้นๆ ของไฟล์นี้</span>
           <textarea id="det-note-summary" rows="4" maxlength="1000" placeholder="สรุปสั้นๆ ว่าไฟล์นี้เกี่ยวกับอะไร หรือประเด็นสำคัญที่อยากจำ...">${esc(displaySummary)}</textarea>
         </label>
-        <p class="cap-hint">💡 บันทึกอัตโนมัติลงเครื่องและซิงก์เข้า Private Drive${baseSummary ? ` • หากลบว่างจะกลับไปแสดงบันทึกเดิม` : ''}</p>
+        <p class="cap-hint">💡 ซิงก์ส่วนตัวเข้า Firebase Firestore อัตโนมัติ${baseSummary ? ` • หากลบว่างจะกลับไปแสดงบันทึกเดิม` : ''}</p>
       </form>
     `;
     focusId = 'det-note-summary';
@@ -2528,7 +2111,7 @@ function editCurrentDetailItem() {
   bodyEl.innerHTML = formHtml;
   setDetailStatus('', '');
   setDetailFooterMode(true);
-  if (ctx.type === 'clinic' || ctx.type === 'system') populateEditDatalists();
+  if (ctx.type === 'clinic') populateEditDatalists();
   if (typeof enhanceAdaptiveSelectsIn === 'function') enhanceAdaptiveSelectsIn(bodyEl);
   if (ctx.type === 'clinic') updateDetailClinicTotal();
 
@@ -2568,8 +2151,11 @@ function buildDetailInlinePayload(ctx) {
     const keepList = arr => (Array.isArray(arr) ? arr : [])
       .map(format3x3Raw)
       .filter(v => v && v !== '-');
+    const week_code = w3.week_code || w3.week || DB.weekly_meta?.week_code || getCurrentIsoWeekCode();
     return {
       action: 'capture_weekly_3x3',
+      week_code,
+      range_thai: String(w3.range_thai || DB.weekly_meta?.range_thai || '').trim(),
       bottlenecks: keepList(w3.bottlenecks || w3['3_bottlenecks'] || w3.Bottlenecks),
       wins: keepList(w3.systems_wins || w3.wins || w3['3_systems_wins'] || w3['Systems Wins']),
       actions
@@ -2578,15 +2164,13 @@ function buildDetailInlinePayload(ctx) {
   if (ctx.type === 'clinic') {
     const date = String(ctx.key || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('วันที่บันทึกคลินิกไม่ถูกต้อง');
+    // Omit schedule fields (am_work, pm_work, overtime) — locked read-only from Google Calendar / Sheet.
     return {
       action: 'capture_clinic',
       replace: true,
       date,
-      am_work: String(document.getElementById('det-clinic-am-work')?.value || '').trim(),
       am_volume: String(document.getElementById('det-clinic-am-vol')?.value || '').trim(),
-      pm_work: String(document.getElementById('det-clinic-pm-work')?.value || '').trim(),
       pm_volume: String(document.getElementById('det-clinic-pm-vol')?.value || '').trim(),
-      overtime: String(document.getElementById('det-clinic-ot')?.value || '').trim(),
       ot_volume: String(document.getElementById('det-clinic-ot-vol')?.value || '').trim(),
       home_ward: document.getElementById('det-clinic-hw')?.checked ? 'Y' : 'N',
       palliative: document.getElementById('det-clinic-pal')?.checked ? 'Y' : 'N',
@@ -2596,23 +2180,7 @@ function buildDetailInlinePayload(ctx) {
     };
   }
   if (ctx.type === 'system') {
-    const proj_id = String(ctx.key || '').trim().toUpperCase();
-    const name = String(document.getElementById('det-proj-name')?.value || '').trim();
-    if (!proj_id) throw new Error('ไม่พบรหัสโครงการ');
-    if (!name) throw new Error('กรุณาระบุชื่อโครงการ');
-    return {
-      action: 'capture_project',
-      replace: true,
-      proj_id,
-      name,
-      domain: String(document.getElementById('det-proj-domain')?.value || '').trim(),
-      phase: String(document.getElementById('det-proj-phase')?.value || 'planning').trim(),
-      impact: String(document.getElementById('det-proj-impact')?.value || '-').trim(),
-      due: String(document.getElementById('det-proj-due')?.value || '').trim(),
-      stakeholder: String(document.getElementById('det-proj-stakeholder')?.value || '').trim(),
-      blocker: String(document.getElementById('det-proj-blocker')?.value || '').trim(),
-      next_action: String(document.getElementById('det-proj-next')?.value || '').trim()
-    };
+    throw new Error('โครงการระบบซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat) — แก้ไขในแอปไม่ได้');
   }
   if (ctx.type === 'note') {
     const key = String(ctx.key || '').trim();
@@ -2634,72 +2202,58 @@ async function submitDetailInlineEdit() {
   try { payload = buildDetailInlinePayload(ctx); }
   catch (e) { setDetailStatus('err', '⚠️ ' + e.message); return; }
 
-  if (ctx.type === 'note') {
-    setLocalNoteSummary(payload.key, payload.summary, payload.ts);
-    const startSumSeq = noteSummariesMutSeq;
-    if (!isCaptureConfigured() || !navigator.onLine) {
-      closeDetailDialog();
-      showToast('💾 บันทึกคำอธิบายในเครื่องแล้ว (จะซิงก์ข้ามเครื่องเมื่อออนไลน์)', 2600);
-      return;
-    }
-    const saveBtn = document.getElementById('detail-save-btn');
-    if (saveBtn) saveBtn.disabled = true;
-    setDetailStatus('ok', '⏳ กำลังบันทึกและซิงก์...');
-    try {
-      const res = await postToCaptureEndpoint(payload);
-      if (res && res.note_summaries && typeof applyMergedCloudNoteSummaries === 'function') {
-        applyMergedCloudNoteSummaries(res.note_summaries);
-      }
-      if (noteSummariesMutSeq === startSumSeq) {
-        noteSummariesDirty = false;
-        saveLocalNoteSummaries();
-      }
-      closeDetailDialog();
-      showToast(payload.summary ? '✅ บันทึกคำอธิบายย่อแล้ว' : '✅ ล้างคำอธิบายย่อแล้ว', 2400);
-    } catch (err) {
-      const msg = String(err && err.message || '');
-      closeDetailDialog();
-      if (/ไม่รู้จัก action|save_note_summary/i.test(msg)) {
-        showToast('💾 บันทึกในเครื่องแล้ว (อัปเดต Code.gs v6.8.0 เพื่อซิงก์ข้ามเครื่อง)', 3400);
-      } else {
-        showToast('💾 บันทึกในเครื่องแล้ว (รอซิงก์ข้ามเครื่องอัตโนมัติ)', 2800);
-      }
-    } finally {
-      if (saveBtn) saveBtn.disabled = false;
-    }
-    return;
-  }
-
-  if (ctx.type === 'clinic') applyOptimisticClinicEdit(payload);
-  else if (ctx.type === '3x3_action') applyOptimistic3x3Edit(payload);
-  else if (ctx.type === 'system') applyOptimisticProjectEdit(payload);
-
-  if (!isCaptureConfigured() || !navigator.onLine) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    closeDetailDialog();
-    showToast(!isCaptureConfigured() ? '⏳ บันทึกในเครื่องและเก็บเข้าคิวรอส่งแล้ว' : '⏳ ไม่มีอินเทอร์เน็ต — เก็บเข้าคิวรอซิงก์อัตโนมัติแล้ว', 2800);
+  if (!window.SBFirebase || !_fbUserSignedIn) {
+    setDetailStatus('err', '⚠️ กรุณาเข้าสู่ระบบ Google ก่อนบันทึกข้อมูล');
     return;
   }
 
   const saveBtn = document.getElementById('detail-save-btn');
   if (saveBtn) saveBtn.disabled = true;
-  setDetailStatus('ok', '⏳ กำลังบันทึกและซิงก์...');
+  setDetailStatus('ok', '⏳ กำลังบันทึกลง Firebase...');
+
   try {
-    const res = await postToCaptureEndpoint(payload);
-    closeDetailDialog();
-    const wkNote = (ctx.type === 'clinic' && res.weekly_updated) ? ' & ตารางสัปดาห์' : '';
-    const label = ctx.type === 'clinic' ? 'ข้อมูลคลินิก' : (ctx.type === '3x3_action' ? 'Next Action' : 'โครงการ');
-    const syncNote = res.synced === false
-      ? ` (เขียนลง Doc แล้ว แต่ซิงก์พลาด: ${res.sync_error || 'error'})`
-      : '';
-    showToast(`✅ บันทึก${label}${wkNote}สำเร็จ${syncNote}`, 2800);
-    if (res.synced !== false) setTimeout(() => syncData(true), 1200);
+    if (ctx.type === 'note') {
+      setLocalNoteSummary(payload.key, payload.summary, payload.ts);
+      const startSumSeq = noteSummariesMutSeq;
+      await window.SBFirebase.saveNoteSummary(payload.key, payload.summary, payload.ts);
+      if (noteSummariesMutSeq === startSumSeq) {
+        noteSummariesDirty = false;
+        saveLocalNoteSummaries();
+      }
+      closeDetailDialog();
+      showToast(payload.summary ? '✅ บันทึกคำอธิบายย่อลง Firebase แล้ว' : '✅ ล้างคำอธิบายย่อแล้ว', 2400);
+      return;
+    }
+
+    if (ctx.type === 'clinic') {
+      applyOptimisticClinicEdit(payload);
+      await window.SBFirebase.saveClinicLog(payload.date, {
+        am_volume: payload.am_volume,
+        pm_volume: payload.pm_volume,
+        ot_volume: payload.ot_volume,
+        home_ward: payload.home_ward,
+        palliative: payload.palliative,
+        issue: payload.issue,
+        action: payload.action_note,
+        link_proj: payload.link_proj
+      });
+      closeDetailDialog();
+      showToast('✅ บันทึกข้อมูลคลินิกลง Firebase แล้ว', 2600);
+    } else if (ctx.type === '3x3_action') {
+      applyOptimistic3x3Edit(payload);
+      await window.SBFirebase.saveWeeklySummary(payload.week_code, {
+        range_thai: payload.range_thai,
+        bottlenecks: payload.bottlenecks,
+        systems_wins: payload.wins,
+        next_actions: payload.actions
+      });
+      closeDetailDialog();
+      showToast('✅ บันทึก Next Action ลง Firebase แล้ว', 2600);
+    }
   } catch (err) {
-    captureQueue.push(Object.assign({}, payload, { queued_at: new Date().toISOString() }));
-    saveCaptureQueue();
-    setDetailStatus('err', `⚠️ ส่งไม่สำเร็จ (${err.message}) — เก็บเข้าคิวรอส่งอัตโนมัติแล้ว`);
-    showToast('⚠️ ส่งไม่สำเร็จ เก็บไว้ในคิวแล้ว', 2800);
+    const msg = String((err && err.message) || err || 'error');
+    setDetailStatus('err', `⚠️ บันทึกไม่สำเร็จ: ${msg.slice(0, 140)}`);
+    showToast('⚠️ บันทึกลง Firebase ไม่สำเร็จ', 2800);
   } finally {
     if (saveBtn) saveBtn.disabled = false;
   }
@@ -2714,7 +2268,7 @@ function openDetailDialog(type, key, opts = {}) {
   _currentDetailCtx = { type, key };
   _detailEditMode = false;
   setDetailStatus('', '');
-  const canEdit = type === 'clinic' || type === 'system' || type === '3x3_action' || type === 'note';
+  const canEdit = type === 'clinic' || type === '3x3_action' || type === 'note';
   let footerOpts = { canEdit, docUrl: '' };
 
   let html = '';
@@ -2726,6 +2280,7 @@ function openDetailDialog(type, key, opts = {}) {
     titleEl.textContent = `📈 ${s.ticker} — ${s.name || ''}`;
     docUrl = safeUrl(s.doc_url);
     html = `
+      <div class="gemini-sync-note">☁️ ข้อมูลหุ้นซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat)</div>
       ${renderLivePriceMeta(s)}
       <dl class="dlg-kv">
         <dt>ตลาด / กลุ่ม</dt><dd>${esc(s.market || '-')} • ${esc(s.sector || '-')}</dd>
@@ -2772,6 +2327,7 @@ function openDetailDialog(type, key, opts = {}) {
     if (bl.notes.length > 0) metaParts.push(`Notes ${bl.notes.length} ไฟล์`);
 
     html = `
+      <div class="gemini-sync-note">☁️ โครงการระบบซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (Gemini Chat) — แก้ไขผ่าน Gemini หรือเปิดเอกสารด้านล่าง</div>
       <div class="det-badges">
         <span class="tag ${phaseCls}">${esc(phaseText)}</span>
         ${hasImpact ? `<span class="tag ${impCls}">Impact: ${esc(impText)}</span>` : ''}
@@ -2784,6 +2340,11 @@ function openDetailDialog(type, key, opts = {}) {
       ${metaParts.length > 0 ? `<div class="det-meta-foot">${metaParts.map(esc).join(' • ')}</div>` : ''}
     `;
     _currentDetailPrompt = `ช่วยวางแผนก้าวถัดไปสำหรับโครงการ ${p.proj_id}: ${p.name || ''}\n- Phase: ${p.phase || '-'} | Due: ${p.due || '-'} | Impact: ${p.impact || '-'}\n- ผู้เกี่ยวข้อง: ${p.stakeholder || '-'}\n- Blocker: ${p.blocker || '-'}\n- Next Action ปัจจุบัน: ${p.next_action || '-'}\n- อ้างอิงใน Clinic Log: ${bl.logs.length} วัน | โน้ตที่เกี่ยวข้อง: ${bl.notes.length} ไฟล์\n\nช่วยเสนอขั้นตอนย่อยที่ทำได้จริงสัปดาห์นี้และแนวทางปลด Blocker`;
+    footerOpts = {
+      canEdit: false,
+      docUrl,
+      docLabel: '📄 เปิดเอกสาร'
+    };
   } else if (type === 'clinic') {
     let r = (DB.brief_log || []).find(x => x.date === key);
     if (!r) {
@@ -2829,9 +2390,9 @@ function openDetailDialog(type, key, opts = {}) {
     html = `
       <dl class="dlg-kv">
         <dt>ยอดรวมทั้งวัน</dt><dd><b>${am + pm + ot} ราย</b> (เช้า ${am} • บ่าย ${pm} • OT ${ot})</dd>
-        <dt>ช่วงเช้า</dt><dd>${esc(r.am_work || '-')}</dd>
-        <dt>ช่วงบ่าย</dt><dd>${esc(r.pm_work || '-')}</dd>
-        <dt>นอกเวลา (OT)</dt><dd>${esc(r.overtime || 'ไม่มี')}</dd>
+        <dt>ช่วงเช้า <span class="schedule-ro-badge">🔒</span></dt><dd>${esc(r.am_work || '-')}</dd>
+        <dt>ช่วงบ่าย <span class="schedule-ro-badge">🔒</span></dt><dd>${esc(r.pm_work || '-')}</dd>
+        <dt>นอกเวลา (OT) <span class="schedule-ro-badge">🔒</span></dt><dd>${esc(r.overtime || 'ไม่มี')}</dd>
         <dt>Home Ward / Pal.</dt><dd>${String(r.home_ward).toUpperCase() === 'Y' ? '✅ Home Ward' : '—'} / ${String(r.palliative).toUpperCase() === 'Y' ? '✅ Palliative' : '—'}</dd>
         <dt>โปรเจกต์ที่เกี่ยวข้อง</dt><dd>${esc(r.link_proj || '-')}</dd>
       </dl>
@@ -2912,31 +2473,210 @@ function openDetailDialog(type, key, opts = {}) {
   }
 }
 
+/* ==================== MAIL RULES CRUD DIALOG ==================== */
+function setMailRulesStatus(type, msg) {
+  const el = document.getElementById('mail-rules-status');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'cap-status' + (type ? ' ' + type : '');
+}
+
+function resetMailRuleForm() {
+  const idEl = document.getElementById('mail-rule-id');
+  const nameEl = document.getElementById('mail-rule-name');
+  const catEl = document.getElementById('mail-rule-category');
+  const fieldEl = document.getElementById('mail-rule-field');
+  const prioEl = document.getElementById('mail-rule-priority');
+  const kwEl = document.getElementById('mail-rule-keywords');
+  if (idEl) idEl.value = '';
+  if (nameEl) nameEl.value = '';
+  if (catEl) catEl.value = '';
+  if (fieldEl) fieldEl.value = 'any';
+  if (prioEl) prioEl.value = '50';
+  if (kwEl) kwEl.value = '';
+  setMailRulesStatus('', '');
+  const saveBtn = document.getElementById('mail-rule-save-btn');
+  if (saveBtn) saveBtn.textContent = '💾 บันทึกกฎ';
+}
+
+function renderMailRulesList() {
+  const listEl = document.getElementById('mail-rules-list');
+  if (!listEl) return;
+  const rules = Array.isArray(MAIL_RULES) ? MAIL_RULES : [];
+  if (!rules.length) {
+    listEl.innerHTML = '<div class="empty-msg">ยังไม่มีกฎจัดหมวดหมู่ — เพิ่มกฎใหม่จากฟอร์มด้านบน</div>';
+    return;
+  }
+  const fieldLabel = { any: 'ทั้งหมด', sender: 'ผู้ส่ง', subject: 'หัวข้อ', snippet: 'ข้อความ' };
+  listEl.innerHTML = rules
+    .slice()
+    .sort((a, b) => Number(a.priority || 100) - Number(b.priority || 100))
+    .map(r => {
+      const kws = Array.isArray(r.keywords) ? r.keywords.join(', ') : String(r.keywords || '');
+      const disabledCls = r.enabled === false ? ' is-disabled' : '';
+      return `<div class="mail-rule-item${disabledCls}">
+        <div class="mail-rule-main">
+          <div class="mail-rule-title">
+            <span>${esc(r.name || 'กฎ')}</span>
+            <span class="tag tag-blue">${esc(r.category || 'อื่นๆ')}</span>
+            <span class="tag tag-gray">#${esc(String(r.priority ?? 100))} • ${esc(fieldLabel[r.field] || 'ทั้งหมด')}</span>
+          </div>
+          <div class="mail-rule-kws">${esc(kws)}</div>
+        </div>
+        <div class="mail-rule-acts">
+          <button type="button" class="btn-sm" onclick="toggleMailRuleEnabled('${esc(r.id)}')" title="${r.enabled === false ? 'เปิดใช้งานกฎ' : 'ปิดใช้งานชั่วคราว'}">${r.enabled === false ? '▶ เปิด' : '⏸ ปิด'}</button>
+          <button type="button" class="btn-sm" onclick="editMailRule('${esc(r.id)}')" aria-label="แก้ไขกฎ">✏️</button>
+          <button type="button" class="btn-sm" onclick="deleteMailRuleById('${esc(r.id)}')" aria-label="ลบกฎ">🗑️</button>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+function openMailRulesDialog() {
+  const dlg = document.getElementById('mail-rules-dialog');
+  if (!dlg) return;
+  resetMailRuleForm();
+  renderMailRulesList();
+  openAnimatedDialog(dlg, 'mail-rules');
+}
+
+function closeMailRulesDialog(opts = {}) {
+  return closeAnimatedDialog(document.getElementById('mail-rules-dialog'), 'mail-rules', opts);
+}
+
+function editMailRule(ruleId) {
+  const rule = (MAIL_RULES || []).find(r => r.id === ruleId);
+  if (!rule) return;
+  const idEl = document.getElementById('mail-rule-id');
+  const nameEl = document.getElementById('mail-rule-name');
+  const catEl = document.getElementById('mail-rule-category');
+  const fieldEl = document.getElementById('mail-rule-field');
+  const prioEl = document.getElementById('mail-rule-priority');
+  const kwEl = document.getElementById('mail-rule-keywords');
+  if (idEl) idEl.value = rule.id || '';
+  if (nameEl) nameEl.value = rule.name || '';
+  if (catEl) catEl.value = rule.category || '';
+  if (fieldEl) fieldEl.value = rule.field || 'any';
+  if (prioEl) prioEl.value = String(rule.priority ?? 50);
+  if (kwEl) kwEl.value = Array.isArray(rule.keywords) ? rule.keywords.join(', ') : String(rule.keywords || '');
+  const saveBtn = document.getElementById('mail-rule-save-btn');
+  if (saveBtn) saveBtn.textContent = '💾 อัปเดตกฎ';
+  if (nameEl) nameEl.focus();
+}
+
+async function toggleMailRuleEnabled(ruleId) {
+  const rule = (MAIL_RULES || []).find(r => r.id === ruleId);
+  if (!rule || !window.SBFirebase) return;
+  try {
+    await window.SBFirebase.saveMailRule(Object.assign({}, rule, { enabled: rule.enabled === false }));
+    showToast(rule.enabled === false ? '✅ เปิดใช้งานกฎแล้ว' : '⏸ ปิดใช้งานกฎชั่วคราว', 1800);
+  } catch (err) {
+    setMailRulesStatus('err', '⚠️ อัปเดตไม่สำเร็จ: ' + (err.message || err));
+  }
+}
+
+async function deleteMailRuleById(ruleId) {
+  if (!ruleId || !window.SBFirebase) return;
+  const rule = (MAIL_RULES || []).find(r => r.id === ruleId);
+  const label = rule ? (rule.name || ruleId) : ruleId;
+  const ok = typeof askConfirm === 'function'
+    ? await askConfirm(`ต้องการลบกฎ "${label}" ใช่ไหม?`, { title: 'ลบกฎหมวดหมู่อีเมล', okText: 'ลบกฎ', danger: true })
+    : window.confirm(`ต้องการลบกฎ "${label}" ใช่ไหม?`);
+  if (!ok) return;
+  try {
+    await window.SBFirebase.deleteMailRule(ruleId);
+    if (document.getElementById('mail-rule-id')?.value === ruleId) resetMailRuleForm();
+    showToast('🗑️ ลบกฎแล้ว', 1800);
+  } catch (err) {
+    setMailRulesStatus('err', '⚠️ ลบไม่สำเร็จ: ' + (err.message || err));
+  }
+}
+
+function createRuleFromSender(sender) {
+  const raw = String(sender || '').trim();
+  const emailMatch = raw.match(/<([^>]+)>/);
+  const kw = (emailMatch ? emailMatch[1] : raw).replace(/["']/g, '').trim();
+  openMailRulesDialog();
+  const nameEl = document.getElementById('mail-rule-name');
+  const fieldEl = document.getElementById('mail-rule-field');
+  const kwEl = document.getElementById('mail-rule-keywords');
+  const catEl = document.getElementById('mail-rule-category');
+  if (nameEl) nameEl.value = kw ? `จาก ${kw.slice(0, 40)}` : '';
+  if (fieldEl) fieldEl.value = 'sender';
+  if (kwEl) kwEl.value = kw;
+  if (catEl) catEl.focus();
+}
+
+async function submitMailRuleForm() {
+  if (!window.SBFirebase || !_fbUserSignedIn) {
+    setMailRulesStatus('err', '⚠️ กรุณาเข้าสู่ระบบ Google ก่อนบันทึกกฎ');
+    return;
+  }
+  const payload = {
+    id: document.getElementById('mail-rule-id')?.value || '',
+    name: document.getElementById('mail-rule-name')?.value || '',
+    category: document.getElementById('mail-rule-category')?.value || '',
+    field: document.getElementById('mail-rule-field')?.value || 'any',
+    priority: Number(document.getElementById('mail-rule-priority')?.value ?? 50),
+    keywords: document.getElementById('mail-rule-keywords')?.value || '',
+    enabled: true
+  };
+  const existing = payload.id ? (MAIL_RULES || []).find(r => r.id === payload.id) : null;
+  if (existing && typeof existing.enabled === 'boolean') payload.enabled = existing.enabled;
+
+  const btn = document.getElementById('mail-rule-save-btn');
+  if (btn) btn.disabled = true;
+  setMailRulesStatus('ok', '⏳ กำลังบันทึกกฎ...');
+  try {
+    await window.SBFirebase.saveMailRule(payload);
+    resetMailRuleForm();
+    setMailRulesStatus('ok', '✅ บันทึกกฎเรียบร้อย — อีเมลจะจัดหมวดใหม่ทันที');
+    showToast('✅ บันทึกกฎจัดหมวดหมู่อีเมลแล้ว', 2200);
+  } catch (err) {
+    setMailRulesStatus('err', '⚠️ ' + (err.message || err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function initMailRulesDialog() {
+  const dlg = document.getElementById('mail-rules-dialog');
+  if (!dlg) return;
+  initDialogDismiss(dlg, opts => closeMailRulesDialog(opts));
+  const form = document.getElementById('mail-rule-form');
+  if (form) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      submitMailRuleForm();
+    });
+  }
+}
+
 /* ==================== GLOBAL COMMAND PALETTE (Ctrl+K) ==================== */
 const CMD_ACTIONS = [
   { id: 'act-edit-clinic', ico: '✏️', title: 'แก้ไขยอดคลินิกวันนี้', sub: 'เปิดหน้าแก้ไขจำนวนผู้ป่วยและบันทึกคลินิกวันนี้', badge: 'คำสั่ง', kw: 'edit clinic volume patient แก้ไข คลินิก ยอด ผู้ป่วย', run: () => openEditClinicDialog(getTodayBangkokIso(), 'am_volume') },
-  { id: 'act-edit-3x3', ico: '🔵', title: 'แก้ไข 3 Next Actions สัปดาห์นี้', sub: 'แก้ไขรายการ 3 Next Actions ในไฟล์ Weekly', badge: 'คำสั่ง', kw: '3x3 weekly summary next action แก้ไข สรุป', run: () => openEdit3x3Dialog() },
-  { id: 'act-add-project', ico: '➕', title: 'เพิ่มโครงการระบบใหม่', sub: 'สร้างรายการใหม่บน Project Board', badge: 'คำสั่ง', kw: 'add project system new เพิ่ม โครงการ ระบบ', run: () => openEditProjectDialog('') },
-  { id: 'act-mail-read-all', ico: '✓', title: 'อ่านอีเมลทั้งหมด (Read All)', sub: 'ทำเครื่องหมายอ่านแล้วทั้งหมดและซิงก์กับ Gmail', badge: 'คำสั่ง', kw: 'mail email read all gmail อ่านทั้งหมด เมล', run: () => markMailsReadBulk(findMailList()) },
+  { id: 'act-edit-3x3', ico: '🔵', title: 'แก้ไขสรุป Weekly 3x3 สัปดาห์นี้', sub: 'แก้ไข Bottlenecks, Systems Wins และ Next Actions ใน Firebase', badge: 'คำสั่ง', kw: '3x3 weekly summary next action แก้ไข สรุป', run: () => openEdit3x3Dialog() },
+  { id: 'act-mail-rules', ico: '⚙️', title: 'จัดการกฎจัดหมวดหมู่อีเมล', sub: 'เพิ่ม/แก้ไขกฎคัดแยก Gmail Snippet แบบส่วนตัวในแอป', badge: 'คำสั่ง', kw: 'mail rule filter category กฎ เมล หมวดหมู่', run: () => openMailRulesDialog() },
+  { id: 'act-mail-read-all', ico: '✓', title: 'อ่านอีเมลทั้งหมด (Read All)', sub: 'ทำเครื่องหมายอ่านแล้วทั้งหมดและรอซิงก์กลับ Gmail', badge: 'คำสั่ง', kw: 'mail email read all gmail อ่านทั้งหมด เมล', run: () => markMailsReadBulk(findMailList()) },
   { id: 'act-check-update', ico: '⬆️', title: 'เช็กอัปเดตเวอร์ชันแอป', sub: 'ตรวจสอบ Service Worker เวอร์ชันล่าสุดและแจ้งให้รีโหลด', badge: 'คำสั่ง', kw: 'update version reload sw อัปเดต เวอร์ชัน รีโหลด', run: () => checkAppUpdate({ silent: false }) },
   { id: 'tab-today', ico: '☀️', title: 'ไปที่ Today (ศูนย์รวมวันนี้)', sub: 'ภารกิจวันนี้ งานด่วน และรายการปักหมุด (กด 1 / Alt+1 / Ctrl+1)', badge: 'Alt+1', kw: 'today วันนี้ action center urgent ด่วน', run: () => switchTab('today', { replaceHistory: true }) },
   { id: 'tab-clinic', ico: '🏥', title: 'ไปที่ Clinic (คลินิก)', sub: 'ตารางงานสัปดาห์ 3x3 และ Brief Log (กด 2 / Alt+2 / Ctrl+2)', badge: 'Alt+2', kw: 'clinic คลินิก weekly brief log ผู้ป่วย', run: () => switchTab('clinic', { replaceHistory: true }) },
-  { id: 'tab-system', ico: '🚀', title: 'ไปที่ System (โครงการระบบ)', sub: 'กระดานติดตามโครงการพัฒนาระบบปฐมภูมิ (กด 3 / Alt+3 / Ctrl+3)', badge: 'Alt+3', kw: 'system project ระบบ โครงการ board', run: () => switchTab('system', { replaceHistory: true }) },
+  { id: 'tab-system', ico: '🚀', title: 'ไปที่ System (โครงการระบบ)', sub: 'ซิงก์ทางเดียวจาก 00_MASTER_LOG_DB (กด 3 / Alt+3 / Ctrl+3)', badge: 'Alt+3', kw: 'system project ระบบ โครงการ board', run: () => switchTab('system', { replaceHistory: true }) },
   { id: 'tab-stock', ico: '📈', title: 'ไปที่ Stock (หุ้น Deep Dive)', sub: 'ทะเบียนวิเคราะห์หุ้นเชิงลึกและ Fair Value (กด 4 / Alt+4 / Ctrl+4)', badge: 'Alt+4', kw: 'stock หุ้น deep dive thesis fair value', run: () => switchTab('stock', { replaceHistory: true }) },
-  { id: 'tab-mail', ico: '📧', title: 'ไปที่ Mail (สรุปอีเมล)', sub: 'Email Digest รายวันและ Action items (กด 5 / Alt+5 / Ctrl+5)', badge: 'Alt+5', kw: 'mail email เมล อีเมล gmail digest', run: () => switchTab('mail', { replaceHistory: true }) },
+  { id: 'tab-mail', ico: '📧', title: 'ไปที่ Mail (Gmail Snippet)', sub: 'Gmail Snippet + กฎจัดหมวดหมู่ในแอป (กด 5 / Alt+5 / Ctrl+5)', badge: 'Alt+5', kw: 'mail email เมล อีเมล gmail snippet', run: () => switchTab('mail', { replaceHistory: true }) },
   { id: 'tab-watchlist', ico: '🔭', title: 'ไปที่ Watchlist (หุ้นรอคัดกรอง)', sub: 'รายการหุ้นรอ Deep Dive และคะแนน (กด 6 / Alt+6 / Ctrl+6)', badge: 'Alt+6', kw: 'watchlist หุ้น รอ คะแนน screen', run: () => switchTab('watchlist', { replaceHistory: true }) },
-  { id: 'tab-note', ico: '📥', title: 'ไปที่ Notes (คลังโน้ต & เอกสาร)', sub: 'ค้นหาโน้ตทั้งหมดใน 04_Inbox-Notes (กด 7 / Alt+7 / Ctrl+7)', badge: 'Alt+7', kw: 'note inbox โน้ต เอกสาร drive notebook', run: () => switchTab('note', { replaceHistory: true }) },
-  { id: 'act-sync', ico: '🔄', title: 'ซิงก์ข้อมูลล่าสุดตอนนี้', sub: 'ดึงข้อมูลล่าสุดจาก Private Drive ผ่าน Apps Script (Alt+R)', badge: 'Alt+R', kw: 'sync refresh ซิงก์ รีเฟรช โหลดใหม่', run: () => syncData(false) },
+  { id: 'tab-note', ico: '📚', title: 'ไปที่ Notes (05_Reference + Notion)', sub: 'ค้นหาไฟล์ 05_Reference และโน้ต Notion (กด 7 / Alt+7 / Ctrl+7)', badge: 'Alt+7', kw: 'note reference notion โน้ต เอกสาร drive notebook', run: () => switchTab('note', { replaceHistory: true }) },
+  { id: 'act-sync', ico: '🔄', title: 'สั่งซิงก์ข้อมูล & ดึง Gmail ล่าสุด', sub: 'Firestore ซิงก์เรียลไทม์ + ส่งคำขอให้ Apps Script ดึง Gmail รอบถัดไป', badge: 'Alt+R', kw: 'sync refresh ซิงก์ รีเฟรช โหลดใหม่ gmail', run: () => { if (window.SBFirebase && _fbUserSignedIn) window.SBFirebase.requestManualSync('gmail').catch(() => {}); showToast('☁️ Firestore ซิงก์เรียลไทม์ — ส่งคำขอดึง Gmail ล่าสุดแล้ว', 2600); syncData(false); } },
   { id: 'act-theme', ico: '🌗', title: 'สลับโหมดมืด / โหมดสว่าง', sub: 'เปลี่ยนธีมสีของแอปทันที', badge: 'คำสั่ง', kw: 'theme dark light ธีม มืด สว่าง', run: () => toggleTheme() },
   { id: 'act-theme-system', ico: '💻', title: 'ใช้ธีมตามระบบเครื่อง (กลางวัน/กลางคืน)', sub: 'ปรับโหมดสว่าง-มืดอัตโนมัติตามการตั้งค่าเครื่อง', badge: 'คำสั่ง', kw: 'theme system auto ธีม ระบบ อัตโนมัติ กลางวัน กลางคืน', run: () => setThemePreference('system', { toast: true }) },
   { id: 'act-view', ico: '📱', title: 'สลับมุมมอง Auto / Desktop / Mobile', sub: 'เปลี่ยนรูปแบบการแสดงผลตารางและการ์ด', badge: 'คำสั่ง', kw: 'view desktop mobile auto มุมมอง', run: () => { cycleViewMode(); showToast('สลับมุมมองเป็น ' + viewMode.toUpperCase(), 1800); } },
-  { id: 'act-diag', ico: '📋', title: 'ดูรายละเอียดการซิงก์ (Diagnostics)', sub: 'เช็คเวอร์ชันข้อมูล แหล่งที่มา และคำเตือน', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
-  { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & จับคู่เครื่อง', sub: 'จัดการ PIN, ล็อกอัตโนมัติ และลิงก์จับคู่อุปกรณ์อื่น', badge: 'คำสั่ง', kw: 'privacy pin lock pair ล็อก ความเป็นส่วนตัว จับคู่', run: () => setTimeout(() => openSettingsDialog(), 80) },
+  { id: 'act-diag', ico: '📋', title: 'ดูสถานะการซิงก์ (Diagnostics)', sub: 'เช็กสถานะ Firebase Firestore และแหล่งข้อมูล', badge: 'คำสั่ง', kw: 'diagnostics sync detail log รายละเอียด ซิงก์', run: () => setTimeout(() => openSyncDialog(), 80) },
+  { id: 'act-privacy', ico: '🛡️', title: 'ตั้งค่าความเป็นส่วนตัว & อุปกรณ์ชั่วคราว', sub: 'จัดการบัญชี Google, PIN, ล็อกอัตโนมัติ และแจ้งเตือน Android', badge: 'คำสั่ง', kw: 'privacy pin lock temp android ล็อก ความเป็นส่วนตัว', run: () => setTimeout(() => openSettingsDialog(), 80) },
   { id: 'act-export', ico: '💾', title: 'ส่งออกข้อมูล JSON (Export)', sub: 'ดาวน์โหลดไฟล์สำรองข้อมูลส่วนตัว', badge: 'คำสั่ง', kw: 'export json download สำรอง ส่งออก', run: () => exportJson() },
   { id: 'ext-weekly', ico: '📅', title: 'เปิดโฟลเดอร์ Weekly Work (Drive)', sub: 'Google Drive โฟลเดอร์ตารางงานรายสัปดาห์', badge: 'ลิงก์', kw: 'weekly folder drive โฟลเดอร์ สัปดาห์', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.weekly_folder); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } },
   { id: 'ext-master', ico: '🗄️', title: 'เปิด 00_MASTER_LOG_DB (Docs)', sub: 'เอกสารฐานข้อมูลกลางบน Google Docs', badge: 'ลิงก์', kw: 'master db docs ฐานข้อมูล', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.master_doc); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์เอกสาร (ซิงก์ข้อมูลก่อน)', 2200); } },
   { id: 'ext-gmail', ico: '✉️', title: 'เปิดกล่องจดหมาย Gmail', sub: 'เปิด Gmail Inbox ในแท็บใหม่', badge: 'ลิงก์', kw: 'gmail inbox mail จดหมาย', url: 'https://mail.google.com/mail/u/0/#inbox' },
-  { id: 'ext-drive', ico: '📂', title: 'เปิดโฟลเดอร์ 00_Index (Drive)', sub: 'โฟลเดอร์เก็บฐานข้อมูลส่วนตัวบน Google Drive', badge: 'ลิงก์', kw: 'drive second brain folder', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.index_folder); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } }
+  { id: 'ext-drive', ico: '📂', title: 'เปิดโฟลเดอร์ 05_Reference (Drive)', sub: 'โฟลเดอร์เอกสารอ้างอิงส่วนตัวบน Google Drive', badge: 'ลิงก์', kw: 'drive reference second brain folder', run: () => { const u = safeGoogleUrl(DB?.metadata?.links?.reference_folder || DB?.metadata?.links?.index_folder); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else showToast('ยังไม่มีลิงก์โฟลเดอร์ (ซิงก์ข้อมูลก่อน)', 2200); } }
 ];
 
 function escapeRegex(s) {
@@ -3108,7 +2848,7 @@ function searchCommandPalette(query, scope) {
       groups.push({
         title: '📧 Email Digest',
         items: matched.map(m => ({
-          ico: '📧', title: m.subject || '(ไม่มีหัวข้อ)', sub: `${m.sender || '-'} • ${m.date || ''} ${m.time || ''} — ${m.summary || ''}`, badge: shortMailCat(m.category) || 'MAIL',
+          ico: '📧', title: m.subject || '(ไม่มีหัวข้อ)', sub: `${m.sender || '-'} • ${m.date || ''} ${m.time || ''} — ${m.snippet || m.summary || ''}`, badge: shortMailCat(m.category) || 'MAIL',
           action: () => jumpToItem({ tab: 'mail', query: m.subject || m.sender, rowKey: getMailDoneKey(m), toastMsg: `📧 กรองอีเมลจาก ${m.sender || ''}` })
         }))
       });

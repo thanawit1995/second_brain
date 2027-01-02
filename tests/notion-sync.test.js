@@ -500,6 +500,63 @@ async function runTests() {
     assert.match(idx.items_hash, /^[0-9a-f]{64}$/);
   });
 
+  test('v7.0: pushNotionIndexToAppsScript prefers NOTION_SYNC_TOKEN over legacy CAPTURE_TOKEN', async () => {
+    let sentToken = '';
+    const { pushNotionIndexToAppsScript: pushFn } = mod;
+    await pushFn(
+      { generated_at: '2027-01-02T00:00:00Z', counts: { total: 1, by_collection: {} }, items: [{ id: '1', title: 'T' }] },
+      {
+        webappUrl: 'https://script.google.com/macros/s/test/exec',
+        notionSyncToken: 'nt_dedicated_secret',
+        captureToken: 'old_legacy_token',
+        fetchImpl: async (_url, init) => {
+          sentToken = JSON.parse(init.body).token;
+          return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, saved: { item_count: 1 } }) };
+        }
+      }
+    );
+    assert.strictEqual(sentToken, 'nt_dedicated_secret');
+  });
+
+  test('v7.0: pushNotionIndexToFirestore mints RS256 JWT, chunks items, updates meta, and deletes stale chunks', async () => {
+    const { generateKeyPairSync } = require('crypto');
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    const sa = { client_email: 'sync@test-proj.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' };
+    const calls = [];
+    const items = Array.from({ length: 5 }, (_, i) => ({ id: `id_${i}`, title: `Item ${i}`, collection: 'Resource' }));
+    const res = await mod.pushNotionIndexToFirestore(
+      { generated_at: '2027-01-02T00:00:00Z', items_hash: 'abc123', counts: { total: 5, by_collection: { Resource: 5 } }, items },
+      {
+        serviceAccountJson: JSON.stringify(sa),
+        projectId: 'chromatic-trees-zg33w',
+        databaseId: 'second-brain-db',
+        chunkSize: 50,
+        fetchImpl: async (url, init) => {
+          calls.push({ url: String(url), method: init.method, body: init.body });
+          if (String(url).includes('oauth2.googleapis.com/token')) {
+            assert.ok(String(init.body).includes('assertion='));
+            return { ok: true, status: 200, json: async () => ({ access_token: 'mock_tok_123' }) };
+          }
+          if (init.method === 'GET' && String(url).endsWith('/meta')) {
+            return { ok: true, status: 200, json: async () => ({ fields: { chunk_count: { integerValue: '3' } } }) };
+          }
+          return { ok: true, status: 200, json: async () => ({}) };
+        }
+      }
+    );
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.saved.chunk_count, 1);
+    assert.strictEqual(res.saved.deleted_chunks, 2);
+    assert.ok(calls.some(c => c.method === 'PATCH' && c.url.endsWith('/chunk_0')));
+    assert.ok(calls.some(c => c.method === 'PATCH' && c.url.endsWith('/meta')));
+    assert.ok(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/chunk_1')));
+    assert.ok(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/chunk_2')));
+  });
+
   let failed = 0;
   for (const t of tests) {
     try {

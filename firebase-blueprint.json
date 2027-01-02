@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "ClinicLog": {
+      "title": "Clinic Log",
+      "description": "Daily clinic schedule (synced read-only from Google Calendar and Schedule Sheet) plus user-recorded patient volumes and clinical issues.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "day_label": { "type": "string", "maxLength": 80 },
+        "week_code": { "type": "string", "maxLength": 12 },
+        "am_work": { "type": "string", "maxLength": 300 },
+        "pm_work": { "type": "string", "maxLength": 300 },
+        "overtime": { "type": "string", "maxLength": 200 },
+        "schedule_hw": { "type": "boolean" },
+        "schedule_pal": { "type": "boolean" },
+        "schedule_locked": { "type": "boolean" },
+        "schedule_synced_at": { "type": "string", "maxLength": 40 },
+        "am_volume": { "type": "string", "maxLength": 20 },
+        "pm_volume": { "type": "string", "maxLength": 20 },
+        "ot_volume": { "type": "string", "maxLength": 20 },
+        "home_ward": { "type": "string", "maxLength": 4 },
+        "palliative": { "type": "string", "maxLength": 4 },
+        "issue": { "type": "string", "maxLength": 2000 },
+        "action": { "type": "string", "maxLength": 2000 },
+        "link_proj": { "type": "string", "maxLength": 200 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["date"]
+    },
+    "WeeklySummary": {
+      "title": "Weekly 3x3 Summary",
+      "description": "User-edited weekly 3x3 core summary (bottlenecks, systems wins, next actions).",
+      "type": "object",
+      "properties": {
+        "week_code": { "type": "string", "maxLength": 16 },
+        "range_thai": { "type": "string", "maxLength": 100 },
+        "bottlenecks": { "type": "array", "maxItems": 10 },
+        "systems_wins": { "type": "array", "maxItems": 10 },
+        "next_actions": { "type": "array", "maxItems": 10 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["week_code", "bottlenecks", "systems_wins", "next_actions", "updated_at"]
+    },
+    "EmailSnippet": {
+      "title": "Email Snippet",
+      "description": "Gmail snippet synced one-way from Apps Script; client can only update read state, custom category override, and pending Gmail sync flag.",
+      "type": "object",
+      "properties": {
+        "thread_id": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10 },
+        "time": { "type": "string", "maxLength": 10 },
+        "timestamp_ms": { "type": "number" },
+        "sender": { "type": "string", "maxLength": 300 },
+        "subject": { "type": "string", "maxLength": 500 },
+        "snippet": { "type": "string", "maxLength": 600 },
+        "is_unread": { "type": "boolean" },
+        "gmail_url": { "type": "string", "maxLength": 500 },
+        "custom_category": { "type": "string", "maxLength": 100 },
+        "gmail_sync_pending": { "type": "string", "maxLength": 20 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["thread_id", "is_unread", "updated_at"]
+    },
+    "MailRule": {
+      "title": "Mail Categorization Rule",
+      "description": "User-defined client-side rule for categorizing Gmail snippets without sending mail content to AI.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 100 },
+        "field": { "type": "string", "maxLength": 20 },
+        "keywords": { "type": "array", "maxItems": 30 },
+        "priority": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["name", "category", "field", "keywords", "priority", "enabled", "updated_at"]
+    },
+    "UserMarksState": {
+      "title": "User Marks State",
+      "description": "LWW pin/done marks and tombstones synced across devices.",
+      "type": "object",
+      "properties": {
+        "done": { "type": "object" },
+        "done_del": { "type": "object" },
+        "pins": { "type": "object" },
+        "pins_del": { "type": "object" },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["done", "done_del", "pins", "pins_del", "updated_at"]
+    },
+    "SyncRequestsState": {
+      "title": "Sync Requests State",
+      "description": "Lightweight timestamps requesting Apps Script backend refresh (e.g., prices or Gmail pull).",
+      "type": "object",
+      "properties": {
+        "refresh_prices_at": { "type": "string", "maxLength": 40 },
+        "gmail_pull_at": { "type": "string", "maxLength": 40 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["updated_at"]
+    },
+    "PreferencesState": {
+      "title": "Preferences State",
+      "description": "Non-secret user workspace preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "mail_hide_read": { "type": "boolean" },
+        "reminder_settings": { "type": "object" },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["updated_at"]
+    },
+    "NoteSummary": {
+      "title": "Note Summary",
+      "description": "User-authored brief note summary attached to a Reference Drive or Notion note.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 240 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "ts": { "type": "number" },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["key", "text", "ts", "updated_at"]
+    },
+    "GeminiSyncedDoc": {
+      "title": "Gemini Synced Data",
+      "description": "Read-only from client; written by Apps Script from 00_MASTER_LOG_DB (project_board, stock_master, watchlist, price_sync, metadata, links).",
+      "type": "object",
+      "properties": {
+        "metadata": { "type": "object" },
+        "project_board": { "type": "array" },
+        "stock_master": { "type": "array" },
+        "watchlist": { "type": "array" },
+        "price_sync": { "type": "object" }
+      }
+    },
+    "ChunkedIndexDoc": {
+      "title": "Chunked Index Document",
+      "description": "Read-only from client; chunked meta and chunk_N documents written by Apps Script / Notion sync.",
+      "type": "object",
+      "properties": {
+        "generated_at": { "type": "string", "maxLength": 40 },
+        "total": { "type": "number" },
+        "chunk_count": { "type": "number" },
+        "chunk_index": { "type": "number" },
+        "items": { "type": "array" }
+      }
+    }
+  },
+  "firestore": {
+    "/clinic_logs/{date}": {
+      "schema": "ClinicLog",
+      "description": "Daily clinic schedule (immutable when schedule_locked=true) and editable volumes/notes."
+    },
+    "/weekly_summaries/{weekCode}": {
+      "schema": "WeeklySummary",
+      "description": "Weekly 3x3 summary editable by owner."
+    },
+    "/emails/{threadId}": {
+      "schema": "EmailSnippet",
+      "description": "Gmail snippets synced one-way; client updates only is_unread, custom_category, gmail_sync_pending, updated_at."
+    },
+    "/mail_rules/{ruleId}": {
+      "schema": "MailRule",
+      "description": "Custom client-side email categorization rules."
+    },
+    "/user_state/{docId}": {
+      "schema": "UserMarksState",
+      "description": "Owner workspace state documents: marks, sync_requests, preferences."
+    },
+    "/note_summaries/{key}": {
+      "schema": "NoteSummary",
+      "description": "Custom short summaries for 05_Reference and Notion notes."
+    },
+    "/gemini_synced/{docId}": {
+      "schema": "GeminiSyncedDoc",
+      "description": "Server-only write; project_board, stock_master, watchlist, price_sync, metadata/links."
+    },
+    "/reference_index/{docId}": {
+      "schema": "ChunkedIndexDoc",
+      "description": "Server-only write; chunked 05_Reference Drive files index."
+    },
+    "/notion_index/{docId}": {
+      "schema": "ChunkedIndexDoc",
+      "description": "Server-only write; chunked Notion allowlist index."
+    }
+  }
+}

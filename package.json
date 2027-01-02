@@ -1,0 +1,20 @@
+{
+  "name": "second-brain-pwa",
+  "version": "10.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Second Brain Private Workspace — Firebase Auth + Cloud Firestore + Cloud Run PWA",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild src/firebase-client.js --bundle --minify --format=iife --target=es2020 --outfile=js/firebase-bundle.js",
+    "start": "node server.mjs",
+    "test": "node tests/frontend.test.js && node tests/sync.test.js && node tests/notion-sync.test.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "firebase": "^11.0.0"
+  }
+}

@@ -1,11 +1,12 @@
-const CACHE_NAME = 'second-brain-v9.26.0';
+const CACHE_NAME = 'second-brain-v10.0.2';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9.26.0',
-  './js/core.js?v=9.26.0',
-  './js/auth-edit.js?v=9.26.0',
-  './js/views.js?v=9.26.0',
+  './styles.css?v=10.0.1',
+  './js/firebase-bundle.js?v=10.0.1',
+  './js/core.js?v=10.0.1',
+  './js/auth-edit.js?v=10.0.1',
+  './js/views.js?v=10.0.1',
   './manifest.json'
 ];
 const OPTIONAL_ASSETS = [
@@ -51,7 +52,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache private JSON data in Service Worker Cache Storage
+  // Never cache private JSON data or Firebase config in Service Worker Cache Storage
   if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) return;
 
   // Navigation / HTML / CSS / JS: Network-First with timeout so split assets stay atomically synced

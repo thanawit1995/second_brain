@@ -1031,7 +1031,9 @@ test('Heatmap month labels, clean Today tap-to-detail, and Next Actions-only 3x3
   assert.ok(getEl('detail-dialog-title').textContent.includes('2027-01-02'));
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('Holiday'));
 
-  // buildDirectEditPayload('3x3') updates Next Actions while preserving existing Bottlenecks and Wins
+  // buildDirectEditPayload('3x3') updates all 3 sections in v10 full editor
+  getEl('edit-3x3-b0').value = 'Bot 1: Details';
+  getEl('edit-3x3-w0').value = 'Win 1: Details';
   getEl('edit-3x3-a0').value = 'Updated Action: New step';
   getEl('edit-3x3-a1').value = '';
   getEl('edit-3x3-a2').value = '';
@@ -1108,15 +1110,13 @@ test('In-place inline editing inside #detail-dialog for 3x3_action, clinic, and 
   assert.strictEqual(getEl('detail-save-btn').classList.contains('is-hidden'), true);
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('Action 2'));
 
-  // 2) clinic inline edit
+  // 2) clinic inline edit (schedule fields locked read-only & omitted from payload)
   sandbox.openDetailDialog('clinic', '2027-01-02');
   sandbox.editCurrentDetailItem();
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-clinic-am-vol"'));
-  getEl('det-clinic-am-work').value = 'OPD';
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('is-schedule-locked'));
   getEl('det-clinic-am-vol').value = '25';
-  getEl('det-clinic-pm-work').value = 'PCU';
   getEl('det-clinic-pm-vol').value = '15';
-  getEl('det-clinic-ot').value = '';
   getEl('det-clinic-ot-vol').value = '0';
   getEl('det-clinic-hw').checked = true;
   getEl('det-clinic-pal').checked = false;
@@ -1128,25 +1128,12 @@ test('In-place inline editing inside #detail-dialog for 3x3_action, clinic, and 
   assert.strictEqual(cPayload.replace, true);
   assert.strictEqual(cPayload.am_volume, '25');
   assert.strictEqual(cPayload.home_ward, 'Y');
+  assert.ok(!('am_work' in cPayload) && !('pm_work' in cPayload) && !('overtime' in cPayload), 'schedule fields must be omitted');
 
-  // 3) system inline edit
+  // 3) system detail is read-only (synced one-way from 00_MASTER_LOG_DB / Gemini Chat)
   sandbox.openDetailDialog('system', 'HA-001');
-  sandbox.editCurrentDetailItem();
-  assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-proj-next"'));
-  getEl('det-proj-name').value = 'SAR PCT Revised';
-  getEl('det-proj-phase').value = 'review';
-  getEl('det-proj-impact').value = 'high';
-  getEl('det-proj-domain').value = 'quality';
-  getEl('det-proj-due').value = '2027-02-15';
-  getEl('det-proj-stakeholder').value = 'Team A';
-  getEl('det-proj-blocker').value = '';
-  getEl('det-proj-next').value = 'Submit report';
-  const sPayload = sandbox.buildDetailInlinePayload({ type: 'system', key: 'HA-001' });
-  assert.strictEqual(sPayload.action, 'capture_project');
-  assert.strictEqual(sPayload.proj_id, 'HA-001');
-  assert.strictEqual(sPayload.name, 'SAR PCT Revised');
-  assert.strictEqual(sPayload.blocker, '');
-  assert.strictEqual(sPayload.next_action, 'Submit report');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), true);
+  assert.throws(() => sandbox.buildDetailInlinePayload({ type: 'system', key: 'HA-001' }), /00_MASTER_LOG_DB/);
 });
 
 test('v9.24.3 UI polish: no 3x3 edit buttons, single-item 3x3 edit, clean System detail card, and keyboard viewport assist', () => {
@@ -1210,8 +1197,8 @@ test('v9.24.3 UI polish: no 3x3 edit buttons, single-item 3x3 edit, clean System
   assert.ok(sysHtml.includes('det-section is-primary') && sysHtml.includes('Draft II-8'));
   assert.ok(sysHtml.includes('det-section is-danger') && sysHtml.includes('Waiting data'));
   assert.ok(!sysHtml.includes('Notes 0 ไฟล์'), 'zero counts must be omitted from compact meta line');
-  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
-  assert.strictEqual(getEl('detail-doc-link').classList.contains('primary'), false, 'doc link must be secondary on editable items');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), true);
+  assert.strictEqual(getEl('detail-doc-link').classList.contains('primary'), true, 'doc link promotes to primary on read-only system items');
 
   // Stock card (read-only) promotes doc link to primary
   sandbox.openDetailDialog('stock', 'AAPL');
@@ -1247,7 +1234,7 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.ok(!briefCardSlice.includes('exportClinicCsv()'), 'Brief Log header must not contain CSV button');
   assert.ok(!briefCardSlice.includes('printClinicReport()'), 'Brief Log header must not contain Print button');
   assert.ok(briefCardSlice.includes('id="clinic-filter-btn"'), 'Brief Log header must keep filter button');
-  assert.ok(indexHtml.includes('Second Brain v9.26.0'), 'footer must show v9.26.0');
+  assert.ok(indexHtml.includes('Second Brain v10.0.0'), 'footer must show v10.0.0');
   assert.ok(indexHtml.includes('id="theme-seg"') && indexHtml.includes("setThemePreference('system')"), 'mascot popup must include 3-state system theme control');
   const cssText = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   const toastBlock = cssText.slice(cssText.indexOf('.toast {'), cssText.indexOf('/* Native Sync Diagnostics Dialog'));
@@ -1320,19 +1307,22 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   assert.strictEqual(getEl('detail-doc-link').textContent, '📓 เปิดใน Notion');
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('det-note-placeholder'));
 
-  // Inline save with legacy v6.7.0 server error falls back gracefully while saving locally
+  // Inline save in v10 writes note summary directly via Firebase Firestore
   sandbox.editCurrentDetailItem();
   assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-note-summary"'));
   getEl('det-note-summary').value = 'Target BP < 130/80 in high-risk CKD';
   vm.runInContext(`
-    captureCfg = { url: 'https://script.google.com/macros/s/test/exec', token: 'tok' };
-    navigator.onLine = true;
-    globalThis._origPost = postToCaptureEndpoint;
-    postToCaptureEndpoint = async () => { throw new Error('ไม่รู้จัก action: save_note_summary'); };
+    _fbUserSignedIn = true;
+    window.SBFirebase = {
+      saveNoteSummary: async (key, text) => {
+        globalThis._lastSavedNote = { key, text };
+        return { ok: true };
+      }
+    };
   `, sandbox);
   await sandbox.submitDetailInlineEdit();
   assert.strictEqual(getEl('detail-dialog').open, false);
-  assert.ok(getEl('toast').textContent.includes('Code.gs v6.8.0'));
+  assert.strictEqual(vm.runInContext('globalThis._lastSavedNote.text', sandbox), 'Target BP < 130/80 in high-risk CKD');
   assert.strictEqual(sandbox.getNoteSummary('note:notion:med-bare'), 'Target BP < 130/80 in high-risk CKD');
   assert.strictEqual(JSON.parse(localStorage.getItem('sb_note_summaries_v1'))['note:notion:med-bare'].text, 'Target BP < 130/80 in high-risk CKD');
 
@@ -1340,7 +1330,7 @@ test('v9.24.4 UI polish & Note descriptions: Brief Log/System cleanup, no duplic
   const updatedNote = JSON.parse(JSON.stringify(sandbox.getUnifiedNotes().find(n => n.id === 'med-bare')));
   assert.strictEqual(updatedNote.subtitle, 'Target BP < 130/80 in high-risk CKD');
   assert.ok(updatedNote._q.includes('ckd'));
-  assert.strictEqual(vm.runInContext('noteSummariesDirty', sandbox), true);
+  assert.strictEqual(vm.runInContext('noteSummariesDirty', sandbox), false);
 
   // Re-opening shows edit label & custom summary
   sandbox.openDetailDialog('note', 'note:notion:med-bare');
@@ -1421,11 +1411,14 @@ test('Phase 1 (v9.25.0): security escaping, URL allowlists, auth/pairing, concur
   assert.strictEqual(sandbox.safeGmailUrl('https://mail.google.com/mail/u/0/#inbox'), 'https://mail.google.com/mail/u/0/#inbox');
   assert.strictEqual(sandbox.safeGmailUrl('https://evil.example/mail'), '');
 
-  // applyPrivateMetadataUi sanitizes non-Google URLs
+  // applyPrivateMetadataUi hides links while locked and sanitizes non-Google URLs when unlocked
   vm.runInContext(`
+    _appUnlocked = false;
     DB = { metadata: { owner: 'Doc', links: { weekly_folder: 'https://evil.example/x', master_doc: 'https://docs.google.com/document/d/ok' } } };
     applyPrivateMetadataUi();
   `, sandbox);
+  assert.strictEqual(getEl('mp-link-master').href, '#', 'must not expose private doc link while locked');
+  vm.runInContext(`_appUnlocked = true; applyPrivateMetadataUi();`, sandbox);
   assert.strictEqual(getEl('mp-link-weekly').href, '#');
   assert.strictEqual(getEl('mp-link-weekly').classList.contains('is-hidden'), true);
   assert.strictEqual(getEl('mp-link-master').href, 'https://docs.google.com/document/d/ok');
@@ -1542,24 +1535,18 @@ test('Phase 1 (v9.25.0): security escaping, URL allowlists, auth/pairing, concur
   vm.runInContext(`setLocalNoteSummary('note:drive:A.pdf', 'New summary'); globalThis._u3 = getUnifiedNotes();`, sandbox);
   assert.strictEqual(vm.runInContext('_u1 === _u3', sandbox), false);
 
-  // #pair= rejected & #server= mismatch reveals URL input and wipes token
+  // Legacy #pair= and #server= hashes are safely ignored in v10 (Firebase Auth replaces pairing)
   vm.runInContext(`
-    captureCfg = { url: 'https://script.google.com/macros/s/OLD/exec', token: 'sess_old' };
-    localStorage.setItem('sb_api_url_v1', captureCfg.url);
     window.location.hash = '#pair=' + utf8ToB64Url(JSON.stringify({ u: 'https://script.google.com/macros/s/NEW/exec', t: 'tok' }));
   `, sandbox);
   const pairRes = await sandbox.handlePairingHash();
   assert.strictEqual(pairRes, false);
-  assert.ok(getEl('auth-status').textContent.includes('#pair='));
 
   vm.runInContext(`
     window.location.hash = '#server=' + utf8ToB64Url('https://script.google.com/macros/s/OTHER/exec');
   `, sandbox);
   const srvRes = await sandbox.handlePairingHash();
-  assert.strictEqual(srvRes, true);
-  assert.strictEqual(vm.runInContext('captureCfg.token', sandbox), '');
-  assert.strictEqual(getEl('auth-login-url-wrap').style.display, '');
-  assert.strictEqual(getEl('auth-login-url').value, 'https://script.google.com/macros/s/OTHER/exec');
+  assert.strictEqual(srvRes, false);
 
   // showAuthGate closes open <dialog>
   vm.runInContext(`const d = document.getElementById('sync-dialog'); d.open = true; showAuthGate('login');`, sandbox);
@@ -1582,60 +1569,40 @@ test('Phase 1 (v9.25.0): security escaping, URL allowlists, auth/pairing, concur
   assert.strictEqual(dlgCloseCalls.length, 1);
   assert.strictEqual(fakeDlg._closingViaApp, false);
 
-  // syncMarksWithCloud does not overwrite token via saveCaptureCfg and coalesces concurrent calls
-  localStorage.setItem('sb_capture_cfg_v1', JSON.stringify({ url: 'https://script.google.com/macros/s/TEST/exec', token: 'saved_tok' }));
+  // syncMarksWithCloud coalesces concurrent calls to window.SBFirebase.saveMarks and never writes sb_capture_cfg_v1
   vm.runInContext(`
-    captureCfg = { url: 'https://script.google.com/macros/s/TEST/exec', token: 'mem_tok' };
+    _fbUserSignedIn = true;
+    marksDirty = true;
     globalThis._marksCalls = 0;
-    postToCaptureEndpoint = () => {
-      globalThis._marksCalls++;
-      return new Promise(r => { globalThis._resolveMarks = r; });
+    window.SBFirebase = {
+      saveMarks: () => {
+        globalThis._marksCalls++;
+        return new Promise(r => { globalThis._resolveMarks = r; });
+      },
+      requestManualSync: async kind => {
+        globalThis._manualSyncKind = kind;
+        return { ok: true };
+      }
     };
   `, sandbox);
   const p1 = sandbox.syncMarksWithCloud('merge', { silent: false });
   const p2 = sandbox.syncMarksWithCloud('merge', { silent: false });
   assert.strictEqual(vm.runInContext('_marksCalls', sandbox), 1);
-  vm.runInContext('globalThis._resolveMarks({ ok: true, marks: { done: {}, done_del: {}, pin: {}, pin_del: {} } });', sandbox);
+  vm.runInContext('globalThis._resolveMarks({ ok: true });', sandbox);
   await Promise.all([p1, p2]);
-  assert.strictEqual(JSON.parse(localStorage.getItem('sb_capture_cfg_v1')).token, 'saved_tok');
   assert.strictEqual(vm.runInContext('_marksCalls', sandbox), 1);
+  assert.strictEqual(localStorage.getItem('sb_capture_cfg_v1'), null);
 
-  // flushCaptureQueue mutex & preserves items enqueued mid-flush
-  vm.runInContext(`
-    captureQueue = [{ action: 'capture_note', title: 'first' }];
-    globalThis._qSent = [];
-    postToCaptureEndpoint = payload => {
-      globalThis._qSent.push(payload.title);
-      if (payload.title === 'first') {
-        captureQueue.push({ action: 'capture_note', title: 'second' });
-        return new Promise(r => { globalThis._resolveQFirst = r; });
-      }
-      return Promise.resolve({ ok: true });
-    };
-  `, sandbox);
-  const fq1 = sandbox.flushCaptureQueue({ silentEmpty: true });
-  const fq2 = sandbox.flushCaptureQueue({ silentEmpty: true });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext('_qSent', sandbox))), ['first']);
-  vm.runInContext('globalThis._resolveQFirst({ ok: true });', sandbox);
-  await Promise.all([fq1, fq2]);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext('_qSent', sandbox))), ['first', 'second']);
-  assert.strictEqual(vm.runInContext('captureQueue.length', sandbox), 0);
-
-  // syncData sets notionChanged === false when generated_at is unchanged
+  // syncData rebuilds from Firestore state and requests manual Gmail pull
   vm.runInContext(`
     _appUnlocked = true;
+    _fbUserSignedIn = true;
     sessionStorage.setItem(SB_PIN_UNLOCKED_KEY, '1');
-    lastSyncSource = 'live';
-    NOTION_INDEX = normalizeNotionIndex({ generated_at: '2027-01-01T00:00:00.000Z', items: [{ id: 'n1', title: 'N1', collection: 'Inbox' }] });
-    DB = normalizeDbClient({ metadata: { last_updated: getTodayBangkokIso() + ' 10:00' } });
-    postToCaptureEndpoint = async () => ({
-      ok: true,
-      unchanged: true,
-      notion_index: { generated_at: '2027-01-01T00:00:00.000Z', items: [{ id: 'n1', title: 'N1', collection: 'Inbox' }] }
-    });
+    _fbGeminiDoc = { metadata: { last_updated: getTodayBangkokIso() + ' 10:00' }, project_board: [], stock_master: [], watchlist: [] };
   `, sandbox);
   await sandbox.syncData(false);
-  assert.ok(getEl('toast').textContent.includes('ข้อมูลล่าสุดแล้ว'), 'actual toast: ' + getEl('toast').textContent);
+  assert.strictEqual(vm.runInContext('globalThis._manualSyncKind', sandbox), 'gmail');
+  assert.ok(getEl('toast').textContent.includes('Firebase Firestore'), 'actual toast: ' + getEl('toast').textContent);
 });
 
 test('Level 1 PDF Flow (v9.26.0): NotebookLM 30-day batch queue, Inbox pending banner, and 05_Reference Drive link', async () => {
@@ -1676,10 +1643,10 @@ test('Level 1 PDF Flow (v9.26.0): NotebookLM 30-day batch queue, Inbox pending b
     invalidateUnifiedNotesCache();
   `, sandbox);
 
-  // Inbox Zero keeps #note-inbox-banner hidden and shows Inbox Zero subtitle in KPI
+  // v10: Inbox Triage removed — #note-inbox-banner stays hidden and KPI focuses on 05_Reference
   sandbox.renderNote();
-  assert.ok(getEl('note-inbox-banner').classList.contains('is-hidden'), 'banner must hide at Inbox Zero');
-  assert.ok(getEl('kpi-note').innerHTML.includes('Inbox Zero'));
+  assert.ok(getEl('note-inbox-banner').classList.contains('is-hidden'), 'banner must stay hidden in v10');
+  assert.ok(getEl('kpi-note').innerHTML.includes('05_Reference'));
 
   // Only recent non-archived Drive PDFs are NBLM pending
   const pending = vm.runInContext('getNblmPendingNotes().map(n => n.source_file)', sandbox);
@@ -1707,23 +1674,61 @@ test('Level 1 PDF Flow (v9.26.0): NotebookLM 30-day batch queue, Inbox pending b
   vm.runInContext('markNblmSyncedBulk(getNblmPendingNotes());', sandbox);
   assert.strictEqual(vm.runInContext('getNblmPendingNotes().length', sandbox), 0);
 
-  // Inbox pending > 0 displays banner with count, sample, Drive URL, and @inbox-triage copy button
-  vm.runInContext(`
-    DB.metadata.inbox_pending = {
-      count: 3,
-      folder_url: 'https://drive.google.com/drive/folders/INBOX1',
-      sample: [{ name: 'A.pdf' }, { name: '<script>x</script>.pdf' }]
-    };
-    renderNoteChrome();
-  `, sandbox);
-  assert.ok(!getEl('note-inbox-banner').classList.contains('is-hidden'));
-  assert.ok(getEl('note-inbox-banner').innerHTML.includes('(3 ไฟล์)'));
-  assert.ok(getEl('note-inbox-banner').innerHTML.includes('data-copy-triage="1"'));
-  assert.ok(!getEl('note-inbox-banner').innerHTML.includes('<script>x</script>'), 'sample filenames must be escaped');
-
-  // note-drive-link prefers reference_folder over index_folder
-  vm.runInContext('applyPrivateMetadataUi();', sandbox);
+  // note-drive-link prefers reference_folder when unlocked
+  vm.runInContext('_appUnlocked = true; applyPrivateMetadataUi();', sandbox);
   assert.strictEqual(getEl('note-drive-link').href, 'https://drive.google.com/drive/folders/REF1');
+});
+
+test('v10.0.0: categorizeEmailByRules honors custom_category override > rule priority > fallback', () => {
+  const { sandbox } = loadFrontendEnv();
+  const rules = [
+    { id: 'r2', name: 'Bank', category: 'ธุรกรรมธนาคาร', field: 'sender', keywords: ['bank.test'], priority: 20, enabled: true },
+    { id: 'r1', name: 'Urgent', category: 'ต้องดำเนินการ', field: 'subject', keywords: ['urgent'], priority: 10, enabled: true },
+    { id: 'r0', name: 'Disabled', category: 'ควรข้าม', field: 'any', keywords: ['urgent'], priority: 1, enabled: false }
+  ];
+  assert.strictEqual(
+    sandbox.categorizeEmailByRules({ sender: 'a@bank.test', subject: 'URGENT invoice', custom_category: 'VIP' }, rules),
+    'VIP'
+  );
+  assert.strictEqual(
+    sandbox.categorizeEmailByRules({ sender: 'a@bank.test', subject: 'URGENT invoice' }, rules),
+    'ต้องดำเนินการ'
+  );
+  assert.strictEqual(
+    sandbox.categorizeEmailByRules({ sender: 'a@bank.test', subject: 'Monthly statement' }, rules),
+    'ธุรกรรมธนาคาร'
+  );
+  assert.strictEqual(
+    sandbox.categorizeEmailByRules({ sender: 'friend@x.test', subject: 'Hello' }, rules),
+    'อื่นๆ'
+  );
+});
+
+test('v10.0.0: parseDeepLinkAction parses Android clinic reminder deep links', () => {
+  const { sandbox } = loadFrontendEnv();
+  const am = sandbox.parseDeepLinkAction('#clinic?log=today&shift=am');
+  assert.strictEqual(am.type, 'clinic_log');
+  assert.strictEqual(am.shift, 'am');
+  const otNone = sandbox.parseDeepLinkAction('#clinic?log=today&ot_none=1');
+  assert.strictEqual(otNone.type, 'clinic_ot_none');
+  const e3x3 = sandbox.parseDeepLinkAction('#clinic?edit3x3=1');
+  assert.strictEqual(e3x3.type, 'clinic_edit_3x3');
+  assert.strictEqual(sandbox.parseDeepLinkAction('#stock'), null);
+});
+
+test('v10.0.0: clearSensitiveDomAndMemory wipes RAM and DOM, and setNotionIndexData never writes localStorage', () => {
+  const { sandbox, localStorage } = loadFrontendEnv();
+  vm.runInContext(`
+    _fbClinicLogs = [{ date: '2027-01-02' }];
+    _fbEmails = [{ thread_id: 't1', snippet: 'secret' }];
+    setNotionIndexData({ generated_at: '2027-01-02T00:00:00Z', items: [{ id: 'n1', title: 'Private Note' }] });
+  `, sandbox);
+  assert.strictEqual(localStorage.getItem('sb_notion_index_cache_v1'), null);
+  assert.strictEqual(localStorage.getItem('sb_master_data_cache'), null);
+  sandbox.clearSensitiveDomAndMemory();
+  assert.strictEqual(vm.runInContext('_fbClinicLogs.length', sandbox), 0);
+  assert.strictEqual(vm.runInContext('_fbEmails.length', sandbox), 0);
+  assert.strictEqual(vm.runInContext('(DB.note_inbox || []).length', sandbox), 0);
 });
 
 

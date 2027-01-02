@@ -1,5 +1,5 @@
 {
-  "name": "Second Brain — FM Sukhothai",
+  "name": "Second Brain — Private Workspace",
   "short_name": "Second Brain",
   "start_url": "./index.html",
   "display": "standalone",
@@ -31,7 +31,7 @@
     {
       "name": "🏥 Clinic (คลินิก)",
       "short_name": "Clinic",
-      "description": "ดูตารางงานสัปดาห์และประวัติคลินิก",
+      "description": "ดูตารางงานสัปดาห์และบันทึกยอดคลินิก",
       "url": "./index.html#clinic",
       "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
@@ -45,14 +45,14 @@
     {
       "name": "📧 Mail (อีเมล)",
       "short_name": "Mail",
-      "description": "ดูสรุปอีเมลประจำวันและ Action items",
+      "description": "ดูอีเมลประจำวันและกฎจัดหมวดหมู่",
       "url": "./index.html#mail",
       "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "📥 Notes (คลังโน้ต)",
       "short_name": "Notes",
-      "description": "สืบค้นคลังโน้ตและเอกสารทั้งหมด",
+      "description": "สืบค้นคลัง 05_Reference และ Notion",
       "url": "./index.html#note",
       "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }

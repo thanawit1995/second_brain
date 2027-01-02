@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Second Brain</string>
+    <string name="channel_clinic_name">แจ้งเตือนบันทึกคลินิก</string>
+    <string name="channel_clinic_desc">แจ้งเตือนบันทึกยอดผู้ป่วยเช้า บ่าย OT และสรุป Weekly 3x3</string>
+</resources>

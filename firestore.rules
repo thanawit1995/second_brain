@@ -1,0 +1,569 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model & Access Matrix
+// ===============================================================
+//
+// Single-owner application bound strictly to ONE verified Google
+// account: thanawit1995@gmail.com (email_verified == true).
+// Trusted backend syncs (Apps Script Code.gs via Google OAuth /
+// Admin credentials) bypass client rules to populate read-only
+// collections and schedule-locked fields.
+//
+// Access Matrix (Client SDK):
+//   - /clinic_logs/{date}       : owner get/list/create/update (no delete; locked fields immutable)
+//   - /weekly_summaries/{wk}    : owner get/list/create/update (no delete)
+//   - /emails/{threadId}        : owner get/list/update limited fields (no create/delete)
+//   - /mail_rules/{ruleId}      : owner get/list/create/update/delete
+//   - /user_state/{docId}       : owner get/list/create/update for marks/sync_requests/preferences (no delete)
+//   - /note_summaries/{key}     : owner get/list/create/update/delete
+//   - /gemini_synced/{docId}    : owner get/list only (server-only write)
+//   - /reference_index/{docId}  : owner get/list only (server-only write)
+//   - /notion_index/{docId}     : owner get/list only (server-only write)
+//   - /{document=**}            : default deny all read/write
+//
+// Collection: clinic_logs
+// Document ID: {date} (YYYY-MM-DD, matches ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$)
+// Fields:
+//   - date: string (required, immutable, matches YYYY-MM-DD, equals doc ID)
+//   - day_label: string (optional, max 80, server-owned, immutable on update)
+//   - week_code: string (optional, max 12, server-owned, immutable on update)
+//   - am_work: string (optional, max 300, server-owned, immutable on update)
+//   - pm_work: string (optional, max 300, server-owned, immutable on update)
+//   - overtime: string (optional, max 200, server-owned, immutable on update)
+//   - schedule_hw: bool (optional, server-owned, immutable on update)
+//   - schedule_pal: bool (optional, server-owned, immutable on update)
+//   - schedule_locked: bool (optional, must be false on create, server-owned, immutable on update)
+//   - schedule_synced_at: string (optional, ISO timestamp 10..40, server-owned, immutable on update)
+//   - am_volume: string (optional, max 20)
+//   - pm_volume: string (optional, max 20)
+//   - ot_volume: string (optional, max 20)
+//   - home_ward: string (optional, max 4, enum '', 'Y', 'N')
+//   - palliative: string (optional, max 4, enum '', 'Y', 'N')
+//   - issue: string (optional, max 2000)
+//   - action: string (optional, max 2000)
+//   - link_proj: string (optional, max 200)
+//   - updated_at: string (optional, ISO timestamp 10..40)
+//
+// Collection: weekly_summaries
+// Document ID: {weekCode} (2..16 chars, ^[A-Za-z0-9_-]+$)
+// Fields:
+//   - week_code: string (required, 2..16 chars, equals doc ID)
+//   - range_thai: string (optional, max 100)
+//   - bottlenecks: list (required, max 10 items; string <= 1000 or map {title <= 200, desc <= 800})
+//   - systems_wins: list (required, max 10 items; string <= 1000 or map {title <= 200, desc <= 800})
+//   - next_actions: list (required, max 10 items; string <= 1000 or map {title <= 200, desc <= 800})
+//   - updated_at: string (required, ISO timestamp 10..40)
+//
+// Collection: emails
+// Document ID: {threadId} (synced one-way by Code.gs)
+// Fields:
+//   - thread_id: string (required, immutable, 1..128 chars)
+//   - date: string (optional, immutable, max 10)
+//   - time: string (optional, immutable, max 10)
+//   - timestamp_ms: number (optional, immutable)
+//   - sender: string (optional, immutable, max 300)
+//   - subject: string (optional, immutable, max 500)
+//   - snippet: string (optional, immutable, max 600)
+//   - is_unread: bool (required, client-editable)
+//   - gmail_url: string (optional, immutable, max 500)
+//   - custom_category: string (optional, max 100, client-editable)
+//   - gmail_sync_pending: string (optional, enum '', 'mark_read', 'mark_unread', consistent with is_unread)
+//   - updated_at: string (required, ISO timestamp 10..40, client-editable)
+//
+// Collection: mail_rules
+// Document ID: {ruleId} (1..80 chars, ^[A-Za-z0-9_-]+$)
+// Fields:
+//   - name: string (required, 1..100 chars)
+//   - category: string (required, 1..100 chars)
+//   - field: string (required, enum 'any', 'sender', 'subject', 'snippet')
+//   - keywords: list (required, 1..30 items; each string 1..80 chars)
+//   - priority: int (required, 0..10000)
+//   - enabled: bool (required)
+//   - updated_at: string (required, ISO timestamp 10..40)
+//
+// Collection: user_state
+// Document ID: 'marks' | 'sync_requests' | 'preferences'
+//   marks:
+//     - done: map (required, max 1000 entries)
+//     - done_del: map (required, max 500 entries)
+//     - pins: map (required, max 500 entries)
+//     - pins_del: map (required, max 500 entries)
+//     - updated_at: string (required, ISO timestamp 10..40)
+//   sync_requests:
+//     - refresh_prices_at: string (optional, ISO timestamp 10..40)
+//     - gmail_pull_at: string (optional, ISO timestamp 10..40)
+//     - updated_at: string (required, ISO timestamp 10..40)
+//   preferences:
+//     - mail_hide_read: bool (optional)
+//     - reminder_settings: map (optional, restricted keys: enabled, am/pm/ot/weekly enabled bool & time str <= 8)
+//     - updated_at: string (required, ISO timestamp 10..40)
+//
+// Collection: note_summaries
+// Document ID: {key} (1..240 chars)
+// Fields:
+//   - key: string (required, 1..240 chars)
+//   - text: string (required, 0..1000 chars)
+//   - ts: int (required, 0..9999999999999)
+//   - updated_at: string (required, ISO timestamp 10..40)
+//
+// Collections: gemini_synced, reference_index, notion_index
+// Document ID: {docId}
+// Read-only for owner account; written exclusively by trusted backend.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwnerAccount() {
+      return isAuthenticated()
+        && request.auth.token.email == 'thanawit1995@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStrLen(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptNum(data, key) {
+      return !(key in data) || data[key] is number;
+    }
+
+    function isValidDateId(d) {
+      return d is string
+        && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isIsoTimestampStr(val) {
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 40
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*$');
+    }
+
+    function isOptIsoTimestampStr(data, key) {
+      return !(key in data) || isIsoTimestampStr(data[key]);
+    }
+
+    function hasOnlyUserClinicFields(data) {
+      return data.keys().hasOnly([
+        'date',
+        'schedule_locked',
+        'am_volume',
+        'pm_volume',
+        'ot_volume',
+        'home_ward',
+        'palliative',
+        'issue',
+        'action',
+        'link_proj',
+        'updated_at'
+      ]);
+    }
+
+    function isValid3x3Item(it) {
+      return (it is string && it.size() <= 1000)
+        || (it is map && it.keys().hasOnly(['title', 'desc'])
+          && (!('title' in it) || (it.title is string && it.title.size() <= 200))
+          && (!('desc' in it) || (it.desc is string && it.desc.size() <= 800)));
+    }
+
+    function isValid3x3List(arr) {
+      return arr is list && arr.size() <= 10
+        && (arr.size() < 1 || isValid3x3Item(arr[0]))
+        && (arr.size() < 2 || isValid3x3Item(arr[1]))
+        && (arr.size() < 3 || isValid3x3Item(arr[2]))
+        && (arr.size() < 4 || isValid3x3Item(arr[3]))
+        && (arr.size() < 5 || isValid3x3Item(arr[4]))
+        && (arr.size() < 6 || isValid3x3Item(arr[5]))
+        && (arr.size() < 7 || isValid3x3Item(arr[6]))
+        && (arr.size() < 8 || isValid3x3Item(arr[7]))
+        && (arr.size() < 9 || isValid3x3Item(arr[8]))
+        && (arr.size() < 10 || isValid3x3Item(arr[9]));
+    }
+
+    function isValidKwAt(arr, i) {
+      return arr.size() <= i
+        || (arr[i] is string && arr[i].size() >= 1 && arr[i].size() <= 80);
+    }
+
+    function isValidKeywordList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 30
+        && isValidKwAt(arr, 0) && isValidKwAt(arr, 1) && isValidKwAt(arr, 2)
+        && isValidKwAt(arr, 3) && isValidKwAt(arr, 4) && isValidKwAt(arr, 5)
+        && isValidKwAt(arr, 6) && isValidKwAt(arr, 7) && isValidKwAt(arr, 8)
+        && isValidKwAt(arr, 9) && isValidKwAt(arr, 10) && isValidKwAt(arr, 11)
+        && isValidKwAt(arr, 12) && isValidKwAt(arr, 13) && isValidKwAt(arr, 14)
+        && isValidKwAt(arr, 15) && isValidKwAt(arr, 16) && isValidKwAt(arr, 17)
+        && isValidKwAt(arr, 18) && isValidKwAt(arr, 19) && isValidKwAt(arr, 20)
+        && isValidKwAt(arr, 21) && isValidKwAt(arr, 22) && isValidKwAt(arr, 23)
+        && isValidKwAt(arr, 24) && isValidKwAt(arr, 25) && isValidKwAt(arr, 26)
+        && isValidKwAt(arr, 27) && isValidKwAt(arr, 28) && isValidKwAt(arr, 29);
+    }
+
+    function isValidReminderSettings(rs) {
+      return rs is map
+        && rs.keys().hasOnly([
+          'enabled',
+          'am_enabled',
+          'am_time',
+          'pm_enabled',
+          'pm_time',
+          'ot_enabled',
+          'ot_time',
+          'weekly_enabled',
+          'weekly_time'
+        ])
+        && isOptBool(rs, 'enabled')
+        && isOptBool(rs, 'am_enabled')
+        && isOptStrLen(rs, 'am_time', 8)
+        && isOptBool(rs, 'pm_enabled')
+        && isOptStrLen(rs, 'pm_time', 8)
+        && isOptBool(rs, 'ot_enabled')
+        && isOptStrLen(rs, 'ot_time', 8)
+        && isOptBool(rs, 'weekly_enabled')
+        && isOptStrLen(rs, 'weekly_time', 8);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidClinicLog(data) {
+      return hasRequiredFields(['date'])
+        && hasOnlyAllowedFields([
+          'date',
+          'day_label',
+          'week_code',
+          'am_work',
+          'pm_work',
+          'overtime',
+          'schedule_hw',
+          'schedule_pal',
+          'schedule_locked',
+          'schedule_synced_at',
+          'am_volume',
+          'pm_volume',
+          'ot_volume',
+          'home_ward',
+          'palliative',
+          'issue',
+          'action',
+          'link_proj',
+          'updated_at'
+        ])
+        && isValidDateId(data.date)
+        && isOptStrLen(data, 'day_label', 80)
+        && isOptStrLen(data, 'week_code', 12)
+        && isOptStrLen(data, 'am_work', 300)
+        && isOptStrLen(data, 'pm_work', 300)
+        && isOptStrLen(data, 'overtime', 200)
+        && isOptBool(data, 'schedule_hw')
+        && isOptBool(data, 'schedule_pal')
+        && isOptBool(data, 'schedule_locked')
+        && isOptIsoTimestampStr(data, 'schedule_synced_at')
+        && isOptStrLen(data, 'am_volume', 20)
+        && isOptStrLen(data, 'pm_volume', 20)
+        && isOptStrLen(data, 'ot_volume', 20)
+        && isOptStrLen(data, 'home_ward', 4)
+        && (!('home_ward' in data) || data.home_ward in ['', 'Y', 'N'])
+        && isOptStrLen(data, 'palliative', 4)
+        && (!('palliative' in data) || data.palliative in ['', 'Y', 'N'])
+        && isOptStrLen(data, 'issue', 2000)
+        && isOptStrLen(data, 'action', 2000)
+        && isOptStrLen(data, 'link_proj', 200)
+        && isOptIsoTimestampStr(data, 'updated_at');
+    }
+
+    function isValidWeeklySummary(data) {
+      return hasRequiredFields([
+          'week_code',
+          'bottlenecks',
+          'systems_wins',
+          'next_actions',
+          'updated_at'
+        ])
+        && hasOnlyAllowedFields([
+          'week_code',
+          'range_thai',
+          'bottlenecks',
+          'systems_wins',
+          'next_actions',
+          'updated_at'
+        ])
+        && isStrLen(data.week_code, 2, 16)
+        && data.week_code.matches('^[A-Za-z0-9_-]+$')
+        && isOptStrLen(data, 'range_thai', 100)
+        && isValid3x3List(data.bottlenecks)
+        && isValid3x3List(data.systems_wins)
+        && isValid3x3List(data.next_actions)
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidEmailUpdate(data) {
+      return hasRequiredFields(['thread_id', 'is_unread', 'updated_at'])
+        && hasOnlyAllowedFields([
+          'thread_id',
+          'date',
+          'time',
+          'timestamp_ms',
+          'sender',
+          'subject',
+          'snippet',
+          'is_unread',
+          'gmail_url',
+          'custom_category',
+          'gmail_sync_pending',
+          'updated_at'
+        ])
+        && isStrLen(data.thread_id, 1, 128)
+        && isOptStrLen(data, 'date', 10)
+        && isOptStrLen(data, 'time', 10)
+        && isOptNum(data, 'timestamp_ms')
+        && isOptStrLen(data, 'sender', 300)
+        && isOptStrLen(data, 'subject', 500)
+        && isOptStrLen(data, 'snippet', 600)
+        && data.is_unread is bool
+        && isOptStrLen(data, 'gmail_url', 500)
+        && isOptStrLen(data, 'custom_category', 100)
+        && (!('gmail_sync_pending' in data)
+          || (data.gmail_sync_pending is string
+            && data.gmail_sync_pending.size() <= 20
+            && data.gmail_sync_pending in ['', 'mark_read', 'mark_unread']))
+        && (data.get('gmail_sync_pending', '') == ''
+          || (data.is_unread == false && data.get('gmail_sync_pending', '') == 'mark_read')
+          || (data.is_unread == true && data.get('gmail_sync_pending', '') == 'mark_unread'))
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidMailRule(data) {
+      return hasRequiredFields([
+          'name',
+          'category',
+          'field',
+          'keywords',
+          'priority',
+          'enabled',
+          'updated_at'
+        ])
+        && hasOnlyAllowedFields([
+          'name',
+          'category',
+          'field',
+          'keywords',
+          'priority',
+          'enabled',
+          'updated_at'
+        ])
+        && isStrLen(data.name, 1, 100)
+        && isStrLen(data.category, 1, 100)
+        && data.field is string
+        && data.field in ['any', 'sender', 'subject', 'snippet']
+        && isValidKeywordList(data.keywords)
+        && data.priority is int
+        && data.priority >= 0
+        && data.priority <= 10000
+        && data.enabled is bool
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidMarksState(data) {
+      return hasRequiredFields(['done', 'done_del', 'pins', 'pins_del', 'updated_at'])
+        && hasOnlyAllowedFields(['done', 'done_del', 'pins', 'pins_del', 'updated_at'])
+        && data.done is map && data.done.size() <= 1000
+        && data.done_del is map && data.done_del.size() <= 500
+        && data.pins is map && data.pins.size() <= 500
+        && data.pins_del is map && data.pins_del.size() <= 500
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidSyncRequests(data) {
+      return hasRequiredFields(['updated_at'])
+        && hasOnlyAllowedFields(['refresh_prices_at', 'gmail_pull_at', 'updated_at'])
+        && isOptIsoTimestampStr(data, 'refresh_prices_at')
+        && isOptIsoTimestampStr(data, 'gmail_pull_at')
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidPreferences(data) {
+      return hasRequiredFields(['updated_at'])
+        && hasOnlyAllowedFields(['mail_hide_read', 'reminder_settings', 'updated_at'])
+        && isOptBool(data, 'mail_hide_read')
+        && (!('reminder_settings' in data) || isValidReminderSettings(data.reminder_settings))
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    function isValidNoteSummary(data) {
+      return hasRequiredFields(['key', 'text', 'ts', 'updated_at'])
+        && hasOnlyAllowedFields(['key', 'text', 'ts', 'updated_at'])
+        && isStrLen(data.key, 1, 240)
+        && isStrLen(data.text, 0, 1000)
+        && data.ts is int && data.ts >= 0 && data.ts <= 9999999999999
+        && isIsoTimestampStr(data.updated_at);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Daily clinic schedule logs (server-owned schedule fields immutable on create & update)
+    match /clinic_logs/{date} {
+      allow get, list: if isOwnerAccount();
+      allow create: if isOwnerAccount()
+        && isValidDateId(date)
+        && hasOnlyUserClinicFields(request.resource.data)
+        && isValidClinicLog(request.resource.data)
+        && request.resource.data.date == date
+        && request.resource.data.get('schedule_locked', false) == false;
+      allow update: if isOwnerAccount()
+        && isValidDateId(date)
+        && isValidClinicLog(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'date',
+          'day_label',
+          'week_code',
+          'am_work',
+          'pm_work',
+          'overtime',
+          'schedule_hw',
+          'schedule_pal',
+          'schedule_locked',
+          'schedule_synced_at'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'am_volume',
+          'pm_volume',
+          'ot_volume',
+          'home_ward',
+          'palliative',
+          'issue',
+          'action',
+          'link_proj',
+          'updated_at'
+        ]);
+      allow delete: if false;
+    }
+
+    // Weekly 3x3 summaries (preserved; no client delete)
+    match /weekly_summaries/{weekCode} {
+      allow get, list: if isOwnerAccount();
+      allow create, update: if isOwnerAccount()
+        && weekCode.size() >= 2
+        && weekCode.size() <= 16
+        && weekCode.matches('^[A-Za-z0-9_-]+$')
+        && isValidWeeklySummary(request.resource.data)
+        && request.resource.data.week_code == weekCode;
+      allow delete: if false;
+    }
+
+    // Gmail snippets (created and pruned exclusively by Code.gs)
+    match /emails/{threadId} {
+      allow get, list: if isOwnerAccount();
+      allow create: if false;
+      allow update: if isOwnerAccount()
+        && isValidEmailUpdate(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'is_unread',
+          'custom_category',
+          'gmail_sync_pending',
+          'updated_at'
+        ])
+        && areImmutableFieldsUnchanged([
+          'thread_id',
+          'date',
+          'time',
+          'timestamp_ms',
+          'sender',
+          'subject',
+          'snippet',
+          'gmail_url'
+        ]);
+      allow delete: if false;
+    }
+
+    // Client-side email categorization rules
+    match /mail_rules/{ruleId} {
+      allow get, list: if isOwnerAccount();
+      allow create, update: if isOwnerAccount()
+        && ruleId.size() >= 1
+        && ruleId.size() <= 80
+        && ruleId.matches('^[A-Za-z0-9_-]+$')
+        && isValidMailRule(request.resource.data);
+      allow delete: if isOwnerAccount();
+    }
+
+    // Owner workspace state documents (strictly scoped to 3 doc IDs)
+    match /user_state/{docId} {
+      allow get, list: if isOwnerAccount();
+      allow create, update: if isOwnerAccount()
+        && (
+          (docId == 'marks' && isValidMarksState(request.resource.data))
+          || (docId == 'sync_requests' && isValidSyncRequests(request.resource.data))
+          || (docId == 'preferences' && isValidPreferences(request.resource.data))
+        );
+      allow delete: if false;
+    }
+
+    // Brief user-authored note summaries
+    match /note_summaries/{key} {
+      allow get, list: if isOwnerAccount();
+      allow create, update: if isOwnerAccount()
+        && key.size() >= 1
+        && key.size() <= 240
+        && isValidNoteSummary(request.resource.data);
+      allow delete: if isOwnerAccount();
+    }
+
+    // Server-synced collections (written exclusively by trusted backend)
+    match /gemini_synced/{docId} {
+      allow get, list: if isOwnerAccount();
+      allow create, update, delete: if false;
+    }
+
+    match /reference_index/{docId} {
+      allow get, list: if isOwnerAccount();
+      allow create, update, delete: if false;
+    }
+
+    match /notion_index/{docId} {
+      allow get, list: if isOwnerAccount();
+      allow create, update, delete: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

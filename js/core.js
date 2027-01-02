@@ -1,7 +1,8 @@
 const TAB_ORDER = ['today', 'clinic', 'system', 'stock', 'mail', 'watchlist', 'note'];
 function parseHashTab() {
   try {
-    const h = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    const rawH = String(window.location.hash || '').replace(/^#/, '').trim();
+    const h = rawH.split('?')[0].trim().toLowerCase();
     if (TAB_ORDER.includes(h)) return h;
     const sp = new URLSearchParams(window.location.search || '');
     const t = String(sp.get('tab') || '').trim().toLowerCase();
@@ -10,7 +11,29 @@ function parseHashTab() {
   return null;
 }
 
-const APP_VERSION = '9.26.0';
+function parseDeepLinkAction(hashStr) {
+  try {
+    const raw = String(hashStr != null ? hashStr : (window.location.hash || '')).replace(/^#/, '');
+    const qIdx = raw.indexOf('?');
+    if (qIdx === -1) return null;
+    const tab = raw.slice(0, qIdx).trim().toLowerCase();
+    const sp = new URLSearchParams(raw.slice(qIdx + 1));
+    if (tab === 'clinic') {
+      if (sp.get('ot_none') === '1') return { type: 'clinic_ot_none', date: sp.get('date') || '' };
+      if (sp.get('edit3x3') === '1') return { type: 'clinic_edit_3x3' };
+      if (sp.get('log')) {
+        return {
+          type: 'clinic_log',
+          date: sp.get('log') === 'today' ? '' : sp.get('log'),
+          shift: String(sp.get('shift') || 'am').toLowerCase()
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+const APP_VERSION = '10.0.0';
 const SB_DONE_KEY = 'sb_done_items_v1';
 const SB_DONE_DEL_KEY = 'sb_done_del_v1';
 const SB_PIN_KEY = 'sb_pinned_items_v1';
@@ -76,6 +99,14 @@ let projectBacklinksCache = null;
 
 let DB = {};
 let NOTION_INDEX = { generated_at: '', counts: { total: 0, by_collection: {} }, items: [] };
+let MAIL_RULES = [];
+let _fbClinicLogs = [];
+let _fbWeeklySummaries = [];
+let _fbEmails = [];
+let _fbGeminiDoc = null;
+let _fbRefIndex = { generated_at: '', categories: 0, counts: { total: 0, by_collection: {} }, items: [] };
+let _fbUserSignedIn = false;
+let _pendingDeepLink = null;
 let activeTab = parseHashTab() || 'today';
 let viewMode = 'auto';
 let expandAllWeekly = false;
@@ -187,6 +218,29 @@ function getBangkokIsoFromTs(ts) {
   const n = Number(ts);
   if (!Number.isFinite(n) || n <= 0) return '';
   try { return BKK_DATE_FMT.format(new Date(n)); } catch (e) { return ''; }
+}
+
+function getIsoWeekCodeForDate(isoDate) {
+  const s = String(isoDate || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return '';
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const dow = dt.getUTCDay();
+  const diffToMon = dow === 0 ? -6 : (1 - dow);
+  const mon = new Date(dt.getTime());
+  mon.setUTCDate(mon.getUTCDate() + diffToMon);
+  const thu = new Date(mon.getTime());
+  thu.setUTCDate(thu.getUTCDate() + 3);
+  const isoYear = thu.getUTCFullYear();
+  const jan1 = new Date(Date.UTC(isoYear, 0, 1));
+  const dayOfYear = Math.floor((thu.getTime() - jan1.getTime()) / 86400000);
+  const weekNum = Math.floor(dayOfYear / 7) + 1;
+  return 'W' + String(weekNum).padStart(2, '0');
+}
+
+function getCurrentIsoWeekCode(todayIso) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(todayIso || '')) ? String(todayIso) : getTodayBangkokIso();
+  return getIsoWeekCodeForDate(iso);
 }
 
 function dataStampOf(db) {
@@ -485,7 +539,35 @@ function shortMailCat(cat) {
   if (/โฆษณาและโปรโมชั่น/i.test(c)) return 'โปรโมชั่น';
   if (/ต้องดำเนินการ|action/i.test(c)) return 'ต้องดำเนินการ';
   if (/ปฏิทิน/i.test(c)) return 'ปฏิทิน';
-  return c;
+  return c || 'อื่นๆ';
+}
+
+function categorizeEmailByRules(mail, rules) {
+  if (!mail || typeof mail !== 'object') return 'อื่นๆ';
+  const override = String(mail.custom_category || '').trim();
+  if (override) return override;
+  const ruleList = Array.isArray(rules) ? rules : (Array.isArray(MAIL_RULES) ? MAIL_RULES : []);
+  const sorted = ruleList
+    .filter(r => r && r.enabled !== false && Array.isArray(r.keywords) && r.keywords.length > 0 && r.category)
+    .slice()
+    .sort((a, b) => Number(a.priority || 100) - Number(b.priority || 100));
+  const sender = String(mail.sender || '').toLowerCase();
+  const subject = String(mail.subject || '').toLowerCase();
+  const snippet = String(mail.snippet || mail.summary || '').toLowerCase();
+  const anyText = [sender, subject, snippet].join(' ');
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i];
+    const fld = String(r.field || 'any').toLowerCase();
+    const hay = fld === 'sender' ? sender : (fld === 'subject' ? subject : (fld === 'snippet' ? snippet : anyText));
+    if (!hay) continue;
+    for (let j = 0; j < r.keywords.length; j++) {
+      const kw = String(r.keywords[j] || '').trim().toLowerCase();
+      if (kw && hay.includes(kw)) {
+        return String(r.category).trim();
+      }
+    }
+  }
+  return String(mail.category || '').trim() || 'อื่นๆ';
 }
 
 function formatDayLabel(label) {
@@ -913,15 +995,14 @@ function toggleDone(key, label) {
   else if (activeTab === 'clinic') ensureTabRendered('clinic');
   scheduleIdleTabPrewarm();
   showToast(next ? `✅ ทำเครื่องหมายจัดการแล้ว${label ? ': ' + label.slice(0, 28) : ''}` : '↩️ ยกเลิกเครื่องหมายจัดการแล้ว', 2000);
-  if (key.startsWith('mail:') && isCaptureConfigured() && navigator.onLine && !_gmailSyncAuthMissing) {
+  if (key.startsWith('mail:') && navigator.onLine) {
     const mailItem = findMailList().find(m => getMailDoneKey(m) === key);
     const tid = String(mailItem && mailItem.thread_id || '').trim();
-    if (tid && tid !== '-') {
-      _gmailPushInFlight++;
-      postToCaptureEndpoint({ action: 'gmail_sync_read', mode: next ? 'mark_read' : 'mark_unread', thread_ids: [tid] })
-        .then(res => { if (res && res.needs_gmail_auth) _gmailSyncAuthMissing = true; })
-        .catch(() => {})
-        .finally(() => { _gmailPushInFlight = Math.max(0, _gmailPushInFlight - 1); });
+    if (tid && tid !== '-' && typeof window !== 'undefined' && window.SBFirebase && typeof window.SBFirebase.updateEmailState === 'function' && _fbUserSignedIn) {
+      window.SBFirebase.updateEmailState(tid, {
+        is_unread: !next,
+        gmail_sync_pending: next ? 'mark_read' : 'mark_unread'
+      }).catch(() => {});
     }
   }
 }
@@ -2079,100 +2160,72 @@ function openSyncDialog() {
   const warnings = Array.isArray(sync.warnings) ? sync.warnings : [];
   const priceSync = sync.price_sync || null;
   const age = formatSyncAge(parseBangkokDate(meta.last_updated));
-  const sourceLabel = lastSyncSource === 'live' ? 'ส่วนตัว (Apps Script Private Drive)' : (lastSyncSource === 'cache' ? 'แคชออฟไลน์ในเครื่อง (Offline)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด'));
+  const sourceLabel = _fbUserSignedIn ? 'Cloud Firestore (Real-time)' : (lastSyncSource === 'import' ? 'ไฟล์ที่นำเข้า (Manual Import)' : 'กำลังโหลด');
   const priceFailed = priceSync && Array.isArray(priceSync.failed_items) ? priceSync.failed_items : [];
   const pOk = priceSync ? (Number(priceSync.ok) || 0) : 0;
   const pTotal = priceSync ? (Number(priceSync.total) || 0) : 0;
   const pFailed = priceSync ? (Number(priceSync.failed) || 0) : 0;
-  const cBrief = Number(counts.brief_log) || 0;
-  const cProj = Number(counts.project_board) || 0;
-  const cStock = Number(counts.stock_master) || 0;
-  const cWatch = Number(counts.watchlist) || 0;
-  const cMail = Number(counts.email_digest) || 0;
-  const cNote = Number(counts.note_inbox) || 0;
+  const cBrief = Number(counts.brief_log) || (DB.brief_log || []).length;
+  const cProj = Number(counts.project_board) || (DB.project_board || []).length;
+  const cStock = Number(counts.stock_master) || (DB.stock_master || []).length;
+  const cWatch = Number(counts.watchlist) || (DB.watchlist || []).length;
+  const cMail = Number(counts.email_digest) || (typeof findMailList === 'function' ? findMailList().length : 0);
+  const cNote = Number(counts.note_inbox) || (DB.note_inbox || []).length;
   const cNotion = (NOTION_INDEX && Array.isArray(NOTION_INDEX.items)) ? NOTION_INDEX.items.length : 0;
 
   const priceBlock = priceSync
     ? `<div class="${priceFailed.length ? 'dlg-warn-box' : 'dlg-ok-box'}">
         <div style="font-weight:800;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span>${priceFailed.length ? `⚠️ ราคาสินทรัพย์ (สำเร็จ ${pOk}/${pTotal}, พลาด ${pFailed})` : `📈 ราคาสินทรัพย์ (ซิงก์ครบ ${pOk}/${pTotal} ตัว)`}</span>
-          ${isCaptureConfigured() ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 อัปเดตตอนนี้</button>` : ''}
+          ${_fbUserSignedIn ? `<button type="button" class="btn-sm" data-refresh-prices="1">🔄 ขอรอบอัปเดต</button>` : ''}
         </div>
         <div style="font-size:0.74rem;opacity:0.9;">อัปเดตล่าสุด: ${esc(priceSync.updated_at || '-')} • ตารางอัตโนมัติ: ${esc(priceSync.schedule || 'ทุกวัน 04:00 น. (Asia/Bangkok)')}</div>
         ${priceFailed.length ? `<ul class="dlg-warn-list" style="margin-top:5px;">${priceFailed.map(f => `<li><b>${esc(f.ticker)}</b> (${esc(f.market || '-')}): ${esc(f.error || 'ดึงไม่สำเร็จ')}${Array.isArray(f.tried) && f.tried.length ? ` [ลอง: ${esc(f.tried.join(', '))}]` : ''}</li>`).join('')}</ul>` : ''}
       </div>`
     : `<div class="dlg-ok-box" style="background:var(--surface-soft);border-color:var(--border);color:var(--text-body);">
         <div style="font-weight:700;">📈 ราคาสินทรัพย์ (ตั้งเวลาอัตโนมัติ 04:00 น.)</div>
-        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ยังไม่มีข้อมูลราคาจาก Code.gs v6.8.0 — หลัง Deploy และรัน <code>installAllTriggers()</code> ราคาจะอัปเดตทุกวันเวลา 04:00 น.</div>
+        <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">ซิงก์ทางเดียวจาก Apps Script เข้า Firestore <code>gemini_synced/latest</code> ทุกวันเวลา 04:00 น.</div>
       </div>`;
 
   body.innerHTML = `
     <dl class="dlg-kv">
       <dt>แหล่งข้อมูล</dt><dd>${esc(sourceLabel)}</dd>
       <dt>อัปเดตล่าสุด</dt><dd>${esc(meta.last_updated || '-')}${age.label ? ` (${esc(age.label)})` : ''}</dd>
-      <dt>Schema</dt><dd>${esc(meta.schema_version || '-')}</dd>
-      <dt>Sync Engine</dt><dd>${sync.code_version ? `v${esc(sync.code_version)}` : '-'} ${sync.trigger ? `(${esc(sync.trigger)})` : ''} ${sync.build_ms != null ? `• ${esc(sync.build_ms)} ms` : ''}</dd>
-      <dt>แหล่งอีเมล</dt><dd>${esc(sync.email_source || '-')}</dd>
-      <dt>Weekly Doc</dt><dd>${esc(src.weekly_doc || '-')}</dd>
-      <dt>Master Doc</dt><dd>${esc(src.master_doc_updated || '-')}</dd>
-      <dt>Email Doc</dt><dd>${esc(src.email_doc_updated || '-')}</dd>
+      <dt>สถาปัตยกรรม</dt><dd>Firebase Auth + Cloud Firestore (Hybrid)</dd>
+      <dt>Sync Engine</dt><dd>${sync.code_version ? `v${esc(sync.code_version)}` : 'v7.0.0'} ${sync.trigger ? `(${esc(sync.trigger)})` : ''}</dd>
+      <dt>แหล่งอีเมล</dt><dd>Gmail Snippet + กฎในแอป (${MAIL_RULES.length} กฎ)</dd>
+      <dt>ตารางเวร</dt><dd>Google Calendar / Sheet (อ่านอย่างเดียว)</dd>
+      <dt>05_Reference</dt><dd>${_fbRefIndex && _fbRefIndex.generated_at ? `${esc(_fbRefIndex.generated_at)} (${cNote})` : `${cNote} ไฟล์`}</dd>
       <dt>Notion Index</dt><dd>${NOTION_INDEX && NOTION_INDEX.generated_at ? `${esc(NOTION_INDEX.generated_at)} (${cNotion})` : 'ยังไม่ซิงก์'}</dd>
     </dl>
     <div>
-      <div style="font-weight:700;margin-bottom:6px;color:var(--text-body);">จำนวนข้อมูลที่ซิงก์</div>
+      <div style="font-weight:700;margin-bottom:6px;color:var(--text-body);">จำนวนข้อมูลใน Firestore</div>
       <div class="dlg-counts">
-        <div class="dlg-cnt-cell"><strong>${cBrief}</strong><span>Brief Log</span></div>
+        <div class="dlg-cnt-cell"><strong>${cBrief}</strong><span>Clinic Logs</span></div>
         <div class="dlg-cnt-cell"><strong>${cProj}</strong><span>Projects</span></div>
         <div class="dlg-cnt-cell"><strong>${cStock}</strong><span>Stocks</span></div>
         <div class="dlg-cnt-cell"><strong>${cWatch}</strong><span>Watchlist</span></div>
         <div class="dlg-cnt-cell"><strong>${cMail}</strong><span>Emails</span></div>
-        <div class="dlg-cnt-cell"><strong>${cNote}</strong><span>Drive Notes</span></div>
+        <div class="dlg-cnt-cell"><strong>${cNote}</strong><span>05_Ref</span></div>
         <div class="dlg-cnt-cell"><strong>${cNotion}</strong><span>Notion</span></div>
       </div>
     </div>
     ${priceBlock}
     <div class="sync-health-box" id="sync-health-box">
-      <div style="font-weight:800;">🩺 สถานะหลังบ้าน (Gmail Sync &amp; Triggers)</div>
-      <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">${isCaptureConfigured() ? '⏳ กำลังตรวจสอบสิทธิ์และ Trigger...' : 'เข้าสู่ระบบเพื่อตรวจสอบสถานะหลังบ้าน'}</div>
+      <div style="font-weight:800;">🛡️ สถานะความเป็นส่วนตัว</div>
+      <div class="sync-health-grid">
+        <span class="sync-health-pill is-ok">✅ Firebase Auth (เจ้าของคนเดียว)</span>
+        <span class="sync-health-pill is-ok">✅ Gmail Snippet ไม่ส่ง AI</span>
+        <span class="sync-health-pill is-ok">✅ ตัด Inbox Triage ออกแล้ว</span>
+        <span class="sync-health-pill is-ok">✅ ไม่เก็บข้อมูลดิบใน localStorage</span>
+      </div>
     </div>
     ${warnings.length
       ? `<div class="dlg-warn-box"><div style="font-weight:800;margin-bottom:4px;">⚠️ คำเตือนจากระบบซิงก์ (${warnings.length})</div><ul class="dlg-warn-list">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
       : `<div class="dlg-ok-box">✅ ไม่พบคำเตือนจากการซิงก์รอบล่าสุด</div>`
     }
   `;
-  const pingSeq = ++_syncDialogPingSeq;
   openAnimatedDialog(dialog, 'sync');
-
-  if (isCaptureConfigured() && navigator.onLine) {
-    postToCaptureEndpoint({ action: 'ping' }).then(res => {
-      if (pingSeq !== _syncDialogPingSeq || !dialog.open) return;
-      const box = document.getElementById('sync-health-box');
-      if (!box) return;
-      const h = res && res.health;
-      if (!h) {
-        box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน (Apps Script v${esc(res.version || '-')})</div>
-          <div style="font-size:0.72rem;color:var(--sync-stale-fg);margin-top:2px;">ℹ️ กรุณาอัปเดต Code.gs เป็น v6.8.0 เพื่อดูสถานะ Gmail Sync &amp; Triggers</div>`;
-        return;
-      }
-      const tr = h.triggers || {};
-      const pill = (ok, label) => `<span class="sync-health-pill ${ok ? 'is-ok' : 'is-warn'}">${ok ? '✅' : '⚠️'} ${esc(label)}</span>`;
-      box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน (Apps Script v${esc(res.version || '-')})</div>
-        <div class="sync-health-grid">
-          ${pill(Boolean(h.gmail_auth_ready), h.gmail_auth_ready ? 'Gmail Sync พร้อม' : 'ยังไม่เปิดสิทธิ์ Gmail')}
-          ${pill(Boolean(tr.has_sync), 'Sync ทุก 10 นาที')}
-          ${pill(Boolean(tr.has_weekly), 'Weekly จันทร์ 06:00')}
-          ${pill(Boolean(tr.has_price), 'ราคา 04:00 น.')}
-        </div>
-        ${!h.gmail_auth_ready ? `<div style="font-size:0.71rem;color:var(--muted);margin-top:5px;">รัน <code>authorizeGmailSync()</code> ใน Apps Script 1 ครั้งแล้ว Deploy New Version</div>` : ''}`;
-    }).catch(err => {
-      if (pingSeq !== _syncDialogPingSeq || !dialog.open) return;
-      const box = document.getElementById('sync-health-box');
-      if (box) {
-        box.innerHTML = `<div style="font-weight:800;">🩺 สถานะหลังบ้าน</div>
-          <div style="font-size:0.72rem;color:var(--sync-off-fg);margin-top:2px;">❌ ตรวจสอบไม่สำเร็จ: ${esc(err.message)}</div>`;
-      }
-    });
-  }
 }
 
 /* ==================== v9.22.0: CONFIRM / PIN DIALOGS, QUEUE UI & SW UPDATE ==================== */
