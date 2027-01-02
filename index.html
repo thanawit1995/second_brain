@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
 <script>try{var m=document.querySelector('meta[name="color-scheme"]');var s=localStorage.getItem('color-scheme');if(m&&(s==='light'||s==='dark'))m.content=s;}catch(e){}</script>
 <meta name="robots" content="noindex, nofollow, noarchive">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=9.24.2">
+<link rel="stylesheet" href="styles.css?v=9.24.3">
 </head>
 <body class="mode-mobile is-locked">
 
@@ -235,10 +235,6 @@
                 <div class="mp-group mp-group-sep">
                   <div class="mp-group-label">ทางลัดด่วน</div>
                   <div class="mp-links-grid">
-                    <button type="button" class="mp-link-tile teal" onclick="closeMascotPopup();openEditNoteDialog();" title="จดโน้ตด่วนเข้า Inbox">
-                      <span class="mp-link-ico" aria-hidden="true">📝</span>
-                      <span class="mp-link-lbl">จดโน้ต</span>
-                    </button>
                     <a class="mp-link-tile sky is-hidden" id="mp-link-weekly" href="#" target="_blank" rel="noopener noreferrer" onclick="closeMascotPopup()" title="โฟลเดอร์ Weekly Work" aria-label="โฟลเดอร์ Weekly Work">
                       <span class="mp-link-ico" aria-hidden="true">📅</span>
                       <span class="mp-link-lbl">Weekly</span>
@@ -338,7 +334,6 @@
               </div>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="empty-3x3-note" id="w3x3-empty-badge" style="display:none;">ยังไม่มีรายการสรุปปิดสัปดาห์</span>
-                <button type="button" class="btn-sm" id="edit-3x3-btn" onclick="openEdit3x3Dialog()">✏️ แก้ไข Next Actions</button>
               </div>
             </div>
             <div class="grid-3x3" id="weekly-3x3-body"></div>
@@ -613,37 +608,32 @@
               <h2 class="card-title">📥 คลังโน้ต &amp; ความรู้ (Drive + Notion)</h2>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <span class="filter-count" id="note-count" aria-live="polite">0 รายการ</span>
-                <button type="button" class="btn-sm primary" onclick="openEditNoteDialog()">➕ จดโน้ต</button>
                 <button type="button" class="btn-sm filter-toggle-btn" id="note-filter-btn" aria-expanded="false" aria-controls="note-filter-drawer" onclick="toggleFilterDrawer('note')">🔍 กรอง/เรียง</button>
                 <a class="btn-sm primary is-hidden" id="note-drive-link" href="#" target="_blank" rel="noopener noreferrer">📂 Second Brain Drive</a>
               </div>
             </div>
             <div class="note-quick-filters" id="note-quick-filters">
               <div class="chip-row note-source-row" id="note-source-chips" aria-label="กรองตามแหล่งที่มา"></div>
-              <div class="chip-row note-collection-row is-hidden" id="note-collection-chips" aria-label="กรองตามคลัง Notion"></div>
-              <div class="chip-row note-med-row is-hidden" id="note-med-chips" aria-label="กรองตามสาขา Medical knowledge"></div>
             </div>
             <div class="active-filter-strip" id="note-active-strip"></div>
             <div class="filter-drawer" id="note-filter-drawer"><div class="filter-drawer-inner">
             <div class="filter-bar">
               <div class="search-row">
                 <div class="search-box">
-                  <input type="text" id="note-search" aria-label="ค้นหาโน้ตและเอกสาร" placeholder="🔍 ค้นหาชื่อเรื่อง, หมวดแพทย์, แท็ก, ผู้เขียน, ไฟล์ Drive..." oninput="onFilterInput('note')">
+                  <input type="text" id="note-search" aria-label="ค้นหาโน้ตและเอกสาร" placeholder="🔍 ค้นหาชื่อไฟล์, รายละเอียด, ปลายทาง..." oninput="onFilterInput('note')">
                   <button type="button" class="clear-x" id="note-clear" aria-label="ล้างคำค้นหาโน้ต" onclick="clearSearch('note')">✕</button>
                 </div>
                 <select class="sort-select" id="note-sort" aria-label="เรียงลำดับโน้ต" onchange="onSortSelect('note')">
                   <option value="captured:desc">เรียง: วันที่ล่าสุด</option>
                   <option value="captured:asc">เรียง: วันที่เก่าสุด</option>
-                  <option value="title:asc">เรียง: ชื่อเรื่อง A→Z</option>
-                  <option value="category:asc">เรียง: หมวดหมู่ / ปลายทาง</option>
-                  <option value="source:asc">เรียง: แหล่งที่มา</option>
+                  <option value="title:asc">เรียง: ชื่อไฟล์ A→Z</option>
+                  <option value="category:asc">เรียง: ที่อยู่ปลายทาง</option>
                 </select>
-                <select class="sort-select" id="note-dest" aria-label="กรองตามคลังปลายทาง Drive" onchange="onNoteDestChange()">
-                  <option value="">📁 Drive ปลายทาง: ทั้งหมด</option>
+                <select class="sort-select" id="note-dest" aria-label="กรองตามที่อยู่ปลายทาง" onchange="onNoteDestChange()">
+                  <option value="">📁 ปลายทาง: ทั้งหมด</option>
                 </select>
                 <button type="button" class="btn-sm" onclick="resetFilters('note')">ล้าง</button>
               </div>
-              <div class="chip-row" id="note-chips" data-chip-tab="note"></div>
             </div>
             </div></div>
             <div class="mobile-list" id="note-mobile"></div>
@@ -659,7 +649,7 @@
       </div>
 
       <footer class="footer-tools">
-        <span>Second Brain v9.24.2 • Private Workspace</span>
+        <span>Second Brain v9.24.3 • Private Workspace</span>
       </footer>
     </div>
   </main>
@@ -824,47 +814,20 @@
 
     <form id="edit-pane-3x3" class="cap-form is-hidden" novalidate>
       <div class="edit-3x3-group">
-        <div class="edit-3x3-group-title">🔵 3 Next Actions (ก้าวถัดไป)</div>
+        <div class="edit-3x3-group-title" id="edit-3x3-group-title">🔵 3 Next Actions (ก้าวถัดไป)</div>
         <textarea id="edit-3x3-a0" rows="2" aria-label="Next Action 1" placeholder="1. หัวข้อ: รายละเอียดสิ่งที่จะทำต่อ"></textarea>
         <textarea id="edit-3x3-a1" rows="2" aria-label="Next Action 2" placeholder="2. (เว้นว่างได้)"></textarea>
         <textarea id="edit-3x3-a2" rows="2" aria-label="Next Action 3" placeholder="3. (เว้นว่างได้)"></textarea>
       </div>
-      <p class="cap-hint">💡 บันทึกเฉพาะ 3 Next Actions ลงไฟล์ Living Weekly สัปดาห์ปัจจุบัน (คง Bottlenecks และ Systems Wins เดิมไว้)</p>
+      <p class="cap-hint" id="edit-3x3-hint">💡 บันทึกเฉพาะ 3 Next Actions ลงไฟล์ Living Weekly สัปดาห์ปัจจุบัน (คง Bottlenecks และ Systems Wins เดิมไว้)</p>
       <div class="cap-actions">
         <button type="submit" class="btn-sm primary" id="edit-3x3-save-btn">💾 บันทึก Next Actions &amp; ซิงก์</button>
         <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
       </div>
     </form>
 
-    <form id="edit-pane-note" class="cap-form is-hidden" novalidate>
-      <label class="cap-field"><span>ชื่อเรื่อง / ชื่อไฟล์</span><input type="text" id="edit-note-title" placeholder="เช่น แนวทางดูแลเบาหวาน 2027"></label>
-      <label class="cap-field"><span>ลิงก์ (URL)</span><input type="url" id="edit-note-url" autocomplete="url" spellcheck="false" autocapitalize="none" placeholder="https://... (เว้นว่างได้)"></label>
-      <label class="cap-field"><span>สรุป / ประเด็นสำคัญ / แท็ก</span><textarea id="edit-note-topic" rows="3" placeholder="จดประเด็นสำคัญหรือคำค้นที่อยากเก็บไว้"></textarea></label>
-      <div class="cap-row-2">
-        <label class="cap-field"><span>แหล่งที่มา</span>
-          <select id="edit-note-origin">
-            <option value="quick">จดด่วน</option>
-            <option value="share">แชร์จากมือถือ</option>
-            <option value="web">เว็บ / บทความ</option>
-            <option value="clinical">คลินิก / เวชปฏิบัติ</option>
-            <option value="book">หนังสือ / คอร์ส</option>
-            <option value="meeting">ประชุม / อบรม</option>
-            <option value="youtube">YouTube / วิดีโอ</option>
-          </select>
-        </label>
-        <label class="cap-field"><span>ปลายทาง / โปรเจกต์</span><input type="text" id="edit-note-links-to" list="edit-note-dest-datalist" placeholder="เช่น MED, HA-001"></label>
-      </div>
-      <label class="cap-field"><span>วันที่บันทึก</span><input type="date" id="edit-note-captured"></label>
-      <p class="cap-hint">💡 บันทึกเข้า <code>04_Inbox-Notes</code> (สถานะ <code>N</code> รอจัดหมวด) และซิงก์ลง 00_MASTER_LOG_DB</p>
-      <div class="cap-actions">
-        <button type="submit" class="btn-sm primary" id="edit-note-save-btn">💾 บันทึก &amp; ซิงก์</button>
-        <button type="button" class="btn-sm" onclick="closeEditDialog()">ยกเลิก</button>
-      </div>
-    </form>
-
     <datalist id="edit-proj-datalist"></datalist>
     <datalist id="edit-domain-datalist"></datalist>
-    <datalist id="edit-note-dest-datalist"></datalist>
   </div>
 </dialog>
 
@@ -943,11 +906,14 @@
     <h2 id="detail-dialog-title">👁️ รายละเอียด</h2>
     <button type="button" class="btn-sm" aria-label="ปิดหน้าต่าง" onclick="closeDetailDialog()">✕ ปิด</button>
   </div>
+  <div id="detail-status" class="cap-status" role="status" aria-live="polite"></div>
   <div class="dlg-body" id="detail-dialog-body"></div>
   <div class="dlg-footer">
     <button type="button" class="btn-sm primary is-hidden" id="detail-edit-btn" onclick="editCurrentDetailItem()">✏️ แก้ไข</button>
-    <button type="button" class="btn-sm" onclick="copyCurrentDetailPrompt()">✨ คัดลอกบริบทถาม Gemini</button>
-    <a class="btn-sm primary is-hidden" id="detail-doc-link" href="#" target="_blank" rel="noopener noreferrer">📄 เปิดเอกสารต้นฉบับ</a>
+    <button type="button" class="btn-sm" id="detail-prompt-btn" title="คัดลอกบริบทสำหรับถาม Gemini" onclick="copyCurrentDetailPrompt()">✨ ถาม Gemini</button>
+    <a class="btn-sm is-hidden" id="detail-doc-link" href="#" target="_blank" rel="noopener noreferrer">📄 เปิดเอกสาร</a>
+    <button type="button" class="btn-sm primary is-hidden" id="detail-save-btn" onclick="submitDetailInlineEdit()">💾 บันทึก &amp; ซิงก์</button>
+    <button type="button" class="btn-sm is-hidden" id="detail-cancel-edit-btn" onclick="cancelDetailInlineEdit()">ยกเลิก</button>
   </div>
 </dialog>
 
@@ -990,8 +956,20 @@
   </div>
 </dialog>
 
-<script src="js/core.js?v=9.24.2"></script>
-<script src="js/auth-edit.js?v=9.24.2"></script>
-<script src="js/views.js?v=9.24.2"></script>
+<dialog id="select-popup-dialog" closedby="any" aria-labelledby="select-popup-title">
+  <div class="ap-handle" aria-hidden="true"></div>
+  <div class="ap-head">
+    <h2 id="select-popup-title">เลือกตัวเลือก</h2>
+    <button type="button" class="ap-close-btn" aria-label="ปิดรายการตัวเลือก" onclick="closeAdaptiveSelectPopup()">✕</button>
+  </div>
+  <div class="ap-search-wrap is-hidden" id="select-popup-search-wrap">
+    <input type="search" id="select-popup-search" class="ap-search-input" placeholder="🔍 ค้นหาตัวเลือก..." autocomplete="off" spellcheck="false" aria-label="ค้นหาตัวเลือก">
+  </div>
+  <div class="ap-list" id="select-popup-list" role="listbox"></div>
+</dialog>
+
+<script src="js/core.js?v=9.24.3"></script>
+<script src="js/auth-edit.js?v=9.24.3"></script>
+<script src="js/views.js?v=9.24.3"></script>
 </body>
 </html>

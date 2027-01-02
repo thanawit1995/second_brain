@@ -51,6 +51,7 @@ function makeElement(id = '') {
     },
     setAttribute: (k, v) => { attrs[k] = String(v); },
     getAttribute: k => (k in attrs ? attrs[k] : null),
+    hasAttribute: k => (k in attrs),
     removeAttribute: k => { delete attrs[k]; },
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -420,52 +421,66 @@ test('normalizeNotionIndex / getUnifiedNotes / getPinKey: merges Notion + Drive 
   assert.ok(drv._q.includes('drive'));
 });
 
-test('Notes unified filters: source, collection (incl. Books & Courses), medCat, and resetFilters', () => {
+test('Notes unified filters & shifted Drive PDF repair: source, destination, resetFilters, and clean tap-to-open cards', () => {
   const { sandbox, getEl } = loadFrontendEnv();
   vm.runInContext(`
     DB = normalizeDbClient({
       note_inbox: [
-        { captured: '2026-12-01', source_file: 'drive-file.pdf', origin: 'notability', topic: 'T', processed: 'Y', links_to: 'ENT', doc_url: 'https://drive.google.com/d' }
+        { captured: '2026-12-01', source_file: 'drive-file.pdf', origin: 'notability', topic: 'Old summary', processed: 'Y', links_to: 'ENT', doc_url: 'https://drive.google.com/d' },
+        {
+          captured: 'Neonatal Resuscitation Check List.pdf',
+          source_file: '04_Inbox-Notes/Revised Knowledge/GP knowledge/Advice & Procedure',
+          origin: 'Neonatal resuscitation performance checklist (NRP 2025)',
+          topic: 'N',
+          processed: 'Y',
+          links_to: 'https://drive.google.com/file/d/nrp123/view',
+          doc_url: ''
+        }
       ]
     });
     NOTION_INDEX = normalizeNotionIndex({
       generated_at: '2027-01-01T08:00:00.000Z',
       items: [
-        { id: 'i1', title: 'Inbox Item', collection: 'Inbox', category: 'Idea', notion_url: 'https://www.notion.so/i1', last_edited_time: '2026-12-29T00:00:00Z' },
         { id: 'm1', title: 'FAMMED Core Note', collection: 'Medical knowledge', category: 'FAMMED', sub_category: 'Core FAMMED', notion_url: 'https://www.notion.so/m1', last_edited_time: '2026-12-28T00:00:00Z' },
-        { id: 'm2', title: 'Surgery Trauma Note', collection: 'Medical knowledge', category: 'Surgery', notion_url: 'https://www.notion.so/m2', last_edited_time: '2026-12-27T00:00:00Z' },
-        { id: 'b1', title: 'Atomic Habits', collection: 'Book Tracker', category: 'Self', authors: 'James Clear', notion_url: 'https://www.notion.so/b1', last_edited_time: '2026-12-26T00:00:00Z' },
-        { id: 'c1', title: 'ML Course', collection: 'Online Course', category: 'AI', notion_url: 'https://www.notion.so/c1', last_edited_time: '2026-12-25T00:00:00Z' }
+        { id: 'b1', title: 'Atomic Habits', collection: 'Book Tracker', category: 'Self', authors: 'James Clear', notion_url: 'https://www.notion.so/b1', last_edited_time: '2026-12-26T00:00:00Z' }
       ]
     });
+  `, sandbox);
+
+  // Pattern A shifted Drive PDF row is repaired into clean filename, summary, destination, and URL
+  const repaired = JSON.parse(JSON.stringify(vm.runInContext('DB.note_inbox[1]', sandbox)));
+  assert.strictEqual(repaired.source_file, 'Neonatal Resuscitation Check List.pdf');
+  assert.strictEqual(repaired.links_to, '04_Inbox-Notes/Revised Knowledge/GP knowledge/Advice & Procedure');
+  assert.strictEqual(repaired.topic, 'Neonatal resuscitation performance checklist (NRP 2025)');
+  assert.strictEqual(repaired.doc_url, 'https://drive.google.com/file/d/nrp123/view');
+
+  vm.runInContext(`
     document.body.classList.remove('mode-mobile');
     document.getElementById('note-search').value = '';
     setNoteSource('notion');
   `, sandbox);
   let html = getEl('note-tbody').innerHTML;
   assert.ok(html.includes('FAMMED Core Note') && !html.includes('drive-file.pdf'));
+  assert.ok(!html.includes('📄 เปิด') && !html.includes('📓 Notion</a>'), 'desktop table must not render redundant open buttons');
 
-  vm.runInContext(`setNoteCollection('Books & Courses');`, sandbox);
+  // Destination filter works across Notion & Drive
+  vm.runInContext(`setNoteSource(''); setNoteDest('04_Inbox-Notes/Revised Knowledge/GP knowledge/Advice & Procedure');`, sandbox);
   html = getEl('note-tbody').innerHTML;
-  assert.ok(html.includes('Atomic Habits') && html.includes('ML Course') && !html.includes('Inbox Item'));
+  assert.ok(html.includes('Neonatal Resuscitation Check List.pdf') && !html.includes('FAMMED Core Note'));
 
-  vm.runInContext(`setNoteCollection('Medical knowledge'); setNoteMedCat('FAMMED');`, sandbox);
-  html = getEl('note-tbody').innerHTML;
-  assert.ok(html.includes('FAMMED Core Note') && !html.includes('Surgery Trauma Note'));
-  assert.ok(!getEl('note-med-chips').classList.contains('is-hidden'));
-
-  // Mobile <768px card rendering includes clickable data-notion-open and overflow-safe classes
+  // Mobile card renders 3 clean fields + data-note-open, no open button
   vm.runInContext(`document.body.classList.add('mode-mobile'); renderNoteList();`, sandbox);
   const mobHtml = getEl('note-mobile').innerHTML;
-  assert.ok(mobHtml.includes('data-notion-open="https://www.notion.so/m1"'));
-  assert.ok(mobHtml.includes('note-wrap'));
-  assert.ok(mobHtml.includes('FAMMED Core Note') && !mobHtml.includes('Surgery Trauma Note'));
+  assert.ok(mobHtml.includes('data-note-open="https://drive.google.com/file/d/nrp123/view"'));
+  assert.ok(mobHtml.includes('Neonatal Resuscitation Check List.pdf'));
+  assert.ok(mobHtml.includes('Neonatal resuscitation performance checklist (NRP 2025)'));
+  assert.ok(mobHtml.includes('04_Inbox-Notes/Revised Knowledge/GP knowledge/Advice &amp; Procedure'));
+  assert.ok(!mobHtml.includes('📄 เปิด') && !mobHtml.includes('📓 เปิดใน Notion'), 'mobile card must not render open button');
 
   vm.runInContext(`document.body.classList.remove('mode-mobile'); resetFilters('note');`, sandbox);
   const st = vm.runInContext('state.note', sandbox);
   assert.strictEqual(st.source, '');
-  assert.strictEqual(st.collection, '');
-  assert.strictEqual(st.medCat, '');
+  assert.strictEqual(st.dest, '');
   html = getEl('note-tbody').innerHTML;
   assert.ok(html.includes('drive-file.pdf') && html.includes('FAMMED Core Note'));
 });
@@ -494,7 +509,7 @@ test('renderNoteRediscovery: picks 2 Notion + 1 Drive deterministically, shuffle
   const driveMatches = first.match(/tag-drive/g) || [];
   assert.strictEqual(notionMatches.length, 2, 'must show 2 Notion cards');
   assert.strictEqual(driveMatches.length, 1, 'must show 1 Drive card');
-  assert.ok(first.includes('data-notion-open="https://www.notion.so/'));
+  assert.ok(first.includes('data-note-open="https://www.notion.so/'));
 
   // Deterministic on repeat call
   vm.runInContext('renderNoteRediscovery();', sandbox);
@@ -558,73 +573,114 @@ test('searchCommandPalette and resolvePinnedItems: include Notion items with sou
   assert.strictEqual(driveHit.badge, 'Drive • lecture');
 });
 
-test('Quick Capture Notes & Share Target: extractSharedNoteParams, payload validation, and optimistic prepend', () => {
+test('Quick Capture Notes removed & Adaptive Popup Select works on desktop anchored and mobile sheet modes', async () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const manifestJson = fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8');
+  assert.ok(!indexHtml.includes('openEditNoteDialog'), 'index.html must not call openEditNoteDialog');
+  assert.ok(!indexHtml.includes('id="edit-pane-note"'), 'index.html must not contain #edit-pane-note');
+  assert.ok(!indexHtml.includes('id="note-collection-chips"'), 'index.html must not contain #note-collection-chips');
+  assert.ok(!indexHtml.includes('id="note-med-chips"'), 'index.html must not contain #note-med-chips');
+  assert.ok(!indexHtml.includes('id="note-chips"'), 'index.html must not contain #note-chips');
+  assert.ok(indexHtml.includes('id="select-popup-dialog"'), 'index.html must contain #select-popup-dialog');
+  assert.ok(!manifestJson.includes('share_target'), 'manifest.json must not contain share_target');
+  assert.ok(!manifestJson.includes('quick_capture=note'), 'manifest.json must not contain quick capture note shortcut');
+
   const { sandbox, getEl } = loadFrontendEnv();
+  // Wire minimal DOM methods needed by enhanceAdaptiveSelect & openAdaptiveSelectPopup
+  vm.runInContext(`
+    var _origCreate = document.createElement;
+    function makeMockNode(tag, id) {
+      const n = _origCreate(tag);
+      n.id = id || '';
+      n.tagName = tag.toUpperCase();
+      n.children = [];
+      n.options = [];
+      n.selectedIndex = 0;
+      n.parentNode = null;
+      n.listeners = {};
+      n.addEventListener = function(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); };
+      n.dispatchEvent = function(ev) { (this.listeners[ev.type] || []).forEach(fn => fn(ev)); return true; };
+      n.insertBefore = function(newNode, ref) {
+        newNode.parentNode = this;
+        const i = this.children.indexOf(ref);
+        if (i >= 0) this.children.splice(i, 0, newNode);
+        else this.children.push(newNode);
+        return newNode;
+      };
+      n.appendChild = function(ch) {
+        ch.parentNode = this;
+        this.children.push(ch);
+        return ch;
+      };
+      n.querySelector = function(sel) {
+        if (sel.startsWith('.')) {
+          const cls = sel.slice(1);
+          for (const ch of this.children) {
+            const clsStr = String(ch.className || '');
+            if ((ch.classList && ch.classList.contains(cls)) || clsStr.split(/\\s+/).includes(cls)) return ch;
+            const nested = ch.querySelector ? ch.querySelector(sel) : null;
+            if (nested) return nested;
+          }
+        }
+        return null;
+      };
+      return n;
+    }
+    document.createElement = tag => makeMockNode(tag);
+    var _parent = makeMockNode('div', 'wrap-host');
+    var _sel = makeMockNode('select', 'demo-sel');
+    _sel.setAttribute('aria-label', 'เลือกช่วงเวลา');
+    _sel.options = [
+      { value: 'all', textContent: 'ทั้งหมด', hidden: false, disabled: false },
+      { value: 'month', textContent: 'เดือนนี้', hidden: false, disabled: false }
+    ];
+    _sel.value = 'all';
+    _parent.appendChild(_sel);
+    globalThis._demoSel = _sel;
+    globalThis._demoChanged = 0;
+    _sel.addEventListener('change', () => { globalThis._demoChanged++; });
+    document.createElement = _origCreate;
+    globalThis._makeMockNode = makeMockNode;
+  `, sandbox);
 
-  // Explicit share_url + share_title + share_text
-  const s1 = sandbox.extractSharedNoteParams('?share_title=AHA+Guideline&share_text=Check+BP+cutoff&share_url=https%3A%2F%2Fwww.ahajournals.org%2Fbp');
-  assert.strictEqual(s1.fromShare, true);
-  assert.strictEqual(s1.title, 'AHA Guideline');
-  assert.strictEqual(s1.topic, 'Check BP cutoff');
-  assert.strictEqual(s1.url, 'https://www.ahajournals.org/bp');
-  assert.strictEqual(s1.origin, 'share');
+  // Override createElement only for enhanceAdaptiveSelect call so wrapper/spans support appendChild/querySelector
+  vm.runInContext(`
+    var _savedCreate = document.createElement;
+    document.createElement = tag => _makeMockNode(tag);
+    enhanceAdaptiveSelect(_demoSel);
+    document.createElement = _savedCreate;
+  `, sandbox);
 
-  // Android Chrome/YouTube sharing URL inside share_text
-  const s2 = sandbox.extractSharedNoteParams('?share_text=Watch+this+great+talk+https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123');
-  assert.strictEqual(s2.fromShare, true);
-  assert.strictEqual(s2.url, 'https://www.youtube.com/watch?v=abc123');
-  assert.strictEqual(s2.topic, 'Watch this great talk');
-  assert.strictEqual(s2.title, 'Watch this great talk');
-  assert.strictEqual(s2.origin, 'share');
+  const trigText1 = vm.runInContext(`_demoSel._apTrigger.querySelector('.ap-select-text').textContent`, sandbox);
+  assert.strictEqual(trigText1, 'ทั้งหมด');
 
-  // URL only derives hostname without www.
-  const s3 = sandbox.extractSharedNoteParams('?share_url=https%3A%2F%2Fwww.uptodate.com%2Fcontents%2Fdm');
-  assert.strictEqual(s3.title, 'uptodate.com');
-  assert.strictEqual(s3.origin, 'share');
+  // Mobile (< 768px) -> sheet mode
+  vm.runInContext(`
+    window.innerWidth = 390;
+    window.innerHeight = 844;
+    openAdaptiveSelectPopup(_demoSel, _demoSel._apTrigger);
+  `, sandbox);
+  assert.strictEqual(getEl('select-popup-dialog').open, true);
+  assert.strictEqual(vm.runInContext(`document.getElementById('select-popup-dialog').dataset.mode`, sandbox), 'sheet');
+  assert.ok(getEl('select-popup-list').innerHTML.includes('data-ap-val="month"'));
 
-  // quick_capture=note shortcut
-  const s4 = sandbox.extractSharedNoteParams('?quick_capture=note');
-  assert.strictEqual(s4.fromShare, false);
-  assert.strictEqual(s4.origin, 'quick');
+  // Select 'month' -> updates select.value, trigger label, fires change event, closes dialog
+  vm.runInContext(`globalThis.Event = function(type) { this.type = type; };`, sandbox);
+  sandbox.selectAdaptiveOption('month');
+  assert.strictEqual(vm.runInContext(`_demoSel.value`, sandbox), 'month');
+  assert.strictEqual(vm.runInContext(`_demoChanged`, sandbox), 1);
+  assert.strictEqual(vm.runInContext(`_demoSel._apTrigger.querySelector('.ap-select-text').textContent`, sandbox), 'เดือนนี้');
+  await new Promise(r => setImmediate(r));
+  assert.strictEqual(getEl('select-popup-dialog').open, false);
 
-  // Empty params
-  assert.strictEqual(sandbox.extractSharedNoteParams(''), null);
-  assert.strictEqual(sandbox.extractSharedNoteParams('?tab=note'), null);
-
-  // buildDirectEditPayload('note') validation
-  getEl('edit-note-title').value = '';
-  getEl('edit-note-url').value = '';
-  getEl('edit-note-topic').value = '';
-  getEl('edit-note-origin').value = 'quick';
-  getEl('edit-note-links-to').value = '';
-  getEl('edit-note-captured').value = '2027-01-01';
-  assert.throws(() => sandbox.buildDirectEditPayload('note'), /อย่างน้อย 1 ช่อง/);
-
-  getEl('edit-note-url').value = 'javascript:alert(1)';
-  assert.throws(() => sandbox.buildDirectEditPayload('note'), /http/);
-
-  getEl('edit-note-title').value = 'Diabetes 2027';
-  getEl('edit-note-url').value = 'https://example.org/dm-2027';
-  getEl('edit-note-topic').value = 'HbA1c targets';
-  getEl('edit-note-origin').value = 'share';
-  getEl('edit-note-links-to').value = 'MED';
-  getEl('edit-note-captured').value = '2027-01-02';
-  const payload = sandbox.buildDirectEditPayload('note');
-  assert.strictEqual(payload.action, 'capture_note');
-  assert.strictEqual(payload.source_file, 'Diabetes 2027');
-  assert.strictEqual(payload.doc_url, 'https://example.org/dm-2027');
-  assert.strictEqual(payload.origin, 'share');
-  assert.strictEqual(payload.links_to, 'MED');
-  assert.strictEqual(payload.processed, 'N');
-
-  // applyOptimisticNoteEdit prepends and sets _q
-  vm.runInContext(`DB = normalizeDbClient({ note_inbox: [{ captured: '2026-12-01', source_file: 'Old.pdf', origin: 'drive', topic: 'Old', processed: 'Y', links_to: 'others' }] });`, sandbox);
-  sandbox.applyOptimisticNoteEdit(payload);
-  const firstNote = vm.runInContext('DB.note_inbox[0]', sandbox);
-  assert.strictEqual(firstNote.source_file, 'Diabetes 2027');
-  assert.strictEqual(firstNote.processed, 'N');
-  assert.ok(firstNote._q.includes('hba1c targets'));
-  assert.strictEqual(vm.runInContext('DB.note_inbox.length', sandbox), 2);
+  // Desktop (>= 768px) -> anchored floating popup mode
+  vm.runInContext(`
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    openAdaptiveSelectPopup(_demoSel, _demoSel._apTrigger);
+  `, sandbox);
+  assert.strictEqual(vm.runInContext(`document.getElementById('select-popup-dialog').dataset.mode`, sandbox), 'anchored');
+  assert.ok(vm.runInContext(`document.getElementById('select-popup-dialog').style.top`, sandbox).endsWith('px'));
 });
 
 test('Daily Rediscovery 30-day snooze: filters active pool, keeps 2+1 balance, backfills oldest, and tombstones undo/clear', async () => {
@@ -802,7 +858,7 @@ test('Biometric unlock: hasDeviceLock, derToP1363Signature, and WebCrypto ECDSA 
   assert.strictEqual(fallbackRes.ok, true);
 });
 
-test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Alt+N/Alt+R, and lock/edit guards', () => {
+test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Alt+R, and lock/edit guards', () => {
   const { sandbox } = loadFrontendEnv();
   const res = (e, ctx) => {
     const out = sandbox.resolveDesktopShortcut(e, ctx);
@@ -831,7 +887,7 @@ test('resolveDesktopShortcut: handles Ctrl/Alt/bare 1-7, Thai keyboard codes, Al
   // Thai Kedmanee layout via e.code
   assert.deepStrictEqual(res({ code: 'Digit3', key: '-', altKey: true }, openCtx), { type: 'tab', tab: 'system' });
   assert.deepStrictEqual(res({ code: 'KeyK', key: 'า', ctrlKey: true }, openCtx), { type: 'cmd_toggle' });
-  assert.deepStrictEqual(res({ code: 'KeyN', key: 'ื', altKey: true }, openCtx), { type: 'quick_note' });
+  assert.strictEqual(res({ code: 'KeyN', key: 'ื', altKey: true }, openCtx), null);
   assert.deepStrictEqual(res({ code: 'KeyR', key: 'พ', altKey: true }, openCtx), { type: 'sync_now' });
 
   // Bare 1-7 ignored while typing, Ctrl+K still works even when editing/dialog open
@@ -930,6 +986,189 @@ test('Heatmap month labels, clean Today tap-to-detail, and Next Actions-only 3x3
   vm.runInContext(`renderWeekly3x3();`, sandbox);
   const w3Html = getEl('weekly-3x3-body').innerHTML;
   assert.ok(w3Html.includes('data-edit-type="3x3" data-edit-focus="edit-3x3-a0"'), 'Clinic 3x3 action must be directly editable');
+});
+
+test('In-place inline editing inside #detail-dialog for 3x3_action, clinic, and system', () => {
+  const { sandbox, getEl } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      brief_log: [
+        { date: '2027-01-02', am_work: 'OPD', am_volume: '20', pm_work: 'PCU', pm_volume: '12', overtime: 'ไม่มี', ot_volume: '0', home_ward: 'Y', palliative: 'N', issue: 'Slow queue', action: 'Added nurse', link_proj: 'HA-001' }
+      ],
+      project_board: [
+        { proj_id: 'HA-001', name: 'SAR PCT', domain: 'quality', phase: 'in-progress', impact: 'high', due: '2027-02-01', stakeholder: 'Team A', blocker: 'Waiting data', next_action: 'Draft II-8' }
+      ],
+      weekly_summary_3x3: {
+        week: 'W53',
+        bottlenecks: [{ title: 'Bot 1', desc: 'Keep me' }],
+        wins: [{ title: 'Win 1', desc: 'Keep me too' }],
+        actions: [
+          { title: 'Action 1', desc: 'Unchanged' },
+          { title: 'Action 2', desc: 'Edit me' }
+        ]
+      }
+    });
+  `, sandbox);
+
+  // 1) 3x3_action inline edit stays inside #detail-dialog without opening #edit-dialog
+  sandbox.openDetailDialog('3x3_action', '1');
+  assert.strictEqual(getEl('detail-dialog').open, true);
+  assert.strictEqual(getEl('edit-dialog').open, false);
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-save-btn').classList.contains('is-hidden'), true);
+
+  sandbox.editCurrentDetailItem();
+  assert.strictEqual(getEl('detail-dialog').open, true);
+  assert.strictEqual(getEl('edit-dialog').open, false);
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), true);
+  assert.strictEqual(getEl('detail-save-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-cancel-edit-btn').classList.contains('is-hidden'), false);
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-3x3-text"'));
+
+  getEl('det-3x3-text').value = 'Action 2: Updated inline';
+  const aPayload = sandbox.buildDetailInlinePayload({ type: '3x3_action', key: '1' });
+  assert.strictEqual(aPayload.action, 'capture_weekly_3x3');
+  assert.strictEqual(aPayload.bottlenecks[0], 'Bot 1: Keep me');
+  assert.strictEqual(aPayload.wins[0], 'Win 1: Keep me too');
+  assert.strictEqual(aPayload.actions[0], 'Action 1: Unchanged');
+  assert.strictEqual(aPayload.actions[1], 'Action 2: Updated inline');
+
+  // Cancel returns to View Mode inside the same open #detail-dialog
+  sandbox.cancelDetailInlineEdit();
+  assert.strictEqual(getEl('detail-dialog').open, true);
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-save-btn').classList.contains('is-hidden'), true);
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('Action 2'));
+
+  // 2) clinic inline edit
+  sandbox.openDetailDialog('clinic', '2027-01-02');
+  sandbox.editCurrentDetailItem();
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-clinic-am-vol"'));
+  getEl('det-clinic-am-work').value = 'OPD';
+  getEl('det-clinic-am-vol').value = '25';
+  getEl('det-clinic-pm-work').value = 'PCU';
+  getEl('det-clinic-pm-vol').value = '15';
+  getEl('det-clinic-ot').value = '';
+  getEl('det-clinic-ot-vol').value = '0';
+  getEl('det-clinic-hw').checked = true;
+  getEl('det-clinic-pal').checked = false;
+  getEl('det-clinic-issue').value = 'Busy';
+  getEl('det-clinic-action').value = 'OK';
+  getEl('det-clinic-proj').value = 'HA-001';
+  const cPayload = sandbox.buildDetailInlinePayload({ type: 'clinic', key: '2027-01-02' });
+  assert.strictEqual(cPayload.action, 'capture_clinic');
+  assert.strictEqual(cPayload.replace, true);
+  assert.strictEqual(cPayload.am_volume, '25');
+  assert.strictEqual(cPayload.home_ward, 'Y');
+
+  // 3) system inline edit
+  sandbox.openDetailDialog('system', 'HA-001');
+  sandbox.editCurrentDetailItem();
+  assert.ok(getEl('detail-dialog-body').innerHTML.includes('id="det-proj-next"'));
+  getEl('det-proj-name').value = 'SAR PCT Revised';
+  getEl('det-proj-phase').value = 'review';
+  getEl('det-proj-impact').value = 'high';
+  getEl('det-proj-domain').value = 'quality';
+  getEl('det-proj-due').value = '2027-02-15';
+  getEl('det-proj-stakeholder').value = 'Team A';
+  getEl('det-proj-blocker').value = '';
+  getEl('det-proj-next').value = 'Submit report';
+  const sPayload = sandbox.buildDetailInlinePayload({ type: 'system', key: 'HA-001' });
+  assert.strictEqual(sPayload.action, 'capture_project');
+  assert.strictEqual(sPayload.proj_id, 'HA-001');
+  assert.strictEqual(sPayload.name, 'SAR PCT Revised');
+  assert.strictEqual(sPayload.blocker, '');
+  assert.strictEqual(sPayload.next_action, 'Submit report');
+});
+
+test('v9.24.3 UI polish: no 3x3 edit buttons, single-item 3x3 edit, clean System detail card, and keyboard viewport assist', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!indexHtml.includes('id="edit-3x3-btn"'), 'index.html must not contain #edit-3x3-btn');
+  assert.ok(indexHtml.includes('interactive-widget=resizes-content'), 'viewport meta must include interactive-widget=resizes-content');
+  assert.ok(indexHtml.includes('id="edit-3x3-group-title"') && indexHtml.includes('id="edit-3x3-hint"'), '#edit-pane-3x3 must have dynamic title/hint IDs');
+
+  const { sandbox, getEl } = loadFrontendEnv();
+  vm.runInContext(`
+    DB = normalizeDbClient({
+      weekly_summary_3x3: {
+        week: 'W53',
+        bottlenecks: [{ title: 'Bot 1', desc: 'Keep bot' }],
+        wins: [{ title: 'Win 1', desc: 'Keep win' }],
+        actions: [
+          { title: 'Action 0', desc: 'First' },
+          { title: 'Action 1', desc: 'Second' },
+          { title: 'Action 2', desc: 'Third' }
+        ]
+      },
+      project_board: [
+        { proj_id: 'HA-001', name: 'SAR PCT', domain: 'quality', phase: 'in-progress', impact: 'high', due: '2027-02-01', last_update: '2027-01-01', stakeholder: 'Team A', blocker: 'Waiting data', next_action: 'Draft II-8', doc_url: 'https://docs.google.com/document/d/p1' }
+      ],
+      stock_master: [
+        { ticker: 'AAPL', market: 'US', review_next: '2026-12-01', verdict: 'buy', fair_value: '250', doc_url: 'https://docs.google.com/document/d/s1' }
+      ]
+    });
+  `, sandbox);
+
+  // 1) Clinic 3x3 list has directly editable text and NO .act-3x3-edit-btn
+  vm.runInContext('renderWeekly3x3();', sandbox);
+  const w3Html = getEl('weekly-3x3-body').innerHTML;
+  assert.ok(w3Html.includes('data-edit-type="3x3" data-edit-focus="edit-3x3-a1"'));
+  assert.ok(!w3Html.includes('act-3x3-edit-btn'), 'Clinic 3x3 must not render per-item edit button');
+
+  // 2) openEdit3x3Dialog('edit-3x3-a1') shows ONLY item #2 and merges ONLY index 1
+  sandbox.openEdit3x3Dialog('edit-3x3-a1');
+  assert.strictEqual(getEl('edit-3x3-a0').classList.contains('is-hidden'), true);
+  assert.strictEqual(getEl('edit-3x3-a1').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('edit-3x3-a2').classList.contains('is-hidden'), true);
+  assert.ok(getEl('edit-dialog-title').textContent.includes('#2'));
+  getEl('edit-3x3-a1').value = 'Action 1: Edited solo';
+  const soloPayload = sandbox.buildDirectEditPayload('3x3');
+  assert.strictEqual(soloPayload.bottlenecks[0], 'Bot 1: Keep bot');
+  assert.strictEqual(soloPayload.wins[0], 'Win 1: Keep win');
+  assert.strictEqual(soloPayload.actions[0], 'Action 0: First');
+  assert.strictEqual(soloPayload.actions[1], 'Action 1: Edited solo');
+  assert.strictEqual(soloPayload.actions[2], 'Action 2: Third');
+
+  // 3) openEdit3x3Dialog() with no arg shows all 3 textareas again
+  sandbox.openEdit3x3Dialog();
+  assert.strictEqual(getEl('edit-3x3-a0').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('edit-3x3-a1').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('edit-3x3-a2').classList.contains('is-hidden'), false);
+
+  // 4) System card detail view is decluttered & keeps Edit as sole primary button
+  sandbox.openDetailDialog('system', 'HA-001');
+  const sysHtml = getEl('detail-dialog-body').innerHTML;
+  assert.ok(sysHtml.includes('class="det-badges"'));
+  assert.ok(sysHtml.includes('det-section is-primary') && sysHtml.includes('Draft II-8'));
+  assert.ok(sysHtml.includes('det-section is-danger') && sysHtml.includes('Waiting data'));
+  assert.ok(!sysHtml.includes('Notes 0 ไฟล์'), 'zero counts must be omitted from compact meta line');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), false);
+  assert.strictEqual(getEl('detail-doc-link').classList.contains('primary'), false, 'doc link must be secondary on editable items');
+
+  // Stock card (read-only) promotes doc link to primary
+  sandbox.openDetailDialog('stock', 'AAPL');
+  assert.strictEqual(getEl('detail-edit-btn').classList.contains('is-hidden'), true);
+  assert.strictEqual(getEl('detail-doc-link').classList.contains('primary'), true, 'doc link must be primary on read-only stock items');
+
+  // 5) syncKeyboardViewportState toggles kb-open & CSS custom properties
+  const cssVars = {};
+  vm.runInContext(`
+    document.documentElement.style.setProperty = function(k, v) { this[k] = v; };
+    window.innerHeight = 840;
+    window.visualViewport = { height: 420, offsetTop: 0, addEventListener: () => {} };
+  `, sandbox);
+  const openRes = sandbox.syncKeyboardViewportState();
+  assert.strictEqual(openRes, true);
+  assert.strictEqual(vm.runInContext('document.documentElement.classList.contains("kb-open")', sandbox), true);
+  assert.strictEqual(vm.runInContext('document.documentElement.style["--vvh"]', sandbox), '420px');
+  assert.strictEqual(vm.runInContext('document.documentElement.style["--kb-inset"]', sandbox), '420px');
+
+  vm.runInContext(`window.visualViewport = { height: 840, offsetTop: 0, addEventListener: () => {} };`, sandbox);
+  const closedRes = sandbox.syncKeyboardViewportState();
+  assert.strictEqual(closedRes, false);
+  assert.strictEqual(vm.runInContext('document.documentElement.classList.contains("kb-open")', sandbox), false);
+  assert.strictEqual(vm.runInContext('document.documentElement.style["--kb-inset"]', sandbox), '0px');
+  void cssVars;
 });
 
 (async () => {
